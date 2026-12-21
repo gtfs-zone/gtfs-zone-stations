@@ -1,0 +1,25 @@
+name: Check
+
+# On a push to a branch or a pull request: runs scripts/check.sh (both halves)
+# and the agents check, and on a pull request the commit check.
+
+on:
+  push:
+    branches:
+      - '**'
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    uses: gtfs-zone/.github/.github/workflows/python-check.yml@5cbbe8d1248ef98f2eaf2eddb962290b6be00067 # main
+
+  commits:
+    if: github.event_name == 'pull_request'
+    uses: gtfs-zone/.github/.github/workflows/commit-check.yml@5cbbe8d1248ef98f2eaf2eddb962290b6be00067 # main
+
+  agents:
+    uses: gtfs-zone/.github/.github/workflows/agents-check.yml@5cbbe8d1248ef98f2eaf2eddb962290b6be00067 # main

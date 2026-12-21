@@ -86,9 +86,50 @@ docs: update installation instructions
 refactor: share the argument parser between commands
 ```
 
+## Versioning
+
+Releases are made with [release-please](https://github.com/googleapis/release-please). On every push to `main` it opens or updates a release PR that bumps the version in `pyproject.toml`, `uv.lock`, `package.json` and `.release-please-manifest.json` from the Conventional Commits since the last release, and adds them to `CHANGELOG.md`.
+
+Merging the release PR tags the release (`v0.1.0`). Nothing is deployed from a tag yet.
+
 ## Development Workflow
 
 1. Create a feature branch from `main`
 2. Make your changes
 3. Commit with `git commit -s` (see [Sign-off](#sign-off))
 4. Push your branch and create a pull request
+5. After merge to `main`, merge the release PR when ready to release
+
+## Changing gtfs-zone-web-common
+
+Modules shared with the other gtfs.zone apps live in [gtfs-zone-web-common](https://github.com/gtfs-zone/gtfs-zone-web-common) and are not edited here. A shared change is:
+
+1. A commit in gtfs-zone-web-common
+2. A new tag in gtfs-zone-web-common, pushed to GitHub
+3. A bump of the `gtfs-zone-web-common` tag in `package.json` here (and in each other consumer), then `pnpm install`
+
+Restart the dev server after the bump: Vite does not watch `node_modules`, so a running server can keep serving the old copy.
+
+To try a web-common change here before tagging it, link a sibling checkout in place of the pinned tag:
+
+```bash
+pnpm common:local   # node_modules/gtfs-zone-web-common -> ../gtfs-zone-web-common
+pnpm common:tag     # back to the pinned tag
+```
+
+Restart the dev server after each switch. While the link is local, edits in `../gtfs-zone-web-common/src` reload the page, and `pnpm build` and `git push` fail.
+
+## Git Hooks
+
+Hooks are defined in `.pre-commit-config.yaml` and run by [prek](https://github.com/j178/prek). Install them once per clone:
+
+```bash
+uv tool install prek
+prek install
+```
+
+- **pre-commit**: Runs `scripts/check.sh`, as CI does
+- **commit-msg**: Validates commit message format using commitizen
+- **pre-push**: Fails while gtfs-zone-web-common is linked locally (`pnpm common:local`)
+
+If your commit message doesn't follow the conventional format, the commit will be rejected with a helpful error message.

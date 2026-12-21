@@ -1,0 +1,24 @@
+name: Vulnerability scan
+
+# Scans pnpm-lock.yaml and uv.lock with scripts/vuln-gate.sh and fails on any
+# critical finding.
+
+on:
+  push:
+  pull_request:
+  # Daily, so advisories published after the last push still show up.
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  node:
+    uses: gtfs-zone/.github/.github/workflows/vuln-scan.yml@5cbbe8d1248ef98f2eaf2eddb962290b6be00067 # main
+
+  python:
+    uses: gtfs-zone/.github/.github/workflows/vuln-scan.yml@5cbbe8d1248ef98f2eaf2eddb962290b6be00067 # main
+    with:
+      lockfile: uv.lock

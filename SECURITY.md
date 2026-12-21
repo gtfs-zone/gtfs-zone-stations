@@ -16,3 +16,9 @@ Only the latest release is supported. Fixes are not backported to older tags.
 
 - Reports are acknowledged within 14 days.
 - A fix or coordinated disclosure is targeted within 90 days of the report.
+
+## Dependency scanning
+
+Every push and pull request runs [osv-scanner](https://github.com/google/osv-scanner)
+against `pnpm-lock.yaml` and `uv.lock` on GitHub Actions. The build fails on any critical finding. Run the same check locally with
+`pnpm vuln` and `sh scripts/vuln-gate.sh uv.lock`.
