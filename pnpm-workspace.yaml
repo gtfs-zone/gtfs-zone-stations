@@ -1,0 +1,2 @@
+# No imported web-common module needs its peers (maplibre-gl and others) yet.
+autoInstallPeers: false
