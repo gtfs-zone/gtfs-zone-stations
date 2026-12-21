@@ -1,0 +1,10 @@
+# gtfs-zone-stations
+
+[![CI](https://img.shields.io/github/actions/workflow/status/gtfs-zone/gtfs-zone-stations/check.yml?branch=main&label=CI)](https://github.com/gtfs-zone/gtfs-zone-stations/actions/workflows/check.yml?query=branch%3Amain) [![License: AGPL-3.0-or-later](https://img.shields.io/badge/license-AGPL--3.0--or--later-blue)](LICENSE.txt)
+
+A public, static dataset of station internals (entrances, platforms, levels
+and pathways) collected from GTFS feeds and OpenStreetMap, and a static
+explorer to browse it at stations.gtfs.zone.
+
+This is early work: neither the data nor the explorer is published yet. The
+decisions behind the design are in [docs/adr](docs/adr/README.md).

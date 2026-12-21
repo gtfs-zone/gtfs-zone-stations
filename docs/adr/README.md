@@ -1,0 +1,12 @@
+# Architecture Decision Records
+
+Decisions for this repo, in [MADR](https://adr.github.io/madr/) format.
+Cross-repo ones live in
+[gtfs-zone/.github](https://github.com/gtfs-zone/.github/tree/main/docs/adr).
+
+| ADR | Title | Status |
+| --- | --- | --- |
+| [0001](0001-one-bundle-per-station-per-source.md) | One bundle per station per source, never merged | accepted |
+| [0002](0002-feed-licenses.md) | Stations follow the org license policy, with the license in each bundle | accepted |
+| [0003](0003-osm-from-regional-extracts.md) | OSM stations from regional extracts, converted without guessing | accepted |
+| [0004](0004-static-data-and-static-explorer.md) | Static data files and a static explorer on web-common | accepted |

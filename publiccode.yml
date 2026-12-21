@@ -1,0 +1,48 @@
+publiccodeYmlVersion: "0.4"
+
+name: GTFS.zone Stations
+url: "https://github.com/gtfs-zone/gtfs-zone-stations"
+landingURL: "https://stations.gtfs.zone"
+
+platforms:
+  - web
+
+categories:
+  - data-collection
+  - data-visualization
+
+developmentStatus: development
+
+softwareType: "standalone/web"
+
+description:
+  en:
+    shortDescription: >
+      A public dataset of station entrances, platforms, levels and pathways
+      from GTFS feeds and OpenStreetMap, with an explorer to browse it.
+    longDescription: >
+      GTFS.zone Stations collects the insides of transit stations, meaning
+      their entrances, platforms, levels and the pathways between them, from
+      public GTFS Schedule feeds and from OpenStreetMap. Each station is
+      planned to be published as a static JSON file that names its source and
+      license, so that any tool can load it, and a static web app will let
+      people find and view stations on a map. The project is in early
+      development and publishes no data yet.
+    features:
+      - Station internals from GTFS feeds and OpenStreetMap, kept apart by source
+      - Static files that any tool can load, with the license in each one
+      - A static explorer that runs in the browser
+
+legal:
+  license: AGPL-3.0-or-later
+
+maintenance:
+  type: community
+  contacts:
+    - name: Max Katz-Christy
+      email: maxkatzchristy@gmail.com
+
+localisation:
+  localisationReady: false
+  availableLanguages:
+    - en
