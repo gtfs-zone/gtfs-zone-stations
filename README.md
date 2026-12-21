@@ -8,3 +8,12 @@ explorer to browse it at stations.gtfs.zone.
 
 This is early work: neither the data nor the explorer is published yet. The
 decisions behind the design are in [docs/adr](docs/adr/README.md).
+
+## Commands
+
+```bash
+uv sync                   # the Python package and its dev tools
+uv run stations --help    # a stub: no subcommands yet
+pnpm install && pnpm dev  # the explorer shell on :8082
+scripts/check.sh          # everything CI checks
+```
