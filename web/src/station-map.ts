@@ -1,4 +1,4 @@
-/** The map: every station as clustered points, and the selected one drawn. */
+/** The map: every station as a point, and the selected one drawn. */
 
 import {
   LngLatBounds,
@@ -58,8 +58,6 @@ import { pairPathways } from './station-graph';
 const APPEARANCE_KEY = 'stations.map.appearance';
 
 const STATIONS_SOURCE = 'stations';
-const CLUSTERS_LAYER = 'station-clusters';
-const CLUSTER_COUNTS_LAYER = 'station-cluster-counts';
 const POINTS_LAYER = 'station-points';
 const STOPS_SOURCE = 'station-stops';
 const STOPS_LAYER = 'station-stops';
@@ -84,6 +82,15 @@ export interface StationMapOptions {
   onView: (view: MapView) => void;
   /** The popup of a clicked stop, as HTML. */
   describeStop: (stop: StopRow) => string;
+}
+
+function byZoom(...stops: Array<[zoom: number, value: number]>) {
+  return [
+    'interpolate',
+    ['linear'],
+    ['zoom'],
+    ...stops.flat(),
+  ] as unknown as ExpressionSpecification;
 }
 
 function storedAppearance(): Partial<MapAppearance> {
@@ -161,7 +168,7 @@ export class StationMap {
       options.onView({ zoom: this.map.getZoom(), lat, lon: lng });
     });
     onMapClick(this.map, {
-      layers: [STOPS_LAYER, POINTS_LAYER, CLUSTERS_LAYER],
+      layers: [STOPS_LAYER, POINTS_LAYER],
       radiusPx: 4,
       onFeature: ([feature]) => this.onFeature(feature),
       onEmpty: () => {
@@ -268,10 +275,8 @@ export class StationMap {
     clearThemeColorCache();
     if (this.ready) {
       const accent = this.accent();
-      for (const layer of [CLUSTERS_LAYER, POINTS_LAYER]) {
-        if (this.map.getLayer(layer)) {
-          this.map.setPaintProperty(layer, 'circle-color', accent);
-        }
+      if (this.map.getLayer(POINTS_LAYER)) {
+        this.map.setPaintProperty(POINTS_LAYER, 'circle-color', accent);
       }
     }
   }
@@ -298,7 +303,7 @@ export class StationMap {
       number,
       number,
     ];
-    const { id, stop_id, cluster_id } = feature.properties;
+    const { id, stop_id } = feature.properties;
     if (feature.layer.id === STOPS_LAYER) {
       const row = this.rows.get(stop_id);
       if (row) {
@@ -307,12 +312,8 @@ export class StationMap {
           .setHTML(this.options.describeStop(row))
           .addTo(this.map);
       }
-    } else if (feature.layer.id === POINTS_LAYER) {
-      this.options.onSelect(id);
     } else {
-      void this.source(STATIONS_SOURCE)
-        ?.getClusterExpansionZoom(cluster_id)
-        .then((zoom) => this.map.easeTo({ center: at, zoom }));
+      this.options.onSelect(id);
     }
   }
 
@@ -384,9 +385,9 @@ export class StationMap {
     map.setPaintProperty(STOPS_LAYER, 'circle-stroke-opacity', opacity);
     // The selected station's point would show through its own stops.
     map.setFilter(POINTS_LAYER, [
-      'all',
-      ['!', ['has', 'point_count']],
-      ['!=', ['get', 'id'], this.entry && this.rows.size ? this.entry.id : ''],
+      '!=',
+      ['get', 'id'],
+      this.entry && this.rows.size ? this.entry.id : '',
     ]);
   }
 
@@ -397,57 +398,17 @@ export class StationMap {
       return;
     }
     const accent = this.accent();
-    map.addSource(STATIONS_SOURCE, {
-      type: 'geojson',
-      data: this.stations,
-      cluster: true,
-      clusterRadius: 45,
-      clusterMaxZoom: 12,
-    });
+    map.addSource(STATIONS_SOURCE, { type: 'geojson', data: this.stations });
     map.addSource(STOPS_SOURCE, { type: 'geojson', data: this.stops });
-    map.addLayer({
-      id: CLUSTERS_LAYER,
-      type: 'circle',
-      source: STATIONS_SOURCE,
-      filter: ['has', 'point_count'],
-      paint: {
-        'circle-color': accent,
-        'circle-opacity': 0.85,
-        'circle-radius': ['step', ['get', 'point_count'], 13, 10, 17, 100, 22],
-        'circle-stroke-color': '#ffffff',
-        'circle-stroke-width': 1.5,
-      },
-    });
-    // The raster basemaps have no fonts to write with.
-    if (map.getStyle().glyphs) {
-      map.addLayer({
-        id: CLUSTER_COUNTS_LAYER,
-        type: 'symbol',
-        source: STATIONS_SOURCE,
-        filter: ['has', 'point_count'],
-        layout: {
-          'text-field': ['get', 'point_count_abbreviated'],
-          'text-font': ['Noto Sans Bold'],
-          'text-size': 12,
-          'text-allow-overlap': true,
-        },
-        paint: {
-          'text-color': '#ffffff',
-          'text-halo-color': '#111111',
-          'text-halo-width': 0.8,
-        },
-      });
-    }
     map.addLayer({
       id: POINTS_LAYER,
       type: 'circle',
       source: STATIONS_SOURCE,
-      filter: ['!', ['has', 'point_count']],
       paint: {
         'circle-color': accent,
-        'circle-radius': 6,
+        'circle-radius': byZoom([2, 2], [6, 3.2], [10, 5], [14, 7]),
         'circle-stroke-color': '#ffffff',
-        'circle-stroke-width': 1.5,
+        'circle-stroke-width': byZoom([2, 0.3], [6, 0.8], [10, 1.5]),
       },
     });
     const shown = ['literal', 1] as unknown as ExpressionSpecification;
