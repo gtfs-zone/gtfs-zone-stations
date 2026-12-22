@@ -16,6 +16,7 @@
         "required": [
           "feedId",
           "feedName",
+          "zipSha256",
           "reason",
           "stations",
           "pathways",
@@ -25,6 +26,11 @@
         "properties": {
           "feedId": { "$ref": "bundle.schema.json#/$defs/feedId" },
           "feedName": { "type": "string" },
+          "zipSha256": {
+            "description": "The zip that was read; every bundle of the feed is from it. Null when there was none to read.",
+            "type": ["string", "null"],
+            "pattern": "^[0-9a-f]{64}$"
+          },
           "reason": {
             "description": "Why nothing of this feed is published. Null when it was harvested, even if it has no stations.",
             "enum": [

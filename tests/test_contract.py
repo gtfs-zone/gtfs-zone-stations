@@ -90,6 +90,7 @@ def test_unknown_columns_are_valid():
         {"grade": "A"},
         {"schemaVersion": 2},
         {"source": "osm"},
+        {"provenance": CENTRAL["provenance"] | {"zipSha256": "1" * 64}},
         {"stops": [{"stop_id": "central", "stop_lat": 46.9}]},
         {
             "license": {

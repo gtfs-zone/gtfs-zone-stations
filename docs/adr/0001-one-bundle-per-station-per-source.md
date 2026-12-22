@@ -25,8 +25,10 @@ station twice.
 - A bundle holds the station's rows in GTFS shape: `stops` (the parent and its
   children), `levels`, `pathways`. Feed rows keep every column as published;
   OSM rows are generated in the same shape.
-- A bundle carries its provenance: source, feed id and zip sha256 or OSM
-  element ids and extract date, license, attribution.
+- A bundle carries its provenance: source, feed id or OSM element ids and
+  extract date, license, attribution. The sha256 of a feed's zip is in the
+  feed's entry in `coverage.json`: in the bundles it would rewrite every
+  station of a feed with each new zip.
 - A bundle carries a quality block of plain counts plus a grade:
   - `A`: every platform is reachable from an entrance through pathways
   - `B`: some pathways, but not every platform is reachable

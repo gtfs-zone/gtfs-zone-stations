@@ -4,8 +4,7 @@
   "source": "gtfs",
   "provenance": {
     "feedId": "f-0000000001",
-    "feedName": "Example Transit",
-    "zipSha256": "1111111111111111111111111111111111111111111111111111111111111111"
+    "feedName": "Example Transit"
   },
   "license": {
     "urls": ["https://creativecommons.org/licenses/by/4.0/", "https://example.org/terms"],

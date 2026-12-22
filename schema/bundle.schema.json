@@ -74,13 +74,13 @@
       "additionalProperties": { "type": "string" }
     },
     "gtfsProvenance": {
+      "description": "The zip is named in coverage.json, so that a new zip does not change the bundle of an unchanged station.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["feedId", "feedName", "zipSha256"],
+      "required": ["feedId", "feedName"],
       "properties": {
         "feedId": { "$ref": "#/$defs/feedId" },
-        "feedName": { "type": "string" },
-        "zipSha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+        "feedName": { "type": "string" }
       }
     },
     "osmProvenance": {

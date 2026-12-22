@@ -4,8 +4,7 @@
   "source": "gtfs",
   "provenance": {
     "feedId": "f-0000000002",
-    "feedName": "Sample Rail",
-    "zipSha256": "2222222222222222222222222222222222222222222222222222222222222222"
+    "feedName": "Sample Rail"
   },
   "license": {
     "urls": [],
