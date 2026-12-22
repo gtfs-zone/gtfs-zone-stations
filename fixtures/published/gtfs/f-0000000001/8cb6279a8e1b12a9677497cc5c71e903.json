@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "id": "gtfs:f-0000000001:central",
+  "source": "gtfs",
+  "provenance": {
+    "feedId": "f-0000000001",
+    "feedName": "Example Transit",
+    "zipSha256": "1111111111111111111111111111111111111111111111111111111111111111"
+  },
+  "license": {
+    "urls": ["https://creativecommons.org/licenses/by/4.0/", "https://example.org/terms"],
+    "spdxIds": ["CC-BY-4.0"],
+    "flags": {"redistribution_allowed": "yes", "create_derived_product": "yes", "commercial_use_allowed": "yes", "use_without_attribution": "no", "share_alike_optional": "yes"}
+  },
+  "attribution": "Data: Example Transit",
+  "counts": {
+    "platforms": 2,
+    "entrances": 2,
+    "genericNodes": 1,
+    "boardingAreas": 1,
+    "levels": 2,
+    "pathways": 6
+  },
+  "stops": [
+    {"stop_id": "central", "stop_name": "Central", "stop_lat": "46.9490", "stop_lon": "7.4400", "location_type": "1", "parent_station": "", "level_id": "", "wheelchair_boarding": "1", "platform_code": "", "example_zone_note": "Inner zone"},
+    {"stop_id": "central-entrance-north", "stop_name": "North entrance", "stop_lat": "46.9493", "stop_lon": "7.4400", "location_type": "2", "parent_station": "central", "level_id": "central-street", "wheelchair_boarding": "1", "platform_code": "", "example_zone_note": ""},
+    {"stop_id": "central-entrance-south", "stop_name": "South entrance", "stop_lat": "46.9487", "stop_lon": "7.4400", "location_type": "2", "parent_station": "central", "level_id": "central-street", "wheelchair_boarding": "2", "platform_code": "", "example_zone_note": ""},
+    {"stop_id": "central-hall", "stop_name": "", "stop_lat": "", "stop_lon": "", "location_type": "3", "parent_station": "central", "level_id": "central-street", "wheelchair_boarding": "", "platform_code": "", "example_zone_note": ""},
+    {"stop_id": "central-1", "stop_name": "Central", "stop_lat": "46.9490", "stop_lon": "7.4397", "location_type": "0", "parent_station": "central", "level_id": "central-platforms", "wheelchair_boarding": "1", "platform_code": "1", "example_zone_note": "Inner zone"},
+    {"stop_id": "central-2", "stop_name": "Central", "stop_lat": "46.9490", "stop_lon": "7.4403", "location_type": "", "parent_station": "central", "level_id": "central-platforms", "wheelchair_boarding": "1", "platform_code": "2", "example_zone_note": "Inner zone"},
+    {"stop_id": "central-1-a", "stop_name": "Sector A", "stop_lat": "46.9491", "stop_lon": "7.4397", "location_type": "4", "parent_station": "central-1", "level_id": "", "wheelchair_boarding": "", "platform_code": "", "example_zone_note": ""}
+  ],
+  "levels": [
+    {"level_id": "central-street", "level_index": "0", "level_name": "Street"},
+    {"level_id": "central-platforms", "level_index": "1", "level_name": "Platforms"}
+  ],
+  "pathways": [
+    {"pathway_id": "central-w1", "from_stop_id": "central-entrance-north", "to_stop_id": "central-hall", "pathway_mode": "1", "is_bidirectional": "1", "length": "12.5", "traversal_time": "15", "stair_count": "", "example_surface": "stone"},
+    {"pathway_id": "central-w2", "from_stop_id": "central-entrance-south", "to_stop_id": "central-hall", "pathway_mode": "2", "is_bidirectional": "1", "length": "8", "traversal_time": "20", "stair_count": "14", "example_surface": "stone"},
+    {"pathway_id": "central-g1", "from_stop_id": "central-hall", "to_stop_id": "central-1", "pathway_mode": "6", "is_bidirectional": "0", "length": "", "traversal_time": "5", "stair_count": "", "example_surface": ""},
+    {"pathway_id": "central-s1", "from_stop_id": "central-hall", "to_stop_id": "central-1-a", "pathway_mode": "2", "is_bidirectional": "1", "length": "20", "traversal_time": "35", "stair_count": "28", "example_surface": "concrete"},
+    {"pathway_id": "central-s2", "from_stop_id": "central-hall", "to_stop_id": "central-2", "pathway_mode": "4", "is_bidirectional": "0", "length": "20", "traversal_time": "30", "stair_count": "", "example_surface": "steel"},
+    {"pathway_id": "central-e2", "from_stop_id": "central-hall", "to_stop_id": "central-2", "pathway_mode": "5", "is_bidirectional": "1", "length": "", "traversal_time": "45", "stair_count": "", "example_surface": ""}
+  ]
+}

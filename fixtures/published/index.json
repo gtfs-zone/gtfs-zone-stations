@@ -1,0 +1,90 @@
+{
+  "schemaVersion": 1,
+  "stations": [
+    {
+      "id": "gtfs:f-0000000001:central",
+      "path": "gtfs/f-0000000001/8cb6279a8e1b12a9677497cc5c71e903.json",
+      "name": "Central",
+      "lat": 46.949,
+      "lon": 7.44,
+      "country": "CH",
+      "source": "gtfs",
+      "feedId": "f-0000000001",
+      "counts": {"platforms": 2, "entrances": 2, "genericNodes": 1, "boardingAreas": 1, "levels": 2, "pathways": 6},
+      "license": {
+        "urls": ["https://creativecommons.org/licenses/by/4.0/", "https://example.org/terms"],
+        "spdxIds": ["CC-BY-4.0"],
+        "flags": {"redistribution_allowed": "yes", "create_derived_product": "yes", "commercial_use_allowed": "yes", "use_without_attribution": "no", "share_alike_optional": "yes"}
+      },
+      "near": ["osm:node/1001"]
+    },
+    {
+      "id": "gtfs:f-0000000001:Market/Süd 1.0",
+      "path": "gtfs/f-0000000001/f9277ffc2aa1dca3b9d1449f66ff8e91.json",
+      "name": "Market South",
+      "lat": 46.952,
+      "lon": 7.446,
+      "country": "CH",
+      "source": "gtfs",
+      "feedId": "f-0000000001",
+      "counts": {"platforms": 2, "entrances": 1, "genericNodes": 0, "boardingAreas": 0, "levels": 0, "pathways": 0},
+      "license": {
+        "urls": ["https://creativecommons.org/licenses/by/4.0/", "https://example.org/terms"],
+        "spdxIds": ["CC-BY-4.0"],
+        "flags": {"redistribution_allowed": "yes", "create_derived_product": "yes", "commercial_use_allowed": "yes", "use_without_attribution": "no", "share_alike_optional": "yes"}
+      },
+      "near": []
+    },
+    {
+      "id": "gtfs:f-0000000001:deep",
+      "path": "gtfs/f-0000000001/74611c1d6455b534323a21f8133a6f43.json",
+      "name": "Deep Square",
+      "lat": 46.946,
+      "lon": 7.434,
+      "country": "CH",
+      "source": "gtfs",
+      "feedId": "f-0000000001",
+      "counts": {"platforms": 2, "entrances": 1, "genericNodes": 3, "boardingAreas": 0, "levels": 4, "pathways": 6},
+      "license": {
+        "urls": ["https://creativecommons.org/licenses/by/4.0/", "https://example.org/terms"],
+        "spdxIds": ["CC-BY-4.0"],
+        "flags": {"redistribution_allowed": "yes", "create_derived_product": "yes", "commercial_use_allowed": "yes", "use_without_attribution": "no", "share_alike_optional": "yes"}
+      },
+      "near": []
+    },
+    {
+      "id": "gtfs:f-0000000002:airport",
+      "path": "gtfs/f-0000000002/ccc9ff052aee8da1c7d607bee2283e98.json",
+      "name": "Airport",
+      "lat": 46.912,
+      "lon": 7.499,
+      "country": "CH",
+      "source": "gtfs",
+      "feedId": "f-0000000002",
+      "counts": {"platforms": 2, "entrances": 0, "genericNodes": 1, "boardingAreas": 0, "levels": 0, "pathways": 2},
+      "license": {
+        "urls": [],
+        "spdxIds": [],
+        "flags": {}
+      },
+      "near": []
+    },
+    {
+      "id": "osm:node/1001",
+      "path": "osm/node/1001.json",
+      "name": "Central Station",
+      "lat": 46.94902,
+      "lon": 7.44003,
+      "country": "CH",
+      "source": "osm",
+      "feedId": null,
+      "counts": {"platforms": 1, "entrances": 0, "genericNodes": 2, "boardingAreas": 0, "levels": 2, "pathways": 2},
+      "license": {
+        "urls": ["https://opendatacommons.org/licenses/odbl/1-0/"],
+        "spdxIds": ["ODbL-1.0"],
+        "flags": {"redistribution_allowed": "yes", "create_derived_product": "yes", "commercial_use_allowed": "yes", "use_without_attribution": "no", "share_alike_optional": "no"}
+      },
+      "near": ["gtfs:f-0000000001:central"]
+    }
+  ]
+}

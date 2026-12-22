@@ -1,0 +1,109 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/gtfs-zone/gtfs-zone-stations/blob/main/schema/coverage.schema.json",
+  "title": "Station coverage",
+  "description": "Every schedule feed in the catalog, with what was found in it and what became of it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "feeds"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "feeds": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "feedId",
+          "feedName",
+          "reason",
+          "stations",
+          "pathways",
+          "leftOutPathways",
+          "stopsWithoutStation"
+        ],
+        "properties": {
+          "feedId": { "$ref": "bundle.schema.json#/$defs/feedId" },
+          "feedName": { "type": "string" },
+          "reason": {
+            "description": "Why nothing of this feed is published. Null when it was harvested, even if it has no stations.",
+            "enum": [
+              null,
+              "redistribution_not_allowed",
+              "no_stored_zip",
+              "unreadable_zip",
+              "no_stops_txt"
+            ]
+          },
+          "stations": {
+            "description": "Stops with location_type 1. found is the sum of the others.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["found", "published", "empty", "withheld"],
+            "properties": {
+              "found": { "$ref": "bundle.schema.json#/$defs/count" },
+              "published": { "$ref": "bundle.schema.json#/$defs/count" },
+              "empty": {
+                "description": "Left out for having no pathway and no entrance.",
+                "$ref": "bundle.schema.json#/$defs/count"
+              },
+              "withheld": {
+                "description": "Left out for the feed's reason.",
+                "$ref": "bundle.schema.json#/$defs/count"
+              }
+            }
+          },
+          "pathways": {
+            "description": "Rows of pathways.txt. found is the sum of the others.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "found",
+              "published",
+              "joinsTwoStations",
+              "endWithoutStation",
+              "withheld"
+            ],
+            "properties": {
+              "found": { "$ref": "bundle.schema.json#/$defs/count" },
+              "published": { "$ref": "bundle.schema.json#/$defs/count" },
+              "joinsTwoStations": {
+                "$ref": "bundle.schema.json#/$defs/count"
+              },
+              "endWithoutStation": {
+                "description": "An end is no known stop, or a stop that belongs to no station.",
+                "$ref": "bundle.schema.json#/$defs/count"
+              },
+              "withheld": { "$ref": "bundle.schema.json#/$defs/count" }
+            }
+          },
+          "leftOutPathways": {
+            "description": "The joinsTwoStations and endWithoutStation pathways, as published.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["reason", "row"],
+              "properties": {
+                "reason": { "enum": ["joinsTwoStations", "endWithoutStation"] },
+                "row": { "$ref": "bundle.schema.json#/$defs/row" }
+              }
+            }
+          },
+          "stopsWithoutStation": {
+            "description": "Entrances, generic nodes, boarding areas and stops with a parent_station that lead to no station.",
+            "$ref": "bundle.schema.json#/$defs/count"
+          }
+        },
+        "if": { "properties": { "reason": { "type": "string" } } },
+        "then": {
+          "properties": {
+            "stations": { "properties": { "published": { "const": 0 } } },
+            "pathways": { "properties": { "published": { "const": 0 } } },
+            "leftOutPathways": { "maxItems": 0 }
+          }
+        }
+      }
+    }
+  }
+}

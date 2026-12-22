@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "id": "osm:node/1001",
+  "source": "osm",
+  "provenance": {
+    "elements": ["node/1001", "node/1002", "node/1003", "way/2001", "way/3001", "way/3002"],
+    "extract": "switzerland",
+    "extractDate": "2026-12-20"
+  },
+  "license": {
+    "urls": ["https://opendatacommons.org/licenses/odbl/1-0/"],
+    "spdxIds": ["ODbL-1.0"],
+    "flags": {"redistribution_allowed": "yes", "create_derived_product": "yes", "commercial_use_allowed": "yes", "use_without_attribution": "no", "share_alike_optional": "no"}
+  },
+  "attribution": "© OpenStreetMap contributors",
+  "counts": {
+    "platforms": 1,
+    "entrances": 0,
+    "genericNodes": 2,
+    "boardingAreas": 0,
+    "levels": 2,
+    "pathways": 2
+  },
+  "stops": [
+    {"stop_id": "node/1001", "stop_name": "Central Station", "stop_lat": "46.94902", "stop_lon": "7.44003", "location_type": "1", "parent_station": "", "level_id": "", "platform_code": ""},
+    {"stop_id": "way/2001", "stop_name": "", "stop_lat": "46.94901", "stop_lon": "7.43971", "location_type": "0", "parent_station": "node/1001", "level_id": "1", "platform_code": "1"},
+    {"stop_id": "node/1002", "stop_name": "", "stop_lat": "46.94905", "stop_lon": "7.43990", "location_type": "3", "parent_station": "node/1001", "level_id": "1", "platform_code": ""},
+    {"stop_id": "node/1003", "stop_name": "", "stop_lat": "46.94915", "stop_lon": "7.43995", "location_type": "3", "parent_station": "node/1001", "level_id": "0", "platform_code": ""}
+  ],
+  "levels": [
+    {"level_id": "0", "level_index": "0", "level_name": ""},
+    {"level_id": "1", "level_index": "1", "level_name": ""}
+  ],
+  "pathways": [
+    {"pathway_id": "way/3001", "from_stop_id": "node/1003", "to_stop_id": "node/1002", "pathway_mode": "2", "is_bidirectional": "1", "stair_count": "28"},
+    {"pathway_id": "way/3002", "from_stop_id": "node/1002", "to_stop_id": "way/2001", "pathway_mode": "1", "is_bidirectional": "1", "stair_count": ""}
+  ]
+}

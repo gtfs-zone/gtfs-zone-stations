@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "feeds": [
+    {
+      "feedId": "f-0000000001",
+      "feedName": "Example Transit",
+      "reason": null,
+      "stations": {"found": 4, "published": 3, "empty": 1, "withheld": 0},
+      "pathways": {"found": 14, "published": 12, "joinsTwoStations": 1, "endWithoutStation": 1, "withheld": 0},
+      "leftOutPathways": [
+        {
+          "reason": "joinsTwoStations",
+          "row": {"pathway_id": "central-deep", "from_stop_id": "central-hall", "to_stop_id": "deep-hall", "pathway_mode": "1", "is_bidirectional": "1", "length": "400", "traversal_time": "320", "stair_count": "", "example_surface": ""}
+        },
+        {
+          "reason": "endWithoutStation",
+          "row": {"pathway_id": "lost", "from_stop_id": "central-hall", "to_stop_id": "no-such-stop", "pathway_mode": "1", "is_bidirectional": "1", "length": "", "traversal_time": "", "stair_count": "", "example_surface": ""}
+        }
+      ],
+      "stopsWithoutStation": 0
+    },
+    {
+      "feedId": "f-0000000002",
+      "feedName": "Sample Rail",
+      "reason": null,
+      "stations": {"found": 1, "published": 1, "empty": 0, "withheld": 0},
+      "pathways": {"found": 2, "published": 2, "joinsTwoStations": 0, "endWithoutStation": 0, "withheld": 0},
+      "leftOutPathways": [],
+      "stopsWithoutStation": 1
+    },
+    {
+      "feedId": "f-0000000003",
+      "feedName": "Closed Data Lines",
+      "reason": "redistribution_not_allowed",
+      "stations": {"found": 7, "published": 0, "empty": 0, "withheld": 7},
+      "pathways": {"found": 9, "published": 0, "joinsTwoStations": 0, "endWithoutStation": 0, "withheld": 9},
+      "leftOutPathways": [],
+      "stopsWithoutStation": 0
+    },
+    {
+      "feedId": "f-0000000004",
+      "feedName": "Offline Buses",
+      "reason": "no_stored_zip",
+      "stations": {"found": 0, "published": 0, "empty": 0, "withheld": 0},
+      "pathways": {"found": 0, "published": 0, "joinsTwoStations": 0, "endWithoutStation": 0, "withheld": 0},
+      "leftOutPathways": [],
+      "stopsWithoutStation": 0
+    }
+  ]
+}

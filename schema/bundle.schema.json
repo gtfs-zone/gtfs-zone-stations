@@ -1,0 +1,161 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/gtfs-zone/gtfs-zone-stations/blob/main/schema/bundle.schema.json",
+  "title": "Station bundle",
+  "description": "One station from one source, as GTFS rows. A feed's rows keep every column as published; OSM rows are generated in the same shape.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "id",
+    "source",
+    "provenance",
+    "license",
+    "attribution",
+    "counts",
+    "stops",
+    "levels",
+    "pathways"
+  ],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "id": { "$ref": "#/$defs/id" },
+    "source": { "$ref": "#/$defs/source" },
+    "provenance": { "type": "object" },
+    "license": { "$ref": "#/$defs/license" },
+    "attribution": {
+      "description": "The credit the source asks for, to be shown as is. Null when it gives none.",
+      "type": ["string", "null"]
+    },
+    "counts": { "$ref": "#/$defs/counts" },
+    "stops": {
+      "description": "The station and every stop below it.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/row", "required": ["stop_id"] }
+    },
+    "levels": {
+      "description": "The levels those stops use.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/row", "required": ["level_id"] }
+    },
+    "pathways": {
+      "description": "The pathways with both ends in this station.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/row",
+        "required": ["from_stop_id", "to_stop_id"]
+      }
+    }
+  },
+  "if": { "properties": { "source": { "const": "gtfs" } } },
+  "then": {
+    "properties": {
+      "id": { "pattern": "^gtfs:" },
+      "provenance": { "$ref": "#/$defs/gtfsProvenance" }
+    }
+  },
+  "else": {
+    "properties": {
+      "id": { "pattern": "^osm:" },
+      "provenance": { "$ref": "#/$defs/osmProvenance" }
+    }
+  },
+  "$defs": {
+    "id": {
+      "description": "gtfs:<feedId>:<stop_id> or osm:<type>/<id>. The stop_id is the published one, whatever characters it has.",
+      "type": "string",
+      "pattern": "^(gtfs:f-[0-9a-f]+:[\\s\\S]+|osm:(node|way|relation)/[1-9][0-9]*)$"
+    },
+    "source": { "enum": ["gtfs", "osm"] },
+    "row": {
+      "description": "A CSV row by column name. Any column is allowed; every value is a string, empty when the cell is.",
+      "type": "object",
+      "additionalProperties": { "type": "string" }
+    },
+    "gtfsProvenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["feedId", "feedName", "zipSha256"],
+      "properties": {
+        "feedId": { "$ref": "#/$defs/feedId" },
+        "feedName": { "type": "string" },
+        "zipSha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      }
+    },
+    "osmProvenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["elements", "extract", "extractDate"],
+      "properties": {
+        "elements": {
+          "description": "Every OSM element the rows were made from.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "pattern": "^(node|way|relation)/[1-9][0-9]*$"
+          }
+        },
+        "extract": {
+          "description": "The Geofabrik region id.",
+          "type": "string",
+          "minLength": 1
+        },
+        "extractDate": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        }
+      }
+    },
+    "feedId": { "type": "string", "pattern": "^f-[0-9a-f]+$" },
+    "license": {
+      "description": "What the source says about its license. A feed can list several URLs. Unknown when both urls and spdxIds are empty.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["urls", "spdxIds", "flags"],
+      "properties": {
+        "urls": { "type": "array", "items": { "type": "string" } },
+        "spdxIds": { "type": "array", "items": { "type": "string" } },
+        "flags": {
+          "description": "The Transitland Atlas flags, under their own names. An absent flag is unknown.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "redistribution_allowed": {
+              "description": "Never no: such a feed is not published.",
+              "enum": ["yes", "unknown"]
+            },
+            "create_derived_product": { "$ref": "#/$defs/flag" },
+            "commercial_use_allowed": { "$ref": "#/$defs/flag" },
+            "use_without_attribution": { "$ref": "#/$defs/flag" },
+            "share_alike_optional": { "$ref": "#/$defs/flag" }
+          }
+        }
+      }
+    },
+    "flag": { "enum": ["yes", "no", "unknown"] },
+    "count": { "type": "integer", "minimum": 0 },
+    "counts": {
+      "description": "Rows by kind; stops are counted by location_type, 0 or empty being a platform. A row with any other location_type is in stops but in no count.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "platforms",
+        "entrances",
+        "genericNodes",
+        "boardingAreas",
+        "levels",
+        "pathways"
+      ],
+      "properties": {
+        "platforms": { "$ref": "#/$defs/count" },
+        "entrances": { "$ref": "#/$defs/count" },
+        "genericNodes": { "$ref": "#/$defs/count" },
+        "boardingAreas": { "$ref": "#/$defs/count" },
+        "levels": { "$ref": "#/$defs/count" },
+        "pathways": { "$ref": "#/$defs/count" }
+      }
+    }
+  }
+}

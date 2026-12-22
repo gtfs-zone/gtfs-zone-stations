@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/gtfs-zone/gtfs-zone-stations/blob/main/schema/index.schema.json",
+  "title": "Station index",
+  "description": "Every published bundle, with what a tool needs to list, map and filter stations before loading one.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "stations"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "stations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "path",
+          "name",
+          "lat",
+          "lon",
+          "country",
+          "source",
+          "feedId",
+          "counts",
+          "license",
+          "near"
+        ],
+        "properties": {
+          "id": { "$ref": "bundle.schema.json#/$defs/id" },
+          "path": {
+            "description": "The bundle's object key, relative to the index.",
+            "type": "string",
+            "pattern": "^(gtfs/f-[0-9a-f]+/[0-9a-f]{32}|osm/(node|way|relation)/[1-9][0-9]*)\\.json$"
+          },
+          "name": { "type": "string" },
+          "lat": {
+            "description": "Null when the source gives no usable position.",
+            "type": ["number", "null"],
+            "minimum": -90,
+            "maximum": 90
+          },
+          "lon": {
+            "type": ["number", "null"],
+            "minimum": -180,
+            "maximum": 180
+          },
+          "country": {
+            "description": "ISO 3166-1 alpha-2; for a feed, the catalog's country. Null when unknown.",
+            "type": ["string", "null"],
+            "pattern": "^[A-Z]{2}$"
+          },
+          "source": { "$ref": "bundle.schema.json#/$defs/source" },
+          "feedId": {
+            "description": "Null for OSM.",
+            "anyOf": [
+              { "$ref": "bundle.schema.json#/$defs/feedId" },
+              { "type": "null" }
+            ]
+          },
+          "counts": { "$ref": "bundle.schema.json#/$defs/counts" },
+          "license": { "$ref": "bundle.schema.json#/$defs/license" },
+          "near": {
+            "description": "Ids of other bundles that may be the same place.",
+            "type": "array",
+            "uniqueItems": true,
+            "items": { "$ref": "bundle.schema.json#/$defs/id" }
+          }
+        }
+      }
+    }
+  }
+}

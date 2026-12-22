@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "id": "gtfs:f-0000000001:deep",
+  "source": "gtfs",
+  "provenance": {
+    "feedId": "f-0000000001",
+    "feedName": "Example Transit",
+    "zipSha256": "1111111111111111111111111111111111111111111111111111111111111111"
+  },
+  "license": {
+    "urls": ["https://creativecommons.org/licenses/by/4.0/", "https://example.org/terms"],
+    "spdxIds": ["CC-BY-4.0"],
+    "flags": {"redistribution_allowed": "yes", "create_derived_product": "yes", "commercial_use_allowed": "yes", "use_without_attribution": "no", "share_alike_optional": "yes"}
+  },
+  "attribution": "Data: Example Transit",
+  "counts": {
+    "platforms": 2,
+    "entrances": 1,
+    "genericNodes": 3,
+    "boardingAreas": 0,
+    "levels": 4,
+    "pathways": 6
+  },
+  "stops": [
+    {"stop_id": "deep", "stop_name": "Deep Square", "stop_lat": "46.9460", "stop_lon": "7.4340", "location_type": "1", "parent_station": "", "level_id": "", "wheelchair_boarding": "1", "platform_code": "", "example_zone_note": ""},
+    {"stop_id": "deep-entrance", "stop_name": "Deep Square", "stop_lat": "46.9462", "stop_lon": "7.4341", "location_type": "2", "parent_station": "deep", "level_id": "deep-0", "wheelchair_boarding": "1", "platform_code": "", "example_zone_note": ""},
+    {"stop_id": "deep-hall", "stop_name": "Ticket hall", "stop_lat": "46.9461", "stop_lon": "7.4341", "location_type": "3", "parent_station": "deep", "level_id": "deep-0", "wheelchair_boarding": "", "platform_code": "", "example_zone_note": ""},
+    {"stop_id": "deep-mezzanine", "stop_name": "Mezzanine", "stop_lat": "46.9460", "stop_lon": "7.4340", "location_type": "3", "parent_station": "deep", "level_id": "deep-1", "wheelchair_boarding": "", "platform_code": "", "example_zone_note": ""},
+    {"stop_id": "deep-passage", "stop_name": "Passage", "stop_lat": "46.9459", "stop_lon": "7.4339", "location_type": "3", "parent_station": "deep", "level_id": "deep-1", "wheelchair_boarding": "", "platform_code": "", "example_zone_note": ""},
+    {"stop_id": "deep-red", "stop_name": "Deep Square Red Line", "stop_lat": "46.9460", "stop_lon": "7.4337", "location_type": "0", "parent_station": "deep", "level_id": "deep-2", "wheelchair_boarding": "1", "platform_code": "R", "example_zone_note": ""},
+    {"stop_id": "deep-blue", "stop_name": "Deep Square Blue Line", "stop_lat": "46.9458", "stop_lon": "7.4340", "location_type": "0", "parent_station": "deep", "level_id": "deep-3", "wheelchair_boarding": "1", "platform_code": "B", "example_zone_note": ""}
+  ],
+  "levels": [
+    {"level_id": "deep-0", "level_index": "0", "level_name": "Street"},
+    {"level_id": "deep-1", "level_index": "-1", "level_name": "Mezzanine"},
+    {"level_id": "deep-2", "level_index": "-2", "level_name": "Red Line"},
+    {"level_id": "deep-3", "level_index": "-3.5", "level_name": "Blue Line"}
+  ],
+  "pathways": [
+    {"pathway_id": "deep-p1", "from_stop_id": "deep-entrance", "to_stop_id": "deep-hall", "pathway_mode": "1", "is_bidirectional": "1", "length": "10", "traversal_time": "12", "stair_count": "", "example_surface": ""},
+    {"pathway_id": "deep-p2", "from_stop_id": "deep-hall", "to_stop_id": "deep-mezzanine", "pathway_mode": "4", "is_bidirectional": "1", "length": "", "traversal_time": "40", "stair_count": "", "example_surface": ""},
+    {"pathway_id": "deep-p3", "from_stop_id": "deep-mezzanine", "to_stop_id": "deep-passage", "pathway_mode": "3", "is_bidirectional": "1", "length": "60", "traversal_time": "45", "stair_count": "", "example_surface": ""},
+    {"pathway_id": "deep-p4", "from_stop_id": "deep-mezzanine", "to_stop_id": "deep-red", "pathway_mode": "2", "is_bidirectional": "1", "length": "", "traversal_time": "30", "stair_count": "-32", "example_surface": ""},
+    {"pathway_id": "deep-p5", "from_stop_id": "deep-passage", "to_stop_id": "deep-blue", "pathway_mode": "4", "is_bidirectional": "0", "length": "", "traversal_time": "50", "stair_count": "", "example_surface": ""},
+    {"pathway_id": "deep-p6", "from_stop_id": "deep-hall", "to_stop_id": "deep-blue", "pathway_mode": "5", "is_bidirectional": "1", "length": "", "traversal_time": "60", "stair_count": "", "example_surface": ""}
+  ]
+}

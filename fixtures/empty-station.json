@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "id": "gtfs:f-0000000001:quay",
+  "source": "gtfs",
+  "provenance": {
+    "feedId": "f-0000000001",
+    "feedName": "Example Transit",
+    "zipSha256": "1111111111111111111111111111111111111111111111111111111111111111"
+  },
+  "license": {
+    "urls": ["https://creativecommons.org/licenses/by/4.0/", "https://example.org/terms"],
+    "spdxIds": ["CC-BY-4.0"],
+    "flags": {"redistribution_allowed": "yes", "create_derived_product": "yes", "commercial_use_allowed": "yes", "use_without_attribution": "no", "share_alike_optional": "yes"}
+  },
+  "attribution": "Data: Example Transit",
+  "counts": {
+    "platforms": 2,
+    "entrances": 0,
+    "genericNodes": 0,
+    "boardingAreas": 0,
+    "levels": 0,
+    "pathways": 0
+  },
+  "stops": [
+    {"stop_id": "quay", "stop_name": "Quay", "stop_lat": "46.9430", "stop_lon": "7.4500", "location_type": "1", "parent_station": "", "level_id": "", "wheelchair_boarding": "", "platform_code": "", "example_zone_note": ""},
+    {"stop_id": "quay-1", "stop_name": "Quay", "stop_lat": "46.9431", "stop_lon": "7.4500", "location_type": "0", "parent_station": "quay", "level_id": "", "wheelchair_boarding": "", "platform_code": "", "example_zone_note": ""},
+    {"stop_id": "quay-2", "stop_name": "Quay", "stop_lat": "46.9429", "stop_lon": "7.4500", "location_type": "0", "parent_station": "quay", "level_id": "", "wheelchair_boarding": "", "platform_code": "", "example_zone_note": ""}
+  ],
+  "levels": [],
+  "pathways": []
+}

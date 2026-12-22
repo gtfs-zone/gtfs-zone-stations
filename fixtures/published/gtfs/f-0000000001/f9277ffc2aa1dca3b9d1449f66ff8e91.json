@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "id": "gtfs:f-0000000001:Market/Süd 1.0",
+  "source": "gtfs",
+  "provenance": {
+    "feedId": "f-0000000001",
+    "feedName": "Example Transit",
+    "zipSha256": "1111111111111111111111111111111111111111111111111111111111111111"
+  },
+  "license": {
+    "urls": ["https://creativecommons.org/licenses/by/4.0/", "https://example.org/terms"],
+    "spdxIds": ["CC-BY-4.0"],
+    "flags": {"redistribution_allowed": "yes", "create_derived_product": "yes", "commercial_use_allowed": "yes", "use_without_attribution": "no", "share_alike_optional": "yes"}
+  },
+  "attribution": "Data: Example Transit",
+  "counts": {
+    "platforms": 2,
+    "entrances": 1,
+    "genericNodes": 0,
+    "boardingAreas": 0,
+    "levels": 0,
+    "pathways": 0
+  },
+  "stops": [
+    {"stop_id": "Market/Süd 1.0", "stop_name": "Market South", "stop_lat": "46.9520", "stop_lon": "7.4460", "location_type": "1", "parent_station": "", "level_id": "", "wheelchair_boarding": "", "platform_code": "", "example_zone_note": ""},
+    {"stop_id": "Market/Süd 1.0:A", "stop_name": "Market South", "stop_lat": "46.9521", "stop_lon": "7.4459", "location_type": "0", "parent_station": "Market/Süd 1.0", "level_id": "", "wheelchair_boarding": "", "platform_code": "A", "example_zone_note": ""},
+    {"stop_id": "Market/Süd 1.0:B", "stop_name": "Market South", "stop_lat": "46.9519", "stop_lon": "7.4461", "location_type": "0", "parent_station": "Market/Süd 1.0", "level_id": "", "wheelchair_boarding": "", "platform_code": "B", "example_zone_note": ""},
+    {"stop_id": "Market/Süd 1.0:in", "stop_name": "Market Street", "stop_lat": "46.9522", "stop_lon": "7.4462", "location_type": "2", "parent_station": "Market/Süd 1.0", "level_id": "", "wheelchair_boarding": "", "platform_code": "", "example_zone_note": ""}
+  ],
+  "levels": [],
+  "pathways": []
+}

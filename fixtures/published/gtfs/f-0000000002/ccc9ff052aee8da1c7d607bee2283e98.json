@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "id": "gtfs:f-0000000002:airport",
+  "source": "gtfs",
+  "provenance": {
+    "feedId": "f-0000000002",
+    "feedName": "Sample Rail",
+    "zipSha256": "2222222222222222222222222222222222222222222222222222222222222222"
+  },
+  "license": {
+    "urls": [],
+    "spdxIds": [],
+    "flags": {}
+  },
+  "attribution": null,
+  "counts": {
+    "platforms": 2,
+    "entrances": 0,
+    "genericNodes": 1,
+    "boardingAreas": 0,
+    "levels": 0,
+    "pathways": 2
+  },
+  "stops": [
+    {"stop_id": "airport", "stop_name": "Airport", "stop_lat": "46.9120", "stop_lon": "7.4990", "location_type": "1", "parent_station": ""},
+    {"stop_id": "airport-1", "stop_name": "Airport track 1", "stop_lat": "46.9121", "stop_lon": "7.4988", "location_type": "0", "parent_station": "airport"},
+    {"stop_id": "airport-2", "stop_name": "Airport track 2", "stop_lat": "46.9119", "stop_lon": "7.4992", "location_type": "0", "parent_station": "airport"},
+    {"stop_id": "airport-bridge", "stop_name": "Footbridge", "stop_lat": "46.9120", "stop_lon": "7.4990", "location_type": "3", "parent_station": "airport"}
+  ],
+  "levels": [],
+  "pathways": [
+    {"pathway_id": "airport-p1", "from_stop_id": "airport-1", "to_stop_id": "airport-bridge", "pathway_mode": "2", "is_bidirectional": "1"},
+    {"pathway_id": "airport-p2", "from_stop_id": "airport-bridge", "to_stop_id": "airport-2", "pathway_mode": "2", "is_bidirectional": "1"}
+  ]
+}
