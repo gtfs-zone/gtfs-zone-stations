@@ -64,8 +64,18 @@ code. They describe the design, part of which is not built.
   `level_index`, groups joined by walkways, which are our own construct) for
   the two diagrams that can take the map's place: `diagram-layers.ts` and
   `diagram-graph.ts` build SVG strings without a DOM, `diagram-view.ts` holds
-  the pane, zoom and clicks. The `view` parameter (`map-view.ts`,
-  `AppState.kind`) says which one shows; the selection stays the page state.
+  the pane, zoom and clicks, `diagram-look.ts` where a drawing starts. The
+  `view` parameter (`map-view.ts`, `AppState.kind`) says which one shows; the
+  selection stays the page state.
+- In the graph every node is named or counted. A box names the focus and what
+  connects to it and counts the rest in "+N more"; a click on a box lists all
+  of it. The opened boxes are `expanded` in `DiagramView`: how the drawing is
+  looked at, not a selection, and forgotten with the station.
+- Never cut the end of a name, which often tells it from the next one:
+  `diagram-text.ts` wraps, or drops the middle where there is no room. The
+  focus and its neighbours are complete, or counted as having no room.
+- A click on empty space goes one step up in all three views (`stateAbove` in
+  `page-state.ts`): from a thing to its station, from the station home.
 - `vite.config.ts` (`stationData`) serves the data folder at `data/`:
   `STATIONS_DATA`, else `web/dev-data`, else the fixtures. A build reads
   stations-data.gtfs.zone, or contains the folder `STATIONS_DATA` names.
