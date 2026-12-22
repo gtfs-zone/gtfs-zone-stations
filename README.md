@@ -18,7 +18,7 @@ decisions behind the design are in [docs/adr](docs/adr/README.md).
 ```bash
 uv sync                   # the Python package and its dev tools
 uv run stations --help    # the CLI
-pnpm install && pnpm dev  # the explorer shell on :8082
+pnpm install && pnpm dev  # the explorer on :8082
 scripts/check.sh          # everything CI checks
 ```
 
@@ -26,4 +26,11 @@ To make the data of one feed from a GTFS zip you have, into `web/dev-data/`:
 
 ```bash
 uv run stations harvest --feed f-1bc83beada --zip MBTA_GTFS.zip
+```
+
+The explorer then shows that folder, and the fixtures while it is empty. To
+build with a data folder included, and look at the result:
+
+```bash
+STATIONS_DATA=fixtures/published pnpm build && pnpm exec vite preview
 ```

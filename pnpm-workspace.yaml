@@ -1,2 +1,2 @@
-# No imported web-common module needs its peers (maplibre-gl and others) yet.
+# Only the web-common peers that an imported module needs are in package.json.
 autoInstallPeers: false

@@ -4,8 +4,8 @@
 platforms, levels, pathways) from GTFS feeds and OpenStreetMap, and a static
 explorer for it. Two halves in one repo: a Python package that builds the data
 and a Vite app in `web/`. So far there are the data contract and the GTFS
-harvest with its index; OSM is not built, the page is an empty shell, and
-nothing is published or deployed.
+harvest with its index, and a first explorer; OSM and links between nearby
+stations are not built, and nothing is published or deployed.
 
 ## Commands
 
@@ -13,7 +13,8 @@ nothing is published or deployed.
 uv run stations --help   # the CLI (src/gtfs_zone_stations/cli.py)
 uv run stations harvest --feed <id> --zip <file>   # one feed into web/dev-data/
 uv run stations index    # only web/dev-data/index.json, from the bundles there
-pnpm dev                 # the web app on :8082
+pnpm dev                 # the explorer on :8082, reading web/dev-data/
+STATIONS_DATA=fixtures/published pnpm dev   # the same on another folder
 pnpm check               # typecheck + lint + knip + test, the web half only
 scripts/check.sh         # both halves and the web build; what CI and the pre-commit hook run
 ```
@@ -40,14 +41,25 @@ code. They describe the design, part of which is not built.
 - `fixtures/published/` is a small dataset laid out as the published one,
   written by hand; `fixtures/empty-station.json` is a station that is left out.
   The Python and web tests both read it.
+- `web/src/main.ts` holds the state (`hash-state.ts`: station, level, filters,
+  map view) and passes it to the list, the details and the map. A selection adds
+  a history entry; arrow keys, filters and map moves replace the current one.
+- `web/src/station-catalog.ts` is the data client. It stays free of imports and
+  DOM, because it moves to web-common; so does `level-dim.ts`.
+- `web/src/station-map.ts` draws a station with over 500 pathways thin and
+  see-through: the largest one has 11,925. A pathway published once per
+  direction is drawn as one line, but counted as two rows.
+- `vite.config.ts` (`stationData`) serves the data folder at `data/`:
+  `STATIONS_DATA`, else `web/dev-data`, else the fixtures. A build reads
+  stations-data.gtfs.zone, or contains the folder `STATIONS_DATA` names.
 - `web/` uses gtfs-zone-web-common, a git dependency shipping raw TypeScript,
   pinned by tag in `package.json`. Import it as `gtfs-zone-web-common/ui/...`
   and so on: `tsconfig.json` `paths` and the alias in `vite.config.ts` resolve
   it, and the `@source` in `web/src/styles/main.css` styles it. Generic UI, map
   and i18n code goes there, not here.
 - `autoInstallPeers` is off in `pnpm-workspace.yaml`. A web-common module that
-  needs a peer (`maplibre-gl`, `gtfs-zone-vocab` and others) needs that peer
-  added to `package.json`.
+  needs a peer (`gtfs-zone-vocab` and others) needs that peer added to
+  `package.json`.
 
 ## Conventions
 

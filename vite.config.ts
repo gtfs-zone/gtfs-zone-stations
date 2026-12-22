@@ -1,7 +1,7 @@
-import { defineConfig, searchForWorkspaceRoot } from 'vite';
+import { defineConfig, searchForWorkspaceRoot, type Plugin } from 'vite';
 import { execSync } from 'child_process';
-import { readFileSync, realpathSync } from 'fs';
-import { resolve } from 'path';
+import { cpSync, existsSync, readFileSync, realpathSync } from 'fs';
+import { resolve, sep } from 'path';
 
 let version: string;
 try {
@@ -32,7 +32,63 @@ const webCommonPeers = Object.keys(
     .peerDependencies
 );
 
+const PUBLISHED_DATA = 'https://stations-data.gtfs.zone/';
+
+/**
+ * The dataset the page reads. The dev server serves a folder at data/:
+ * STATIONS_DATA, else web/dev-data, else the fixtures. A build reads the
+ * published files, unless STATIONS_DATA names a folder to copy into it.
+ */
+function stationData(): Plugin {
+  const chosen = process.env.STATIONS_DATA;
+  const folder = resolve(
+    import.meta.dirname,
+    chosen ??
+      ['web/dev-data', 'fixtures/published'].find((path) =>
+        existsSync(resolve(import.meta.dirname, path, 'index.json'))
+      )!
+  );
+  let outDir = '';
+  return {
+    name: 'station-data',
+    config: (_config, { command }) => ({
+      define: {
+        __DATA_URL__: JSON.stringify(
+          command === 'serve' || chosen ? 'data/' : PUBLISHED_DATA
+        ),
+      },
+    }),
+    configResolved(config) {
+      outDir = resolve(config.root, config.build.outDir);
+    },
+    configureServer(server) {
+      server.config.logger.info(`[station-data] ${folder}`);
+      server.middlewares.use(`${server.config.base}data`, (req, res) => {
+        const path = decodeURIComponent((req.url ?? '').split('?')[0]);
+        const file = resolve(folder, `.${path}`);
+        if (
+          !file.startsWith(folder + sep) ||
+          !file.endsWith('.json') ||
+          !existsSync(file)
+        ) {
+          res.statusCode = 404;
+          res.end();
+          return;
+        }
+        res.setHeader('Content-Type', 'application/json');
+        res.end(readFileSync(file));
+      });
+    },
+    writeBundle() {
+      if (chosen) {
+        cpSync(folder, resolve(outDir, 'data'), { recursive: true });
+      }
+    },
+  };
+}
+
 export default defineConfig({
+  plugins: [stationData()],
   base: process.env.BASE_PATH ?? '/',
   define: {
     __APP_VERSION__: JSON.stringify(version),
@@ -62,7 +118,11 @@ export default defineConfig({
     // own node_modules, so the page holds one copy of each
     dedupe: webCommonPeers,
   },
+  worker: {
+    format: 'es',
+  },
   optimizeDeps: {
+    include: ['maplibre-gl'],
     // gtfs-zone-web-common ships raw .ts; let vite transform it as source
     exclude: ['gtfs-zone-web-common'],
   },

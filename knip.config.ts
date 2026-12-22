@@ -3,6 +3,10 @@ import type { KnipConfig } from 'knip';
 const config: KnipConfig = {
   entry: ['web/src/styles/main.css'],
   project: ['web/src/**/*.{ts,css}'],
+  ignoreDependencies: [
+    // Global GeoJSON namespace, referenced without an import
+    '@types/geojson',
+  ],
   ignoreBinaries: [
     'cz', // commitizen CLI
   ],
