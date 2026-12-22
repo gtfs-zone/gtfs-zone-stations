@@ -106,7 +106,7 @@ interface Row {
 /** The look of web-common's `entityRow`, with the row's link beside its buttons. */
 function renderRow(href: Href, row: Row): string {
   const title = row.title ? ` title="${escapeHtml(row.title)}"` : '';
-  const body = `${row.lead ?? ''}<span class="min-w-0 flex-1"><span class="block truncate text-xs font-medium">${escapeHtml(row.label)}</span>${
+  const body = `${row.lead ?? ''}<span class="min-w-0 flex-1"><span class="block text-xs font-medium wrap-anywhere">${escapeHtml(row.label)}</span>${
     row.sublabel
       ? `<span class="block text-xs opacity-60">${escapeHtml(row.sublabel)}</span>`
       : ''

@@ -11,7 +11,7 @@
     dark --prefersdark;
 }
 
-#diagram :is([data-node], [data-pathway], [data-level]) {
+#diagram :is([data-node], [data-pathway], [data-level], [data-box]) {
   cursor: pointer;
 }
 
@@ -22,4 +22,10 @@
 #diagram svg [tabindex]:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 1px;
+}
+
+/* A name's end often tells it from the next one, so results wrap. */
+#map-search-card [data-index] > .truncate {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
