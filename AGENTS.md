@@ -4,14 +4,16 @@
 platforms, levels, pathways) from GTFS feeds and OpenStreetMap, and a static
 explorer for it. Two halves in one repo: a Python package that builds the data
 and a Vite app in `web/`. So far there are the data contract and the GTFS
-harvest with its index, and a first explorer; OSM and links between nearby
-stations are not built, and nothing is published or deployed.
+harvest with its index, the OSM shapes at GTFS stations, and a first explorer;
+stations from OSM and links between nearby stations are not built, and nothing
+is published or deployed.
 
 ## Commands
 
 ```bash
 uv run stations --help   # the CLI (src/gtfs_zone_stations/cli.py)
 uv run stations harvest --feed <id> --zip <file>   # one feed into web/dev-data/
+uv run stations osm-shapes --osm <file>  # OSM shapes at the stations in web/dev-data/
 uv run stations index    # only web/dev-data/index.json, from the bundles there
 pnpm dev                 # the explorer on :8082, reading web/dev-data/
 STATIONS_DATA=fixtures/published pnpm dev   # the same on another folder
@@ -24,8 +26,8 @@ scripts/check.sh         # both halves and the web build; what CI and the pre-co
 The decisions are in [docs/adr/](docs/adr/README.md); read them before adding
 code. They describe the design, part of which is not built.
 
-- `schema/` is the contract for every published file: bundle, index and
-  coverage. `src/gtfs_zone_stations/schema` is a link to it, for the installed
+- `schema/` is the contract for every published file: bundle, index, coverage and
+  osm-shapes. `src/gtfs_zone_stations/schema` is a link to it, for the installed
   package. `contract.py` validates and serializes, `ids.py` maps a bundle id to
   its object key, `bundle.py` counts rows and decides what is empty.
 - `harvest.py` runs one worker process per zip, with a memory cap, and writes
@@ -38,6 +40,12 @@ code. They describe the design, part of which is not built.
   delete it to harvest again; unchanged bundles are still not rewritten.
 - `index.py` makes the index from the bundles in the folder and nothing else, so
   what the index needs goes in the bundle. `near` is always empty so far.
+- `osm_shapes.py` decides which shapes are at which station and writes
+  `osm-shapes/<bundle key>` (ADR 0006). `osm.py` reads them from a `.osm.pbf` or
+  `.osm` sorted by type and id, and downloads nothing; `levels.py` parses
+  `level`. It needs up to about 1.6 GB of memory, which follows the OSM id range,
+  and 16 bytes of `TMPDIR` for each node in the file. `fixtures/osm/central.osm`
+  is its input for the fixture station.
 - `fixtures/published/` is a small dataset laid out as the published one,
   written by hand; `fixtures/empty-station.json` is a station that is left out.
   The Python and web tests both read it.

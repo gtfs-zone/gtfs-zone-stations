@@ -8,7 +8,9 @@ explorer to browse it at stations.gtfs.zone.
 
 Each station is one JSON file, described by
 [schema/bundle.schema.json](schema/bundle.schema.json), with examples in
-[fixtures/published](fixtures/published).
+[fixtures/published](fixtures/published). The OpenStreetMap shapes at a station
+are a file of their own, under ODbL 1.0, described by
+[schema/osm-shapes.schema.json](schema/osm-shapes.schema.json).
 
 This is early work: neither the data nor the explorer is published yet. The
 decisions behind the design are in [docs/adr](docs/adr/README.md).
@@ -28,7 +30,14 @@ To make the data of one feed from a GTFS zip you have, into `web/dev-data/`:
 uv run stations harvest --feed f-1bc83beada --zip MBTA_GTFS.zip
 ```
 
-The explorer then shows that folder, and the fixtures while it is empty. To
+To add what OpenStreetMap has at those stations, from an `.osm.pbf` or `.osm`
+file you have:
+
+```bash
+uv run stations osm-shapes --osm massachusetts-latest.osm.pbf
+```
+
+The explorer shows the stations of that folder, and the fixtures while it is empty. To
 build with a data folder included, and look at the result:
 
 ```bash
