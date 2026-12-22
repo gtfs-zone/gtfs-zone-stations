@@ -6,8 +6,9 @@
       "feedName": "Example Transit",
       "zipSha256": "1111111111111111111111111111111111111111111111111111111111111111",
       "reason": null,
-      "stations": {"found": 4, "published": 3, "empty": 1, "withheld": 0},
+      "stations": {"found": 4, "published": 3, "empty": 1, "unusableId": 0, "withheld": 0},
       "pathways": {"found": 14, "published": 12, "joinsTwoStations": 1, "endWithoutStation": 1, "withheld": 0},
+      "leftOutStations": [],
       "leftOutPathways": [
         {
           "reason": "joinsTwoStations",
@@ -18,37 +19,44 @@
           "row": {"pathway_id": "lost", "from_stop_id": "central-hall", "to_stop_id": "no-such-stop", "pathway_mode": "1", "is_bidirectional": "1", "length": "", "traversal_time": "", "stair_count": "", "example_surface": ""}
         }
       ],
-      "stopsWithoutStation": 0
+      "stopsWithoutStation": 0,
+      "unnamedValues": 0
     },
     {
       "feedId": "f-0000000002",
       "feedName": "Sample Rail",
       "zipSha256": "2222222222222222222222222222222222222222222222222222222222222222",
       "reason": null,
-      "stations": {"found": 1, "published": 1, "empty": 0, "withheld": 0},
+      "stations": {"found": 1, "published": 1, "empty": 0, "unusableId": 0, "withheld": 0},
       "pathways": {"found": 2, "published": 2, "joinsTwoStations": 0, "endWithoutStation": 0, "withheld": 0},
+      "leftOutStations": [],
       "leftOutPathways": [],
-      "stopsWithoutStation": 1
+      "stopsWithoutStation": 1,
+      "unnamedValues": 0
     },
     {
       "feedId": "f-0000000003",
       "feedName": "Closed Data Lines",
       "zipSha256": "3333333333333333333333333333333333333333333333333333333333333333",
       "reason": "redistribution_not_allowed",
-      "stations": {"found": 7, "published": 0, "empty": 0, "withheld": 7},
+      "stations": {"found": 7, "published": 0, "empty": 0, "unusableId": 0, "withheld": 7},
       "pathways": {"found": 9, "published": 0, "joinsTwoStations": 0, "endWithoutStation": 0, "withheld": 9},
+      "leftOutStations": [],
       "leftOutPathways": [],
-      "stopsWithoutStation": 0
+      "stopsWithoutStation": 0,
+      "unnamedValues": 0
     },
     {
       "feedId": "f-0000000004",
       "feedName": "Offline Buses",
       "zipSha256": null,
       "reason": "no_stored_zip",
-      "stations": {"found": 0, "published": 0, "empty": 0, "withheld": 0},
+      "stations": {"found": 0, "published": 0, "empty": 0, "unusableId": 0, "withheld": 0},
       "pathways": {"found": 0, "published": 0, "joinsTwoStations": 0, "endWithoutStation": 0, "withheld": 0},
+      "leftOutStations": [],
       "leftOutPathways": [],
-      "stopsWithoutStation": 0
+      "stopsWithoutStation": 0,
+      "unnamedValues": 0
     }
   ]
 }

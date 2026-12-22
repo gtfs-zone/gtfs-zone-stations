@@ -13,3 +13,6 @@ dist/
 
 node_modules/
 .vite/
+
+# Written by `stations harvest` for the dev server
+web/dev-data/

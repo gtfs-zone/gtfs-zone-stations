@@ -32,6 +32,12 @@ database of stations and their pathways as the sources have them.
   string. Our reading of a row never changes it.
 - A pathway that joins two stations, or has an end that belongs to no station,
   fits no bundle. It is counted and listed in `coverage.json`.
+- Ids are compared exactly, never trimmed. Two stations of a feed with the same
+  `stop_id` would share a bundle: the first row keeps it, and the others are
+  counted and listed in `coverage.json`.
+- A bundle's rows are ordered by id, the station first, so a publisher who
+  shuffles a file does not change it.
+- A file that is not UTF-8 CSV withholds the feed; its text is not guessed.
 - The rule is the same for OSM: a missing entrance alone does not leave a
   station out. When a station has a `stop_area` relation, its members are the
   station; distance never adds a kind of member the relation lacks.

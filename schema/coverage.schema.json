@@ -20,8 +20,10 @@
           "reason",
           "stations",
           "pathways",
+          "leftOutStations",
           "leftOutPathways",
-          "stopsWithoutStation"
+          "stopsWithoutStation",
+          "unnamedValues"
         ],
         "properties": {
           "feedId": { "$ref": "bundle.schema.json#/$defs/feedId" },
@@ -32,25 +34,38 @@
             "pattern": "^[0-9a-f]{64}$"
           },
           "reason": {
-            "description": "Why nothing of this feed is published. Null when it was harvested, even if it has no stations.",
+            "description": "Why nothing of this feed is published. Null when it was harvested, even if it has no stations. unreadable_table: a file is not UTF-8 CSV, or stops.txt has no stop_id. harvest_failed: a failure of ours. not_harvested: only other feeds were asked for.",
             "enum": [
               null,
               "redistribution_not_allowed",
               "no_stored_zip",
               "unreadable_zip",
-              "no_stops_txt"
+              "no_stops_txt",
+              "unreadable_table",
+              "harvest_failed",
+              "not_harvested"
             ]
           },
           "stations": {
             "description": "Stops with location_type 1. found is the sum of the others.",
             "type": "object",
             "additionalProperties": false,
-            "required": ["found", "published", "empty", "withheld"],
+            "required": [
+              "found",
+              "published",
+              "empty",
+              "unusableId",
+              "withheld"
+            ],
             "properties": {
               "found": { "$ref": "bundle.schema.json#/$defs/count" },
               "published": { "$ref": "bundle.schema.json#/$defs/count" },
               "empty": {
                 "description": "Left out for having no pathway and no entrance.",
+                "$ref": "bundle.schema.json#/$defs/count"
+              },
+              "unusableId": {
+                "description": "Rows whose stop_id is empty, or is that of a station higher up in the file, which keeps it.",
                 "$ref": "bundle.schema.json#/$defs/count"
               },
               "withheld": {
@@ -83,6 +98,11 @@
               "withheld": { "$ref": "bundle.schema.json#/$defs/count" }
             }
           },
+          "leftOutStations": {
+            "description": "The unusableId stations, as published.",
+            "type": "array",
+            "items": { "$ref": "bundle.schema.json#/$defs/row" }
+          },
           "leftOutPathways": {
             "description": "The joinsTwoStations and endWithoutStation pathways, as published.",
             "type": "array",
@@ -99,6 +119,10 @@
           "stopsWithoutStation": {
             "description": "Entrances, generic nodes, boarding areas and stops with a parent_station that lead to no station.",
             "$ref": "bundle.schema.json#/$defs/count"
+          },
+          "unnamedValues": {
+            "description": "Values in the rows used here that are left out because their column has no name, repeats the name of an earlier one, or is past the header.",
+            "$ref": "bundle.schema.json#/$defs/count"
           }
         },
         "if": { "properties": { "reason": { "type": "string" } } },
@@ -106,6 +130,7 @@
           "properties": {
             "stations": { "properties": { "published": { "const": 0 } } },
             "pathways": { "properties": { "published": { "const": 0 } } },
+            "leftOutStations": { "maxItems": 0 },
             "leftOutPathways": { "maxItems": 0 }
           }
         }

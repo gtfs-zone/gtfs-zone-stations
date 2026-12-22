@@ -72,6 +72,7 @@ def test_coverage_accounts_for_everything():
         assert feed["pathways"]["published"] == sum(
             entry["counts"]["pathways"] for entry in published
         )
+        assert feed["stations"]["unusableId"] == len(feed["leftOutStations"])
         for reason in ("joinsTwoStations", "endWithoutStation"):
             listed = [p for p in feed["leftOutPathways"] if p["reason"] == reason]
             assert feed["pathways"][reason] == len(listed)
