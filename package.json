@@ -12,11 +12,12 @@
     "common:local": "sh node_modules/gtfs-zone-web-common/bin/common-link.sh local",
     "common:tag": "sh node_modules/gtfs-zone-web-common/bin/common-link.sh tag",
     "typecheck": "tsc --noEmit",
-    "check": "pnpm run typecheck && pnpm run lint && pnpm run knip",
-    "lint": "eslint web/src/ vite.config.ts --max-warnings 0",
-    "lint:fix": "eslint web/src/ vite.config.ts --fix",
-    "format": "prettier --write web/src/ vite.config.ts",
+    "check": "pnpm run typecheck && pnpm run lint && pnpm run knip && pnpm run test",
+    "lint": "eslint web/src/ vite.config.ts vitest.config.ts --max-warnings 0",
+    "lint:fix": "eslint web/src/ vite.config.ts vitest.config.ts --fix",
+    "format": "prettier --write web/src/ vite.config.ts vitest.config.ts",
     "knip": "knip",
+    "test": "vitest run",
     "vuln": "sh scripts/vuln-gate.sh",
     "commit": "cz commit"
   },
@@ -37,7 +38,8 @@
     "tailwindcss": "^4.3.3",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.71.0",
-    "vite": "^8.3.5"
+    "vite": "^8.3.5",
+    "vitest": "^5.1.2"
   },
   "dependencies": {
     "@tailwindcss/postcss": "^4.3.3",
