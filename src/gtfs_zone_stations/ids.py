@@ -31,6 +31,14 @@ def object_key(bundle_id: str) -> str:
     raise ValueError(f"not a bundle id: {bundle_id!r}")
 
 
+def osm_shapes_key(bundle_id: str) -> str:
+    """The key of the OSM shapes at a GTFS station, relative to the index."""
+    key = object_key(bundle_id)
+    if not key.startswith("gtfs/"):
+        raise ValueError(f"not a GTFS bundle id: {bundle_id!r}")
+    return f"osm-shapes/{key}"
+
+
 def _checked(bundle_id: str) -> str:
     object_key(bundle_id)
     return bundle_id

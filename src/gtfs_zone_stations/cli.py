@@ -14,6 +14,7 @@ from gtfs_zone_stations.catalog import FEEDS_URL, parse_feeds
 from gtfs_zone_stations.contract import to_json, write_changed
 from gtfs_zone_stations.harvest import harvest
 from gtfs_zone_stations.index import build_index
+from gtfs_zone_stations.osm_shapes import publish_osm_shapes
 from gtfs_zone_stations.zips import local_zip, store_from_env, stored_zips
 
 
@@ -46,6 +47,16 @@ def main(argv: list[str] | None = None) -> int:
         "index", help="write index.json from the bundles in a folder"
     )
     indexer.add_argument("--out", type=Path, default=Path("web/dev-data"))
+    shaper = commands.add_parser(
+        "osm-shapes",
+        help="write what OpenStreetMap has at the GTFS stations of a folder",
+        description="Reads a file you have, .osm.pbf or .osm; downloads nothing.",
+    )
+    shaper.add_argument("--osm", type=Path, required=True, help="the OSM file")
+    shaper.add_argument("--bundles", type=Path, default=Path("web/dev-data"))
+    shaper.add_argument(
+        "--out", type=Path, help="the folder to write to; that of the bundles if unset"
+    )
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)
@@ -54,6 +65,11 @@ def main(argv: list[str] | None = None) -> int:
         index = build_index(args.out)
         written = write_changed(args.out / "index.json", to_json(index))
         print(json.dumps({"stations": len(index["stations"]), "written": written}))
+        return 0
+
+    if args.command == "osm-shapes":
+        out = args.out or args.bundles
+        print(json.dumps(publish_osm_shapes(args.osm, args.bundles, out)))
         return 0
 
     if args.zip and len(args.feed) != 1:

@@ -1,0 +1,32 @@
+{
+  "attribution": "© OpenStreetMap contributors",
+  "id": "gtfs:f-0000000001:central",
+  "license": {
+    "flags": {
+      "commercial_use_allowed": "yes",
+      "create_derived_product": "yes",
+      "redistribution_allowed": "yes",
+      "share_alike_optional": "no",
+      "use_without_attribution": "no"
+    },
+    "spdxIds": [
+      "ODbL-1.0"
+    ],
+    "urls": [
+      "https://opendatacommons.org/licenses/odbl/1-0/"
+    ]
+  },
+  "schemaVersion": 1,
+  "type": "FeatureCollection",
+  "features": [
+    {"geometry": {"coordinates": [7.44, 46.9493], "type": "Point"}, "id": "node/1", "properties": {"levels": [0], "tags": {"entrance": "yes", "level": "0", "railway": "subway_entrance"}}, "type": "Feature"},
+    {"geometry": {"coordinates": [7.44, 46.9487], "type": "Point"}, "id": "node/2", "properties": {"levels": [0], "tags": {"indoor": "door", "level": "0"}}, "type": "Feature"},
+    {"geometry": {"coordinates": [[[7.4395, 46.9486], [7.4405, 46.9486], [7.4405, 46.9494], [7.4395, 46.9494], [7.4395, 46.9486]]], "type": "Polygon"}, "id": "way/101", "properties": {"levels": [], "tags": {"building": "train_station", "building:levels": "2", "name": "Central Station"}}, "type": "Feature"},
+    {"geometry": {"coordinates": [[[7.44035, 46.94925], [7.4405, 46.94925], [7.4405, 46.9494], [7.44035, 46.9494], [7.44035, 46.94925]]], "type": "Polygon"}, "id": "way/102", "properties": {"levels": [], "tags": {"building:part": "yes", "height": "12 m", "min_height": "4.5", "roof:shape": "flat"}}, "type": "Feature"},
+    {"geometry": {"coordinates": [[7.4398, 46.9487], [7.4398, 46.9493]], "type": "LineString"}, "id": "way/105", "properties": {"levels": [1], "tags": {"level": "1", "railway": "platform_edge", "ref": "1"}}, "type": "Feature"},
+    {"geometry": {"coordinates": [[7.4399, 46.949], [7.4401, 46.949]], "type": "LineString"}, "id": "way/106", "properties": {"levels": [0, 1], "tags": {"conveying": "forward", "highway": "steps", "incline": "up", "level": "0;1"}}, "type": "Feature"},
+    {"geometry": {"coordinates": [[[7.44015, 46.9489], [7.4403, 46.9489], [7.4403, 46.94895], [7.44015, 46.94895], [7.44015, 46.9489]]], "type": "Polygon"}, "id": "way/107", "properties": {"levels": [-0.5], "repeatOn": [1, 2], "tags": {"indoor": "room", "level": "-0.5", "repeat_on": "1-2"}}, "type": "Feature"},
+    {"geometry": {"coordinates": [[7.4401, 46.949], [7.4402, 46.949]], "type": "LineString"}, "id": "way/108", "properties": {"levels": [], "tags": {"highway": "footway", "level": "0,5"}}, "type": "Feature"},
+    {"geometry": {"coordinates": [[[7.4396, 46.9487], [7.4398, 46.9487], [7.4398, 46.9493], [7.4396, 46.9493], [7.4396, 46.9487]], [[7.43965, 46.94895], [7.43965, 46.94905], [7.43968, 46.94905], [7.43968, 46.94895], [7.43965, 46.94895]]], "type": "Polygon"}, "id": "relation/201", "properties": {"levels": [1], "tags": {"level": "1", "public_transport": "platform", "railway": "platform", "ref": "1"}}, "type": "Feature"}
+  ]
+}

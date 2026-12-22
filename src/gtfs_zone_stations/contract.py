@@ -9,7 +9,7 @@ from typing import Any, Literal
 from jsonschema import Draft202012Validator
 from referencing import Registry, Resource
 
-type FileKind = Literal["bundle", "index", "coverage"]
+type FileKind = Literal["bundle", "index", "coverage", "osm-shapes"]
 
 
 def validate(kind: FileKind, value: Any) -> None:  # noqa: ANN401

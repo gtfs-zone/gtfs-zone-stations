@@ -22,8 +22,8 @@ def build_index(folder: Path) -> dict[str, Any]:
 def _entry(bundle: dict[str, Any]) -> dict[str, Any]:
     # A bundle's first stop is the station itself.
     station = bundle["stops"][0]
-    lat = _degrees(station.get("stop_lat", ""), 90)
-    lon = _degrees(station.get("stop_lon", ""), 180)
+    lat = degrees(station.get("stop_lat", ""), 90)
+    lon = degrees(station.get("stop_lon", ""), 180)
     placed = lat is not None and lon is not None
     return {
         "id": bundle["id"],
@@ -41,9 +41,10 @@ def _entry(bundle: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _degrees(value: str, limit: int) -> float | None:
+def degrees(value: str, limit: int) -> float | None:
+    """A stop_lat or stop_lon as a number, None when it is not a usable one."""
     try:
-        degrees = float(value)
+        number = float(value)
     except ValueError:
         return None
-    return degrees if math.isfinite(degrees) and abs(degrees) <= limit else None
+    return number if math.isfinite(number) and abs(number) <= limit else None

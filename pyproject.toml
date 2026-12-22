@@ -8,8 +8,11 @@ dependencies = [
     "gtfs-zone-feed-fetch",
     "httpx>=0.27",
     "jsonschema>=4.26.0",
+    "numpy>=2.5.5",
     "obstore>=0.12",
+    "osmium>=4.4.0",
     "referencing>=0.37.0",
+    "shapely>=2.2.0",
 ]
 
 [project.scripts]

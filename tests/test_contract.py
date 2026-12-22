@@ -10,7 +10,7 @@ from jsonschema import ValidationError
 
 from gtfs_zone_stations.bundle import count_rows, is_empty
 from gtfs_zone_stations.contract import to_json, validate
-from gtfs_zone_stations.ids import object_key
+from gtfs_zone_stations.ids import object_key, osm_shapes_key
 
 FIXTURES = Path(__file__).parent.parent / "fixtures"
 PUBLISHED = FIXTURES / "published"
@@ -24,10 +24,12 @@ INDEX = read(PUBLISHED / "index.json")
 COVERAGE = read(PUBLISHED / "coverage.json")
 BUNDLES = {
     str(path.relative_to(PUBLISHED)): read(path)
-    for path in sorted(PUBLISHED.glob("*/**/*.json"))
+    for source in ("gtfs", "osm")
+    for path in sorted((PUBLISHED / source).glob("**/*.json"))
 }
 EMPTY = read(FIXTURES / "empty-station.json")
 CENTRAL = BUNDLES[object_key("gtfs:f-0000000001:central")]
+SHAPES = read(PUBLISHED / osm_shapes_key(CENTRAL["id"]))
 
 
 def test_index_matches_bundles():
@@ -106,6 +108,24 @@ def test_unknown_columns_are_valid():
 def test_bundle_schema_refuses(change):
     with pytest.raises(ValidationError):
         validate("bundle", CENTRAL | change)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"id": "osm:node/1001"},
+        {"license": CENTRAL["license"]},
+        {"attribution": "someone else"},
+        {"features": []},
+        {"features": [SHAPES["features"][0] | {"id": "node/0"}]},
+        {"extractDate": "2026-12-20"},
+    ],
+    ids=str,
+)
+def test_osm_shapes_schema_refuses(change):
+    validate("osm-shapes", SHAPES)
+    with pytest.raises(ValidationError):
+        validate("osm-shapes", SHAPES | change)
 
 
 def test_withheld_feed_publishes_no_rows():
