@@ -39,3 +39,8 @@ bulk use and the planet file does not fit beside the cluster's other work.
 - Good, because memory and disk are bounded by the largest extract.
 - Good, because a grade reflects what is really mapped.
 - Bad, because many OSM stations will be grade B or C.
+
+## More Information
+
+Amended by [0005](0005-every-station-that-is-not-empty.md): no grades, and a missing
+entrance does not leave a station out.

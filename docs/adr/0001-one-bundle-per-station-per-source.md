@@ -42,3 +42,8 @@ station twice.
 - Good, because a consumer can import a bundle as is into a feed.
 - Good, because each bundle has exactly one license.
 - Bad, because the explorer must present several versions of one station.
+
+## More Information
+
+Amended by [0005](0005-every-station-that-is-not-empty.md): counts only, no grades,
+and only empty stations are left out.

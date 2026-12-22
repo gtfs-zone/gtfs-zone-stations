@@ -3,7 +3,7 @@
 `stations.gtfs.zone`: a public, static dataset of station internals (entrances,
 platforms, levels, pathways) from GTFS feeds and OpenStreetMap, and a static
 explorer for it. Two halves in one repo: a Python package that will build the
-data and a Vite app in `web/`. Both are stubs so far: the CLI has no
+data and a Vite app in `web/`. So far there is the data contract; the CLI has no
 subcommands, the page is an empty shell, and nothing is published or deployed.
 
 ## Commands
@@ -11,7 +11,7 @@ subcommands, the page is an empty shell, and nothing is published or deployed.
 ```bash
 uv run stations --help   # the CLI (src/gtfs_zone_stations/cli.py)
 pnpm dev                 # the web app on :8082
-pnpm check               # typecheck + lint + knip, the web half only
+pnpm check               # typecheck + lint + knip + test, the web half only
 scripts/check.sh         # both halves and the web build; what CI and the pre-commit hook run
 ```
 
@@ -20,6 +20,13 @@ scripts/check.sh         # both halves and the web build; what CI and the pre-co
 The decisions are in [docs/adr/](docs/adr/README.md); read them before adding
 code. They describe the design, most of which is not built.
 
+- `schema/` is the contract for every published file: bundle, index and
+  coverage. `src/gtfs_zone_stations/schema` is a link to it, for the installed
+  package. `contract.py` validates and serializes, `ids.py` maps a bundle id to
+  its object key, `bundle.py` counts rows and decides what is empty.
+- `fixtures/published/` is a small dataset laid out as the published one,
+  written by hand; `fixtures/empty-station.json` is a station that is left out.
+  The Python and web tests both read it.
 - `web/` uses gtfs-zone-web-common, a git dependency shipping raw TypeScript,
   pinned by tag in `package.json`. Import it as `gtfs-zone-web-common/ui/...`
   and so on: `tsconfig.json` `paths` and the alias in `vite.config.ts` resolve

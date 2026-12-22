@@ -6,6 +6,10 @@ A public, static dataset of station internals (entrances, platforms, levels
 and pathways) collected from GTFS feeds and OpenStreetMap, and a static
 explorer to browse it at stations.gtfs.zone.
 
+Each station is one JSON file, described by
+[schema/bundle.schema.json](schema/bundle.schema.json), with examples in
+[fixtures/published](fixtures/published).
+
 This is early work: neither the data nor the explorer is published yet. The
 decisions behind the design are in [docs/adr](docs/adr/README.md).
 
