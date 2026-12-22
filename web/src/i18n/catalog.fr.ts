@@ -129,6 +129,18 @@ export const fr: Translation<typeof en> = {
     "{count} couloir n'est pas dessiné. Sélectionnez un nœud pour voir les siens.",
   'diagram.walkwaysHidden_other':
     '{count} couloirs ne sont pas dessinés. Sélectionnez un nœud pour voir les siens.',
+  'diagram.boxRule':
+    'Un cadre nomme le nœud sélectionné et ce qui y est directement relié, et compte les autres. Cliquez sur un cadre ou sur son « + autres » pour lister tous ses nœuds, et de nouveau pour le replier ; cela ne sélectionne rien.',
+  'diagram.insideHidden_one':
+    "{count} cheminement à l'intérieur d'un cadre n'est pas dessiné. Sélectionnez un nœud pour voir les siens.",
+  'diagram.insideHidden_other':
+    "{count} cheminements à l'intérieur des cadres ne sont pas dessinés. Sélectionnez un nœud pour voir les siens.",
+  'diagram.more': '+{count} autres',
+  'diagram.fewer': 'Afficher moins',
+  'diagram.unnamed_one':
+    "{count} nom n'a pas de place. Pointez le repère, ou zoomez.",
+  'diagram.unnamed_other':
+    "{count} noms n'ont pas de place. Pointez les repères, ou zoomez.",
   'diagram.legend': 'Légende',
   'diagram.estimated': "Position estimée d'après les cheminements",
   'diagram.north': 'Nord',

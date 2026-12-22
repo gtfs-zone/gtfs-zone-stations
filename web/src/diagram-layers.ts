@@ -15,7 +15,6 @@ import {
   around,
   arrowHead,
   f,
-  hint,
   isLandmark,
   isOneWay,
   locationType,
@@ -27,13 +26,15 @@ import {
   ownName,
   pathwayAttributes,
   Room,
-  shorten,
-  textWidth,
+  textLines,
+  tip,
   type Palette,
+  type Rect,
   type Scene,
 } from './diagram-svg';
+import { shortenMiddle, widest, wrapText } from './diagram-text';
 import { t } from './i18n/messages';
-import { levelName, modeName, stopName } from './labels';
+import { levelName } from './labels';
 import type { PageState } from './page-state';
 import { spotlightOf } from './spotlight';
 import type { StationGraph } from './station-graph';
@@ -59,15 +60,33 @@ const CROWDED = 60;
 const FIRST_TURN = -Math.PI / 6;
 /** Height on screen of a metre that points away from the reader. */
 const TILT = 0.5;
-/** Room between two plates, in plate heights. */
-const GAPS = [0.5, 0.6, 0.7, 0.8, 0.95, 1.1, 1.3];
+/** Turns that are tried for the one that shows most, in radians. */
+const TURNS = Array.from(
+  { length: 12 },
+  (_, i) => FIRST_TURN + (i * Math.PI) / 12
+);
+/** Room between two plates, as a share of what it takes to clear them. */
+const GAPS = [0.4, 0.55, 0.7, 0.85, 1];
+/** At least this much, in heights of the highest plate. */
+const LEAST_GAP = 0.3;
 /** How much further a focused level stands from the others. */
-const OPENED = 1.8;
-const MAX_SCALE = 9;
+const OPENED = 1.35;
+const MAX_SCALE = 14;
 const MARGIN = 28;
+const NARROW_MARGIN = 14;
 const LABEL_COLUMN = 190;
+/** Without a column a level's name is on the upper left of its plate. */
+const NARROW_NAME = 190;
+/** Room that the name of the highest plate takes there. */
+const NAME_ABOVE = 22;
+/** Lower than this the plates say nothing; the pane is panned instead. */
+const LEAST_HEIGHT = 340;
 const LABEL_SIZE = 11;
-const PLATE_LABELS = 3;
+const LABEL_LINE = 13;
+/** Widths that a name is wrapped to, the first that finds room. */
+const NAME_WIDTHS = [175, 240, 120];
+/** Letters that are left of a name without room. */
+const SHORT_NAME = 26;
 
 interface Point {
   x: number;
@@ -84,8 +103,74 @@ function hullOf(nodes: PlacedNode[], margin: number): Point[] {
   return (ring ?? []).map(([x, y]) => ({ x: x * lon, y: y * lat }));
 }
 
+/** Where a convex ring crosses the upright line at `x`; null beside it. */
+function spanAt(ring: Point[], x: number): [low: number, high: number] | null {
+  let [low, high] = [Infinity, -Infinity];
+  ring.forEach((a, i) => {
+    const b = ring[(i + 1) % ring.length];
+    if (a.x !== b.x && x >= Math.min(a.x, b.x) && x <= Math.max(a.x, b.x)) {
+      const y = a.y + ((x - a.x) / (b.x - a.x)) * (b.y - a.y);
+      [low, high] = [Math.min(low, y), Math.max(high, y)];
+    }
+  });
+  return high >= low ? [low, high] : null;
+}
+
+/** How far the lower plate has to go down to come out from under the upper. */
+function clearance(upper: Point[], lower: Point[]): number {
+  let most = 0;
+  for (const { x } of [...upper, ...lower]) {
+    const [over, under] = [spanAt(upper, x), spanAt(lower, x)];
+    if (over && under) {
+      most = Math.max(most, over[1] - under[0]);
+    }
+  }
+  return most;
+}
+
+interface Stack {
+  /** Of each plate, downwards. */
+  depth: number[];
+  box: Rect;
+  scale: number;
+  /** Share of the nodes that no higher plate covers. */
+  visible: number;
+}
+
+/** Few nodes tell as much about what is covered as many. */
+const SAMPLE = 30;
+
+function visibleShare(plates: Point[][], spots: Point[][], depth: number[]) {
+  let [seen, all] = [0, 0];
+  spots.forEach((points, row) => {
+    const step = Math.ceil(points.length / SAMPLE) || 1;
+    for (let i = 0; i < points.length; i += step) {
+      const { x, y } = points[i];
+      const covered = plates.slice(0, row).some((plate, upper) => {
+        const span = spanAt(plate, x);
+        const at = y + depth[row] - depth[upper];
+        return span && at > span[0] && at < span[1];
+      });
+      // Every plate counts the same, or the small ones would not matter.
+      const weight = step / points.length;
+      all += weight;
+      seen += covered ? 0 : weight;
+    }
+  });
+  return seen / all;
+}
+
+/** Large plates and uncovered ones pull apart; this weighs the two. */
+const worthOf = ({ scale, visible }: Stack) => Math.sqrt(scale) * visible ** 2;
+
 const pathOf = (points: Point[], dy = 0): string =>
   `M${points.map(({ x, y }) => `${f(x)} ${f(y + dy)}`).join('L')}Z`;
+
+/** The view last chosen for a station, since each zoom draws again. */
+const views = new WeakMap<
+  StationLayout,
+  { key: string; angle: number; share: number }
+>();
 
 export function layersScene(
   graph: StationGraph,
@@ -94,7 +179,9 @@ export function layersScene(
   options: LayersOptions
 ): Scene {
   const { rows, links } = layout;
-  const { width, height, top, zoom, palette } = options;
+  const { width, height, zoom, palette } = options;
+  const wide = width >= 640;
+  const top = options.top + (wide ? 0 : NAME_ABOVE);
   const {
     node: focusId,
     pathway: focusPathway,
@@ -108,11 +195,12 @@ export function layersScene(
         )
       : -1;
   if (!rows.length) {
-    return { markup: '', focus: null, notes: [] };
+    const bounds = { x: 0, y: 0, w: 1, h: 1 };
+    return { markup: '', bounds, focus: null, anchor: null, notes: [] };
   }
 
-  const margin = Math.max(4, layout.extent * 0.05);
-  const hulls = rows.map(({ nodes }) => hullOf(nodes, margin));
+  const rim = Math.max(4, layout.extent * 0.05);
+  const hulls = rows.map(({ nodes }) => hullOf(nodes, rim));
 
   const turned = (angle: number) => {
     const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
@@ -121,48 +209,78 @@ export function layersScene(
       y: -(x * sin + y * cos) * TILT,
     });
   };
-  const flat = hulls.flat();
-  // The reader starts at the side from which the station is widest.
-  const angle = [0, 1]
-    .map((turn) => FIRST_TURN + (turn * Math.PI) / 2)
-    .map((angle) => ({ angle, w: around(flat.map(turned(angle)))!.w }))
-    .reduce((a, b) => (b.w > a.w * 1.05 ? b : a)).angle;
-  const turn = turned(angle + (options.turns * Math.PI) / 2);
-
-  const wide = width >= 640;
-  const left = MARGIN + (wide ? LABEL_COLUMN : 0);
+  const column = wide ? LABEL_COLUMN : NARROW_NAME;
+  const margin = wide ? MARGIN : NARROW_MARGIN;
+  const left = margin + (wide ? column : 0);
   const room = {
-    w: Math.max(80, width - left - MARGIN),
-    h: Math.max(80, height - top - MARGIN),
+    w: Math.max(80, width - left - margin),
+    h: Math.max(LEAST_HEIGHT, height - top - MARGIN),
   };
-  const gaps = rows
-    .slice(1)
-    .map((_, i) => (i === focusRow || i + 1 === focusRow ? OPENED : 1));
-  const corners = around(flat)!;
-  const middle = {
-    x: corners.x + corners.w / 2,
-    y: corners.y + corners.h / 2,
+
+  /** The plates seen from an angle, and how to stack them for a gap. */
+  const seenFrom = (angle: number) => {
+    const turn = turned(angle);
+    const plates = hulls.map((hull) => hull.map(turn));
+    const spots = rows.map(({ nodes }) => nodes.map(turn));
+    const least =
+      LEAST_GAP * Math.max(...plates.map((plate) => around(plate)!.h));
+    const clear = plates.map((lower, row) =>
+      plates.slice(0, row).map((upper) => clearance(upper, lower))
+    );
+    return (share: number, factor: number, focused: number): Stack => {
+      const depth = [0];
+      for (let row = 1; row < plates.length; row++) {
+        const beside = row === focused || row - 1 === focused;
+        const wanted = beside ? Math.max(1, share) : share;
+        const open = (beside ? OPENED : 1) * factor;
+        depth.push(
+          Math.max(
+            depth[row - 1] + least * open,
+            ...clear[row].map(
+              (needed, upper) =>
+                depth[upper] +
+                needed *
+                  (upper === row - 1 || row === focused ? wanted : share) *
+                  open
+            )
+          )
+        );
+      }
+      const box = around(
+        plates.flatMap((plate, row) =>
+          plate.map(({ x, y }) => ({ x, y: y + depth[row] }))
+        )
+      )!;
+      const scale = Math.min(room.w / box.w, room.h / box.h, MAX_SCALE);
+      return { depth, box, scale, visible: visibleShare(plates, spots, depth) };
+    };
   };
-  const flatRows = hulls.map((hull) => hull.map(turn));
-  const plateH = Math.max(...flatRows.map((hull) => around(hull)!.h));
-  const stackWith = (share: number) => {
-    const depth = [0];
-    for (const each of gaps) {
-      depth.push(depth.at(-1)! + each * share * plateH * options.gap);
-    }
-    const box = around(
-      flatRows.flatMap((hull, row) =>
-        hull.map(({ x, y }) => ({ x, y: y + depth[row] }))
-      )
-    )!;
-    const scale = Math.min(room.w / box.w, room.h / box.h, MAX_SCALE);
-    return { depth, box, scale };
+  const bestGap = (stack: ReturnType<typeof seenFrom>) =>
+    GAPS.map((share) => ({
+      share,
+      worth: worthOf(stack(share, 1, -1)),
+    })).reduce((a, b) => (b.worth > a.worth ? b : a));
+  // Does not depend on the focus, so that a click turns nothing.
+  const chooseView = () => {
+    const first = TURNS.map((angle) => ({
+      angle,
+      worth: bestGap(seenFrom(angle)).worth,
+    })).reduce((a, b) => (b.worth > a.worth * 1.03 ? b : a)).angle;
+    const angle = first + (options.turns * Math.PI) / 2;
+    return { angle, share: bestGap(seenFrom(angle)).share };
   };
-  // As far apart as costs the plates little of their size.
-  const closest = stackWith(GAPS[0]);
-  const { depth, box, scale } = GAPS.map(stackWith)
-    .filter((stack) => stack.scale >= closest.scale * 0.85)
-    .at(-1)!;
+  const paneKey = `${room.w} ${room.h} ${options.turns}`;
+  let view = views.get(layout);
+  if (view?.key !== paneKey) {
+    view = { key: paneKey, ...chooseView() };
+    views.set(layout, view);
+  }
+  const turn = turned(view.angle);
+  const { depth, box, scale } = seenFrom(view.angle)(
+    view.share,
+    options.gap,
+    focusRow
+  );
   const lefts = left + (room.w - box.w * scale) / 2;
   const tops = top + (room.h - box.h * scale) / 2;
   const project = (point: Point, row: number): Point => {
@@ -255,7 +373,7 @@ export function layersScene(
         ? `<path d="${d}" stroke="${palette.text}" stroke-width="${line + 2.5}" stroke-opacity="${focused ? 0.7 : 0.25}" vector-effect="non-scaling-stroke"/>`
         : '';
     return (
-      `<g fill="none" opacity="${opacity}"${pathwayAttributes(link)}>${hint(modeName(mode))}` +
+      `<g fill="none" opacity="${opacity}"${pathwayAttributes(link)}>` +
       `${casing}<path d="${d}" stroke="${color}" stroke-width="${line}"${modeDash(mode, line)} vector-effect="non-scaling-stroke"/>` +
       `<path d="${d}" stroke="#000" stroke-opacity="0" stroke-width="11" vector-effect="non-scaling-stroke"/>${arrow}</g>`
     );
@@ -265,8 +383,7 @@ export function layersScene(
     const shown = isLit(node);
     return pin(
       spots.get(node)!,
-      hint(stopName(graph, node.stop)) +
-        `<circle r="11" fill="#000" fill-opacity="0"/>` +
+      `<circle r="11" fill="#000" fill-opacity="0"/>` +
         nodeMark(
           locationType(node),
           { estimated: node.estimated, focused: node === focusNode },
@@ -278,19 +395,19 @@ export function layersScene(
 
   const plates: string[] = [];
   const names: string[] = [];
-  const nameRoom = new Room();
   const drawPlate = (row: number): string => {
     const outline = hulls[row].map((point) => project(point, row));
     const strong = row === focusRow;
     const faint = focusRow >= 0 ? !strong : Boolean(lit) && !litRows.has(row);
     const { levels, index } = rows[row];
     const [level] = levels;
+    const name =
+      index === null
+        ? [t('level.none')]
+        : levels.map((each) => levelName(each));
     const thickness = 5;
     return (
-      `<g${level ? ` data-level="${escapeHtml(level.level_id)}"` : ''} opacity="${faint ? 0.5 : 1}">` +
-      hint(
-        index === null ? t('level.none') : levels.map(levelName).join(', ')
-      ) +
+      `<g${level ? ` data-level="${escapeHtml(level.level_id)}"` : ''} ${tip(...name)} opacity="${faint ? 0.5 : 1}">` +
       `<path d="${pathOf(outline, thickness)}" fill="${palette.text}" fill-opacity="0.22"/>` +
       `<path d="${pathOf(outline)}" fill="${palette.surface}" fill-opacity="${strong ? 0.96 : 0.72}" stroke="${strong ? palette.accent : palette.text}" stroke-opacity="${strong ? 1 : 0.35}" stroke-width="${strong ? 2 : 1}" vector-effect="non-scaling-stroke"/></g>`
     );
@@ -301,55 +418,63 @@ export function layersScene(
       .map((point) => project(point, row))
       .reduce((a, b) => (b.x < a.x ? b : a))
   );
-  // The same distance from every plate, so that the names keep their order.
-  const drift =
-    edges.reduce((sum, { y }, row) => sum + y - project(middle, row).y, 0) /
-    edges.length;
+  const size = 12;
+  const step = 15;
+  const labelled = rows.map(({ levels, index }) =>
+    (index === null
+      ? [{ id: null, text: t('level.none') }]
+      : levels.map((level) => ({ id: level.level_id, text: levelName(level) }))
+    ).map((label) => ({
+      ...label,
+      lines: wrapText(label.text, column - 8, size * 1.08),
+    }))
+  );
+  const nameH = labelled.map((each) =>
+    each.reduce((sum, { lines }) => sum + lines.length * step + 3, 0)
+  );
+  // Beside their plates, in order, and pushed down and up again to have room.
+  const nameY = edges.map(({ y }, row) =>
+    wide
+      ? y - nameH[row] / 2
+      : Math.min(...hulls[row].map((point) => project(point, row).y)) -
+        nameH[row] +
+        6
+  );
+  for (let row = 1; row < nameY.length; row++) {
+    nameY[row] = Math.max(nameY[row], nameY[row - 1] + nameH[row - 1] + 5);
+  }
+  let floor = height - 10;
+  for (let row = nameY.length - 1; row >= 0; row--) {
+    nameY[row] = Math.min(nameY[row], floor - nameH[row]);
+    floor = nameY[row] - 5;
+  }
+  const lift = Math.max(0, options.top - nameY[0]);
+  const nameX = 14;
   const nameRow = (row: number): void => {
     const edge = edges[row];
-    const { levels, index } = rows[row];
-    const lines: Array<{ id: string | null; text: string }> =
-      index === null
-        ? [{ id: null, text: t('level.none') }]
-        : levels
-            .slice(0, PLATE_LABELS)
-            .map((level) => ({ id: level.level_id, text: levelName(level) }));
-    if (levels.length > PLATE_LABELS) {
-      lines.push({ id: null, text: `+${levels.length - PLATE_LABELS}` });
-    }
-    const size = 12;
-    const step = 15;
-    const x = 16;
-    const h = lines.length * step;
-    const from = project(middle, row).y + drift - h / 2;
-    // Plates of a small station are closer together than their names.
-    const place = nameRoom.claim(
-      [0, 8, -8, 16, -16, 26, -26, 38, -38].map((dy) => ({
-        x,
-        y: from + dy,
-        w: LABEL_COLUMN,
-        h,
-      }))
-    ) ?? { x, y: from, w: LABEL_COLUMN, h };
-    const longest = wide ? Math.floor(LABEL_COLUMN / (size * 0.54)) : 14;
-    const texts = lines.map(({ id, text }, i) => {
+    const faint = lit && !litRows.has(row);
+    let y = 0;
+    const texts = labelled[row].map(({ id, text, lines }) => {
       const chosen = state.type === 'level' && id === state.level_id;
-      const faint = lit && !litRows.has(row);
-      return (
-        `<g${id === null ? '' : ` data-level="${escapeHtml(id)}" tabindex="0" role="button" aria-label="${escapeHtml(text)}"`}>${hint(text)}` +
-        `<text y="${i * step + size - 1}" font-size="${size}" font-weight="${chosen ? 700 : 600}" fill="${chosen ? palette.accent : palette.text}" fill-opacity="${faint ? 0.45 : 0.9}" stroke="${palette.ground}" stroke-width="3" paint-order="stroke">${escapeHtml(shorten(text, longest))}</text></g>`
+      const label = textLines(
+        lines,
+        0,
+        y + size - 1,
+        step,
+        `font-size="${size}" font-weight="${chosen ? 700 : 600}" fill="${chosen ? palette.accent : palette.text}" fill-opacity="${faint ? 0.6 : 0.9}" stroke="${palette.ground}" stroke-width="3" paint-order="stroke"`
       );
+      y += lines.length * step + 3;
+      return `<g${id === null ? '' : ` data-level="${escapeHtml(id)}" tabindex="0" role="button" aria-label="${escapeHtml(text)}"`}>${label}</g>`;
     });
-    names.push(pin({ x, y: place.y }, texts.join('')));
+    const at = { x: nameX, y: nameY[row] + lift };
+    names.push(pin(at, texts.join('')));
     const end =
-      x +
+      nameX +
       6 +
-      Math.max(
-        ...lines.map(({ text }) => textWidth(shorten(text, longest), size))
-      );
+      Math.max(...labelled[row].map(({ lines }) => widest(lines, size)));
     if (wide && end < edge.x - 8) {
       names.push(
-        `<path d="M${f(end)} ${f(place.y + h / 2)}L${f(edge.x)} ${f(edge.y)}" stroke="${palette.text}" stroke-opacity="0.25" vector-effect="non-scaling-stroke"/>`
+        `<path d="M${f(end)} ${f(at.y + nameH[row] / 2)}L${f(edge.x)} ${f(edge.y)}" stroke="${palette.text}" stroke-opacity="0.25" vector-effect="non-scaling-stroke"/>`
       );
     }
   };
@@ -399,7 +524,7 @@ export function layersScene(
     ])
       ? pin(
           at,
-          hint(modeName(link.mode)) + modeIcon(link.mode, iconSize),
+          modeIcon(link.mode, iconSize),
           `${pathwayAttributes(link)}${lit && !linkLit(link) ? ' opacity="0.2"' : ''}`
         )
       : []
@@ -438,45 +563,112 @@ export function layersScene(
       h: 10 / zoom,
     });
   }
-  const labels = named.flatMap((node) => {
-    const text = shorten(ownName(graph, node), node === focusNode ? 44 : 28);
-    const [w, h] = [
-      textWidth(text, LABEL_SIZE) / zoom,
-      (LABEL_SIZE + 3) / zoom,
-    ];
-    const { x, y } = spots.get(node)!;
-    const off = 10 / zoom;
-    const places = [
-      { x: x + off, y: y - h / 2, w, h },
-      { x: x - off - w, y: y - h / 2, w, h },
-      { x: x - w / 2, y: y - off - h, w, h },
-      { x: x - w / 2, y: y + off, w, h },
-    ].filter((place) => zoom > 1 || (place.x > 0 && place.x + w < width));
-    const place = labelRoom.claim(places);
-    return place
-      ? pin(
-          { x: place.x, y: place.y },
-          `<text y="${LABEL_SIZE}" font-size="${LABEL_SIZE}" font-weight="${node === focusNode ? 700 : 500}" fill="${palette.text}" stroke="${palette.surface}" stroke-width="3.5" stroke-linejoin="round" paint-order="stroke" pointer-events="none">${escapeHtml(text)}</text>`
-        )
-      : [];
+  labelRoom.take({ x: width - 76, y: height - 66, w: 64, h: 52 });
+  nameY.forEach((y, row) =>
+    labelRoom.take({ x: nameX, y: y + lift, w: column - 8, h: nameH[row] })
+  );
+  let unnamed = 0;
+  /** Beside the marker, then further off, where a line leads back to it. */
+  const placesFor = ({ x, y }: Point, w: number, h: number): Rect[] =>
+    [10, 24, 44, 70, 110].flatMap((far) => {
+      const off = far / zoom;
+      const sides = [
+        { x: x + off, y: y - h / 2, w, h },
+        { x: x - off - w, y: y - h / 2, w, h },
+        { x: x - w / 2, y: y - off - h, w, h },
+        { x: x - w / 2, y: y + off, w, h },
+        { x: x + off * 0.7, y: y - off * 0.7 - h, w, h },
+        { x: x + off * 0.7, y: y + off * 0.7, w, h },
+        { x: x - off * 0.7 - w, y: y - off * 0.7 - h, w, h },
+        { x: x - off * 0.7 - w, y: y + off * 0.7, w, h },
+      ];
+      return sides;
+    });
+  const labels = named.map((node) => {
+    const full = ownName(graph, node);
+    const own = node === focusNode || (Boolean(lit) && state.type !== 'level');
+    const wrapped = NAME_WIDTHS.map((w) => wrapText(full, w, LABEL_SIZE));
+    // What the focus is about is complete or, without any room, not named.
+    const tries = own
+      ? wrapped
+      : [...wrapped, [shortenMiddle(full, SHORT_NAME)]];
+    const at = spots.get(node)!;
+    for (const lines of tries) {
+      const w = widest(lines, LABEL_SIZE) / zoom;
+      const h = (lines.length * LABEL_LINE + 1) / zoom;
+      const places = placesFor(at, w, h)
+        .slice(0, own ? undefined : 8)
+        .filter(
+          (place) =>
+            zoom > 1 ||
+            (place.x > 0 &&
+              place.x + w < Math.max(width, left + room.w + margin) &&
+              place.y > options.top - 8 &&
+              place.y + h < Math.max(height, top + room.h))
+        );
+      const place =
+        labelRoom.claim(places.filter((each) => iconRoom.isFree(each))) ??
+        labelRoom.claim(places);
+      if (place) {
+        const near = {
+          x: Math.min(Math.max(at.x, place.x), place.x + w),
+          y: Math.min(Math.max(at.y, place.y), place.y + h),
+        };
+        const leader =
+          Math.hypot(near.x - at.x, near.y - at.y) * zoom > 18
+            ? `<path d="M${f(at.x)} ${f(at.y)}L${f(near.x)} ${f(near.y)}" stroke="${palette.text}" stroke-opacity="0.5" vector-effect="non-scaling-stroke" pointer-events="none"/>`
+            : '';
+        return (
+          leader +
+          pin(
+            { x: place.x, y: place.y },
+            textLines(
+              lines,
+              0,
+              LABEL_SIZE,
+              LABEL_LINE,
+              `font-size="${LABEL_SIZE}" font-weight="${node === focusNode ? 700 : 500}" fill="${palette.text}" stroke="${palette.surface}" stroke-width="3.5" stroke-linejoin="round" paint-order="stroke" pointer-events="none"`
+            )
+          )
+        );
+      }
+    }
+    unnamed++;
+    return '';
   });
 
   // Lies on the plates, so it is as long as north is on them.
   const north = turn({ x: 0, y: 1 });
-  const tip = { x: north.x * 26, y: north.y * 26 };
+  const point = { x: north.x * 26, y: north.y * 26 };
   const compass = pin(
     { x: width - 44, y: height - 40 },
-    hint(t('diagram.north')) +
-      `<g opacity="0.55"><ellipse rx="26" ry="${26 * TILT}" fill="none" stroke="${palette.text}" stroke-opacity="0.4"/>` +
-      `<path d="M${f(-tip.x)} ${f(-tip.y)}L${f(tip.x)} ${f(tip.y)}" stroke="${palette.text}" stroke-width="1.5"/>` +
-      `<g transform="translate(${f(tip.x)} ${f(tip.y)}) rotate(${f((Math.atan2(tip.y, tip.x) * 180) / Math.PI)})">${arrowHead(palette.text)}</g>` +
-      `<text x="${f(tip.x * 1.4)}" y="${f(tip.y * 1.4 + 4)}" text-anchor="middle" font-size="11" font-weight="700" fill="${palette.text}">${escapeHtml(t('diagram.northLetter'))}</text></g>`
+    `<g${tip(t('diagram.north'))} opacity="0.55"><ellipse rx="26" ry="${26 * TILT}" fill="none" stroke="${palette.text}" stroke-opacity="0.4"/>` +
+      `<path d="M${f(-point.x)} ${f(-point.y)}L${f(point.x)} ${f(point.y)}" stroke="${palette.text}" stroke-width="1.5"/>` +
+      `<g transform="translate(${f(point.x)} ${f(point.y)}) rotate(${f((Math.atan2(point.y, point.x) * 180) / Math.PI)})">${arrowHead(palette.text)}</g>` +
+      `<text x="${f(point.x * 1.4)}" y="${f(point.y * 1.4 + 4)}" text-anchor="middle" font-size="11" font-weight="700" fill="${palette.text}">${escapeHtml(t('diagram.northLetter'))}</text></g>`
   );
 
   const notes = [t('diagram.layersCaption')];
   if (hidden) {
     notes.push(t('diagram.walkwaysHidden', { count: hidden }));
   }
+  if (unnamed) {
+    notes.push(t('diagram.unnamed', { count: unnamed }));
+  }
+  const litSpots = lit
+    ? [...layout.nodes.values()].filter(isLit).map((node) => spots.get(node)!)
+    : [];
+  const anchor = focusNode && lit ? spots.get(focusNode)! : litSpots[0];
+  const lowest = Math.max(
+    tops + box.h * scale + 10,
+    nameY.at(-1)! + lift + nameH.at(-1)!
+  );
+  const bounds = {
+    x: 0,
+    y: Math.min(top, tops),
+    w: Math.max(width, left + room.w + margin),
+    h: Math.max(height, lowest) - Math.min(top, tops),
+  };
   return {
     markup: [
       compass,
@@ -488,13 +680,9 @@ export function layersScene(
       ...litNodes,
       ...labels,
     ].join(''),
-    focus: lit
-      ? around(
-          [...layout.nodes.values()]
-            .filter(isLit)
-            .map((node) => spots.get(node)!)
-        )
-      : null,
+    bounds,
+    focus: around(litSpots),
+    anchor: anchor ? { ...anchor, w: 0, h: 0 } : null,
     notes,
   };
 }

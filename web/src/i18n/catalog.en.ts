@@ -126,6 +126,18 @@ export const en = {
     '{count} walkway is not drawn. Select a node to see its own.',
   'diagram.walkwaysHidden_other':
     '{count} walkways are not drawn. Select a node to see its own.',
+  'diagram.boxRule':
+    'A box names the selected node and what connects directly to it, and counts the rest. Click a box or its "+ more" to list every node in it, and again to fold it; this selects nothing.',
+  'diagram.insideHidden_one':
+    '{count} pathway inside a box is not drawn. Select a node to see its own.',
+  'diagram.insideHidden_other':
+    '{count} pathways inside boxes are not drawn. Select a node to see its own.',
+  'diagram.more': '+{count} more',
+  'diagram.fewer': 'Show fewer',
+  'diagram.unnamed_one':
+    '{count} name has no room. Point at the marker, or zoom in.',
+  'diagram.unnamed_other':
+    '{count} names have no room. Point at the markers, or zoom in.',
   'diagram.legend': 'Legend',
   'diagram.estimated': 'Position estimated from pathways',
   'diagram.north': 'North',

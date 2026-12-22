@@ -227,7 +227,7 @@ test('both drawings escape the data, for every kind of focus', () => {
   for (const state of states) {
     for (const { markup } of [
       layersScene(graph, layout, state, { ...pane, turns: 0, gap: 1, zoom: 1 }),
-      graphScene(graph, layout, state, pane),
+      graphScene(graph, layout, state, { ...pane, expanded: new Set() }),
     ]) {
       expect(markup).toContain('&lt;script&gt;');
       expect(markup).not.toContain('<script');

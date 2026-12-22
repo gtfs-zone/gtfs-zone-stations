@@ -5,8 +5,9 @@ import {
   PATHWAY_MODE_STYLES,
 } from 'gtfs-zone-web-common/map/pathway-style';
 import { escapeHtml } from 'gtfs-zone-web-common/util/escape-html';
-import { stopName, stopType } from './labels';
+import { modeName, stopLevel, stopName, stopType } from './labels';
 import type { LayoutLink, PlacedNode } from './diagram-layout';
+import type { StopRow } from './station-catalog';
 import type { StationGraph } from './station-graph';
 
 /** CSS colors: theme variables on the page. */
@@ -28,8 +29,14 @@ export interface Rect {
 /** What a diagram draws, in pixels of the pane it was built for. */
 export interface Scene {
   markup: string;
+  /** Around everything drawn. */
+  bounds: Rect;
   /** Around the focus and its neighbours; null when all of it is the focus. */
   focus: Rect | null;
+  /** The focus alone, for a pane that `focus` does not fit in. */
+  anchor: Rect | null;
+  /** The boxes of the graph, by the id of the node that names each. */
+  boxes?: ReadonlyMap<string, Rect>;
   /** What the reader has to know about this drawing. */
   notes: string[];
 }
@@ -148,7 +155,10 @@ export function nodeMark(
     return `<circle r="${radius}" fill="${palette.surface}" stroke="${stroke}" stroke-width="1.8" stroke-dasharray="2.4 1.4"/>`;
   }
   const casing = locationType === 3 ? '#ffffff' : '#37474f';
-  return `<circle r="${radius}" fill="${fill}" stroke="${casing}" stroke-width="${locationType === 3 ? 1 : 1.8}"/>`;
+  return (
+    `<circle r="${radius}" fill="${fill}" stroke="${casing}" stroke-width="${locationType === 3 ? 1 : 1.8}"/>` +
+    (locationType === 1 ? '<circle r="2.2" fill="#111111"/>' : '')
+  );
 }
 
 export const locationType = ({ stop }: PlacedNode): number =>
@@ -158,48 +168,85 @@ export const locationType = ({ stop }: PlacedNode): number =>
 export const isLandmark = (node: PlacedNode): boolean =>
   [0, 2].includes(locationType(node));
 
+/** Shown at once beside the pointer or the keyboard focus. */
+export const tip = (...lines: string[]): string =>
+  ` data-tip="${escapeHtml(lines.filter(Boolean).join('\n'))}"`;
+
 /** Attributes that make a group stand for a node, for pointer and keyboard. */
 export function nodeAttributes(graph: StationGraph, node: PlacedNode): string {
-  const label = escapeHtml(
-    `${stopName(graph, node.stop)}, ${stopType(node.stop)}`
-  );
-  return `data-node="${escapeHtml(node.id)}" tabindex="0" role="button" aria-label="${label}"`;
+  const { stop } = node;
+  const [name, type] = [stopName(graph, stop), stopType(stop)];
+  const about = [type, stopLevel(graph, stop)].filter(Boolean).join(', ');
+  return `data-node="${escapeHtml(node.id)}" tabindex="0" role="button" aria-label="${escapeHtml(`${name}, ${type}`)}"${tip(name, about)}`;
 }
 
-export function pathwayAttributes({ connection }: LayoutLink): string {
-  const { pathway_id: id } = connection.row;
-  return id ? ` data-pathway="${escapeHtml(id)}"` : '';
+/** Attributes for the line or the icon of a pathway, or of `count` alike. */
+export function pathwayAttributes(
+  { connection, mode }: LayoutLink,
+  count = 1
+): string {
+  const { pathway_id: id, pathway_name: name = '' } = connection.row;
+  return (
+    (id ? ` data-pathway="${escapeHtml(id)}"` : '') +
+    (count > 1 ? tip(`${modeName(mode)}: ${count}`) : tip(modeName(mode), name))
+  );
 }
+
+const ownNames = new WeakMap<StationGraph, Map<StopRow, string>>();
 
 /**
- * A node's name without the station's in front of it, which would leave no
- * room for the part that tells the nodes apart.
+ * A node's name without the station's in front of it, where a separator says
+ * that it is only that ("Porter - Red Line", not "Porter Square"), and where
+ * no other node is called what is left. The full name is in the tooltip.
  */
 export function ownName(graph: StationGraph, { stop }: PlacedNode): string {
-  const name = stopName(graph, stop);
-  const station = graph.station.stop_name;
-  return station && name.startsWith(station)
-    ? name.slice(station.length).replace(/^[\s:,-]+/, '') || name
-    : name;
+  let names = ownNames.get(graph);
+  if (!names) {
+    names = makeOwnNames(graph);
+    ownNames.set(graph, names);
+  }
+  return names.get(stop) ?? stopName(graph, stop);
 }
 
-/** The browser's tooltip. */
-export const hint = (text: string): string =>
-  `<title>${escapeHtml(text)}</title>`;
-
-export function shorten(text: string, length: number): string {
-  const letters = [...text];
-  return letters.length > length
-    ? `${letters
-        .slice(0, length - 1)
-        .join('')
-        .trimEnd()}\u2026`
-    : text;
+function makeOwnNames(graph: StationGraph): Map<StopRow, string> {
+  const station = graph.station.stop_name ?? '';
+  const full = new Map(
+    [...graph.stops.values()].map((stop) => [stop, stopName(graph, stop)])
+  );
+  const cut = (name: string) => {
+    const rest = name.slice(station.length);
+    return station && name.startsWith(station) && /^\s*[-:,]\s/.test(rest)
+      ? rest.replace(/^\s*[-:,]\s+/, '') || name
+      : name;
+  };
+  const meanings = new Map<string, Set<string>>();
+  for (const name of full.values()) {
+    for (const said of [name, cut(name)]) {
+      meanings.set(said, (meanings.get(said) ?? new Set()).add(name));
+    }
+  }
+  return new Map(
+    [...full].map(([stop, name]) => [
+      stop,
+      meanings.get(cut(name))!.size > 1 ? name : cut(name),
+    ])
+  );
 }
 
-/** Without a DOM to measure in: close enough to keep labels apart. */
-export const textWidth = (text: string, size: number): number =>
-  [...text].length * size * 0.6;
+/** Lines of text from a baseline; `attributes` go on the text element. */
+export function textLines(
+  lines: readonly string[],
+  x: number,
+  y: number,
+  step: number,
+  attributes: string
+): string {
+  const spans = lines.map(
+    (line, i) =>
+      `<tspan x="${f(x)}" y="${f(y + i * step)}">${escapeHtml(line)}</tspan>`
+  );
+  return `<text ${attributes}>${spans.join('')}</text>`;
+}
 
 const overlaps = (a: Rect, b: Rect) =>
   a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
@@ -208,11 +255,13 @@ const overlaps = (a: Rect, b: Rect) =>
 export class Room {
   private readonly taken: Rect[] = [];
 
+  isFree(place: Rect): boolean {
+    return this.taken.every((other) => !overlaps(place, other));
+  }
+
   /** Takes the first of the places that is free. */
   claim(places: readonly Rect[]): Rect | null {
-    const free = places.find((place) =>
-      this.taken.every((other) => !overlaps(place, other))
-    );
+    const free = places.find((place) => this.isFree(place));
     if (free) {
       this.taken.push(free);
     }

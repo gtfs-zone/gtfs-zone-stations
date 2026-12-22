@@ -1,28 +1,25 @@
 /**
  * The pane that takes the map's place: draws the focused station as layers or
  * as a graph, and turns clicks into the thing that was clicked. It holds how
- * the drawing is looked at (zoom, turn, gap) and never what is selected.
+ * the drawing is looked at (zoom, turn, gap, boxes that are opened) and never
+ * what is selected.
  */
 
-import {
-  PATHWAY_CATEGORY_ORDER,
-  modesInCategory,
-} from 'gtfs-zone-web-common/map/pathway-style';
-import { stopTypeLabel } from 'gtfs-zone-web-common/ui/breadcrumb-trail';
 import { escapeHtml } from 'gtfs-zone-web-common/util/escape-html';
 import { graphScene } from './diagram-graph';
 import { layersScene } from './diagram-layers';
 import { layoutStation, type StationLayout } from './diagram-layout';
+import { legendEntries, legendMarkup } from './diagram-legend';
 import {
-  modeColor,
-  modeDash,
-  modeIcon,
-  nodeMark,
-  type Palette,
-  type Scene,
-} from './diagram-svg';
+  isInView,
+  Press,
+  startLook,
+  wholeLook,
+  type Look,
+  type Pane,
+} from './diagram-look';
+import type { Palette, Scene } from './diagram-svg';
 import { t } from './i18n/messages';
-import { modeName } from './labels';
 import type { ViewKind } from './map-view';
 import type { PageState } from './page-state';
 import type { StationGraph } from './station-graph';
@@ -46,44 +43,21 @@ const PALETTE: Palette = {
 /** What the search box and the switch below it cover. */
 const TOP = 104;
 const [MIN_ZOOM, MAX_ZOOM] = [0.4, 14];
-const DRAG_PX = 4;
 /** How long the view rests before labels are placed for the new zoom. */
 const SETTLE_MS = 160;
 
-const THINGS = '[data-node], [data-pathway], [data-level]';
+const THINGS = '[data-node], [data-pathway], [data-level], [data-box]';
 
 const button = (action: string, label: string, path: string, only = '') =>
   `<button type="button" class="btn btn-sm btn-square btn-ghost ${only}" data-act="${action}" title="${escapeHtml(label)}" aria-label="${escapeHtml(label)}">` +
   `<svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg></button>`;
-
-function legend(): string {
-  const mark = (content: string) =>
-    `<svg class="size-5 shrink-0" viewBox="-10 -10 20 20">${content}</svg>`;
-  const row = (sample: string, text: string) =>
-    `<li class="flex items-center gap-2">${sample}${escapeHtml(text)}</li>`;
-  const look = { estimated: false, focused: false };
-  const nodes = [0, 2, 3, 4].map((type) =>
-    row(
-      mark(nodeMark(type, look, PALETTE)),
-      type === 0 ? t('stop.platform') : stopTypeLabel(type)
-    )
-  );
-  const guessed = `<li class="contents" data-only="layers"><span class="flex items-center gap-2">${mark(nodeMark(3, { ...look, estimated: true }, PALETTE))}${escapeHtml(t('diagram.estimated'))}</span></li>`;
-  const modes = PATHWAY_CATEGORY_ORDER.flatMap(modesInCategory).map((mode) => {
-    const line = `<path d="M-20 0H20" stroke="${modeColor(String(mode))}" stroke-width="2.5"${modeDash(String(mode), 2.5)}/>`;
-    return row(
-      `<svg class="h-5 w-10 shrink-0" viewBox="-20 -10 40 20">${line}${modeIcon(String(mode), 15)}</svg>`,
-      modeName(String(mode))
-    );
-  });
-  return `<ul class="space-y-1">${nodes.join('')}${guessed}</ul><ul class="space-y-1">${modes.join('')}</ul>`;
-}
 
 function markup(): string {
   return `
     <div class="relative flex-1 min-h-0">
       <svg class="absolute inset-0 h-full w-full touch-none select-none cursor-grab active:cursor-grabbing" role="group"></svg>
       <p data-part="notice" class="absolute inset-0 flex items-center justify-center p-6 text-center text-sm opacity-70 pointer-events-none"></p>
+      <p data-part="tip" class="absolute z-20 hidden w-max max-w-[min(24rem,calc(100%-1rem))] whitespace-pre-line rounded bg-neutral px-2 py-1 text-xs text-neutral-content shadow-lg wrap-anywhere pointer-events-none"></p>
     </div>
     <div class="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-base-300 bg-base-100 px-3 py-1.5 text-xs">
       <div class="flex items-center">
@@ -96,11 +70,11 @@ function markup(): string {
           <input type="range" class="range range-xs w-24 ml-2" min="0.4" max="2.4" step="0.1" value="1" title="${escapeHtml(t('diagram.gap'))}" aria-label="${escapeHtml(t('diagram.gap'))}" />
         </span>
       </div>
-      <p data-part="notes" class="order-last basis-full opacity-70 line-clamp-3 md:order-none md:basis-0 md:flex-1 md:line-clamp-none"></p>
-      <details class="dropdown dropdown-top dropdown-end ml-auto">
-        <summary class="btn btn-sm btn-ghost">${escapeHtml(t('diagram.legend'))}</summary>
-        <div class="dropdown-content z-10 mb-2 flex w-max max-w-[calc(100vw-2rem)] gap-6 rounded-box border border-base-300 bg-base-100 p-3 shadow-lg">${legend()}</div>
-      </details>
+      <button type="button" class="btn btn-sm btn-ghost order-1 ml-auto md:order-2" data-act="legend" aria-controls="diagram-key">${escapeHtml(t('diagram.legend'))}</button>
+      <div id="diagram-key" class="order-2 max-h-[40vh] min-w-0 basis-full space-y-1.5 overflow-y-auto pb-1 md:order-1 md:flex-1 md:basis-0">
+        <div data-part="legend" class="space-y-1"></div>
+        <p data-part="notes" class="opacity-70"></p>
+      </div>
     </div>`;
 }
 
@@ -108,6 +82,8 @@ export class DiagramView {
   private readonly svg: SVGSVGElement;
   private readonly notice: HTMLElement;
   private readonly notes: HTMLElement;
+  private readonly legend: HTMLElement;
+  private readonly tip: HTMLElement;
   private readonly slider: HTMLInputElement;
   private readonly layouts = new WeakMap<StationGraph, StationLayout>();
   private kind: ViewKind = 'map';
@@ -115,10 +91,14 @@ export class DiagramView {
   private state: PageState = { type: 'home' };
   private scene: Scene | null = null;
   private turns = 0;
-  /** The drawing fits the pane at zoom 1 and offset 0. */
-  private look = { zoom: 1, x: 0, y: 0 };
+  /** Names are at their full size at zoom 1. */
+  private look: Look = { zoom: 1, x: 0, y: 0 };
+  /** Boxes of the graph that name every node. */
+  private expanded = new Set<string>();
   private readonly pointers = new Map<number, { x: number; y: number }>();
-  private dragged = false;
+  private readonly press = new Press();
+  /** Whether the pane had a size when the drawing was first shown. */
+  private started = false;
   private settling = 0;
   private frame = 0;
 
@@ -130,6 +110,8 @@ export class DiagramView {
     this.svg = root.querySelector<SVGSVGElement>('svg[role="group"]')!;
     this.notice = root.querySelector<HTMLElement>('[data-part="notice"]')!;
     this.notes = root.querySelector<HTMLElement>('[data-part="notes"]')!;
+    this.legend = root.querySelector<HTMLElement>('[data-part="legend"]')!;
+    this.tip = root.querySelector<HTMLElement>('[data-part="tip"]')!;
     this.slider = root.querySelector<HTMLInputElement>('input[type="range"]')!;
     this.slider.addEventListener('input', () => this.draw());
     root.addEventListener('click', (event) => this.onClick(event));
@@ -140,8 +122,15 @@ export class DiagramView {
       }
     });
     this.listenToGestures();
+    this.listenToTips();
+    this.setKey(window.matchMedia('(min-width: 768px)').matches);
     this.setBottomPadding(0);
-    new ResizeObserver(() => this.draw()).observe(this.svg);
+    new ResizeObserver(() => {
+      this.draw();
+      if (!this.started || this.isFocusOutside()) {
+        this.start();
+      }
+    }).observe(this.svg);
   }
 
   /** @param notice what to say while there is no graph to draw */
@@ -152,12 +141,15 @@ export class DiagramView {
     notice: string
   ): void {
     const shown = kind !== 'map';
-    if (kind !== this.kind || graph !== this.graph) {
+    const isNew = kind !== this.kind || graph !== this.graph;
+    if (isNew) {
       this.look = { zoom: 1, x: 0, y: 0 };
     }
     if (graph !== this.graph) {
       this.turns = 0;
+      this.expanded.clear();
     }
+    const isMoved = kind === 'graph' && state !== this.state;
     this.kind = kind;
     this.graph = graph;
     this.state = state;
@@ -168,8 +160,10 @@ export class DiagramView {
       part.className = part.dataset.only === kind ? 'contents' : 'hidden';
     }
     this.draw();
-    if (this.isFocusOutside()) {
-      this.fit();
+    this.started = this.scene !== null;
+    // Without a focus the boxes fold, which moves all of the graph.
+    if (isNew || this.isFocusOutside() || (isMoved && !this.scene?.focus)) {
+      this.start();
     }
   }
 
@@ -186,9 +180,16 @@ export class DiagramView {
     return layout;
   }
 
+  private pane(): Pane {
+    const { clientWidth: width, clientHeight: height } = this.svg;
+    return { width, height, top: Math.min(TOP, height / 3) };
+  }
+
   private draw(): void {
     window.clearTimeout(this.settling);
-    const { clientWidth: width, clientHeight: height } = this.svg;
+    this.hideTip();
+    const pane = this.pane();
+    const { width, height } = pane;
     if (this.kind === 'map' || !this.graph || !width || !height) {
       this.scene = null;
       this.svg.replaceChildren();
@@ -199,23 +200,30 @@ export class DiagramView {
     if (!layout.nodes.size) {
       this.notice.textContent = t('diagram.empty');
     }
-    const top = Math.min(TOP, height / 3);
-    const pane = { width, height, top, palette: PALETTE };
     this.scene =
       this.kind === 'layers'
         ? layersScene(this.graph, layout, this.state, {
             ...pane,
+            palette: PALETTE,
             turns: this.turns,
             gap: Number(this.slider.value),
             zoom: this.look.zoom,
           })
-        : graphScene(this.graph, layout, this.state, pane);
+        : graphScene(this.graph, layout, this.state, {
+            ...pane,
+            palette: PALETTE,
+            expanded: this.expanded,
+          });
     const focused = this.svg.contains(document.activeElement)
       ? keyOf(document.activeElement)
       : null;
     this.svg.innerHTML = `<g data-part="world">${this.scene.markup}</g>`;
     this.svg.setAttribute('aria-label', t(`view.${this.kind}`));
     this.notes.textContent = this.scene.notes.join(' ');
+    this.legend.innerHTML = legendMarkup(
+      legendEntries(layout, this.kind),
+      PALETTE
+    );
     this.place();
     if (focused) {
       [...this.svg.querySelectorAll<SVGElement>('[tabindex]')]
@@ -255,29 +263,106 @@ export class DiagramView {
     }
   }
 
+  private start(): void {
+    if (this.scene) {
+      this.started = true;
+      if (this.look.zoom !== 1) {
+        this.look = { zoom: 1, x: 0, y: 0 };
+        this.draw();
+      }
+      this.look = startLook(this.scene, this.pane());
+      this.place();
+    }
+  }
+
   private fit(): void {
-    this.look = { zoom: 1, x: 0, y: 0 };
+    if (this.scene) {
+      this.look = wholeLook(this.scene.bounds, this.pane());
+      this.draw();
+    }
+  }
+
+  /** Lists every node of a box or folds it, the box staying where it is. */
+  private toggleBox(id: string): void {
+    const before = this.scene?.boxes?.get(id);
+    if (!this.expanded.delete(id)) {
+      this.expanded.add(id);
+    }
     this.draw();
+    const after = this.scene?.boxes?.get(id);
+    if (before && after) {
+      const { look } = this;
+      look.x += (before.x - after.x) * look.zoom;
+      look.y += (before.y - after.y) * look.zoom;
+      this.place();
+    }
+  }
+
+  private setKey(open: boolean): void {
+    this.root.querySelector('#diagram-key')!.classList.toggle('hidden', !open);
+    this.root
+      .querySelector('[data-act="legend"]')!
+      .setAttribute('aria-expanded', String(open));
+  }
+
+  private hideTip(): void {
+    this.tip.classList.add('hidden');
+  }
+
+  private showTip(target: Element): void {
+    const about = target.closest<SVGElement>('[data-tip]');
+    if (!about || !this.svg.contains(about)) {
+      this.hideTip();
+      return;
+    }
+    const { tip, svg } = this;
+    tip.textContent = about.dataset.tip!;
+    tip.classList.remove('hidden');
+    const pane = svg.getBoundingClientRect();
+    const at = about.getBoundingClientRect();
+    const { offsetWidth: w, offsetHeight: h } = tip;
+    const middle = at.left + at.width / 2 - pane.left;
+    const above = at.top - pane.top - h - 6;
+    const left = Math.max(8, Math.min(pane.width - w - 8, middle - w / 2));
+    const below = Math.min(pane.height - h - 8, at.bottom - pane.top + 6);
+    tip.style.left = `${left}px`;
+    tip.style.top = `${above >= 8 ? above : below}px`;
+  }
+
+  private listenToTips(): void {
+    const { svg } = this;
+    svg.addEventListener('pointerover', (event) => {
+      if (event.pointerType !== 'touch' && !this.pointers.size) {
+        this.showTip(event.target as Element);
+      }
+    });
+    svg.addEventListener('pointerleave', () => this.hideTip());
+    svg.addEventListener('focusin', (event) => {
+      const target = event.target as Element;
+      if (target.matches(':focus-visible')) {
+        this.showTip(target);
+      }
+    });
+    svg.addEventListener('focusout', () => this.hideTip());
   }
 
   private isFocusOutside(): boolean {
-    const focus = this.scene?.focus;
-    if (!focus) {
-      return false;
-    }
-    const { zoom, x, y } = this.look;
-    const { clientWidth, clientHeight } = this.svg;
+    const { focus, anchor } = this.scene ?? {};
+    const pane = this.pane();
+    // A focus with too much around it to see at once is itself what counts.
     return (
-      focus.x * zoom + x < 0 ||
-      focus.y * zoom + y < 0 ||
-      (focus.x + focus.w) * zoom + x > clientWidth ||
-      (focus.y + focus.h) * zoom + y > clientHeight
+      Boolean(focus) &&
+      !isInView(focus!, this.look, pane) &&
+      !(anchor && isInView(anchor, this.look, pane))
     );
   }
 
   private zoomAt(factor: number, x: number, y: number): void {
     const { look } = this;
-    const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, look.zoom * factor));
+    const zoom = Math.min(
+      MAX_ZOOM,
+      Math.max(Math.min(MIN_ZOOM, look.zoom), look.zoom * factor)
+    );
     const by = zoom / look.zoom;
     this.look = {
       zoom,
@@ -304,14 +389,12 @@ export class DiagramView {
       },
       { passive: false }
     );
-    let start = { x: 0, y: 0 };
     svg.addEventListener('pointerdown', (event) => {
       if (event.button !== 0) {
         return;
       }
       if (!pointers.size) {
-        this.dragged = false;
-        start = at(event);
+        this.press.down(at(event));
       }
       pointers.set(event.pointerId, at(event));
     });
@@ -321,13 +404,12 @@ export class DiagramView {
         return;
       }
       const now = at(event);
-      if (!this.dragged && pointers.size === 1) {
-        if (Math.hypot(now.x - start.x, now.y - start.y) < DRAG_PX) {
-          return;
-        }
+      const wasDragged = this.press.dragged;
+      if (!this.press.move(now)) {
+        return;
       }
-      if (!this.dragged) {
-        this.dragged = true;
+      if (!wasDragged) {
+        this.hideTip();
         // Not before the drag: a captured pointer clicks the svg itself.
         pointers.forEach((_, id) => svg.setPointerCapture(id));
       }
@@ -360,8 +442,8 @@ export class DiagramView {
     const act = target.closest<HTMLElement>('[data-act]')?.dataset.act;
     if (act) {
       this.act(act);
-    } else if (this.svg.contains(target) && !this.dragged) {
-      this.choose(target);
+    } else if (this.svg.contains(target) && !this.press.dragged) {
+      this.choose(target, event.detail > 1);
     }
   }
 
@@ -379,6 +461,11 @@ export class DiagramView {
       case 'fit':
         this.fit();
         break;
+      case 'legend':
+        this.setKey(
+          this.root.querySelector('#diagram-key')!.classList.contains('hidden')
+        );
+        break;
       case 'left':
       case 'right':
         this.turns = (this.turns + (act === 'left' ? 1 : 3)) % 4;
@@ -387,8 +474,9 @@ export class DiagramView {
     }
   }
 
-  private choose(target: Element): void {
-    const { node, pathway, level } =
+  /** @param repeated the second click of a double click, or a later one */
+  private choose(target: Element, repeated = false): void {
+    const { node, pathway, level, box } =
       target.closest<SVGElement>(THINGS)?.dataset ?? {};
     if (node !== undefined) {
       this.options.onNode(node);
@@ -396,7 +484,9 @@ export class DiagramView {
       this.options.onPathway(pathway);
     } else if (level !== undefined) {
       this.options.onLevel(level);
-    } else {
+    } else if (box !== undefined) {
+      this.toggleBox(box);
+    } else if (!repeated) {
       this.options.onEmpty();
     }
   }
@@ -404,10 +494,9 @@ export class DiagramView {
 
 /** Names what an element stands for, the same in the next drawing. */
 function keyOf(element: Element | null): string | null {
-  const { node, level } = (element as SVGElement | null)?.dataset ?? {};
-  return node !== undefined
-    ? `node ${node}`
-    : level !== undefined
-      ? `level ${level}`
-      : null;
+  const { node, level, box } = (element as SVGElement | null)?.dataset ?? {};
+  const [kind, id] = Object.entries({ node, level, box }).find(
+    ([, value]) => value !== undefined
+  ) ?? [null];
+  return kind && `${kind} ${id}`;
 }

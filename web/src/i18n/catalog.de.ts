@@ -129,6 +129,18 @@ export const de: Translation<typeof en> = {
     '{count} Gehweg ist nicht gezeichnet. Wähle einen Knoten, um seine zu sehen.',
   'diagram.walkwaysHidden_other':
     '{count} Gehwege sind nicht gezeichnet. Wähle einen Knoten, um seine zu sehen.',
+  'diagram.boxRule':
+    'Ein Kasten nennt den gewählten Knoten und was direkt mit ihm verbunden ist, und zählt die übrigen. Ein Klick auf den Kasten oder auf „+ weitere“ listet alle seine Knoten auf, ein zweiter klappt ihn zu; ausgewählt wird dabei nichts.',
+  'diagram.insideHidden_one':
+    '{count} Weg innerhalb eines Kastens ist nicht gezeichnet. Wähle einen Knoten, um seine zu sehen.',
+  'diagram.insideHidden_other':
+    '{count} Wege innerhalb der Kästen sind nicht gezeichnet. Wähle einen Knoten, um seine zu sehen.',
+  'diagram.more': '+{count} weitere',
+  'diagram.fewer': 'Weniger zeigen',
+  'diagram.unnamed_one':
+    'Für {count} Namen fehlt der Platz. Zeige auf die Markierung oder vergrößere.',
+  'diagram.unnamed_other':
+    'Für {count} Namen fehlt der Platz. Zeige auf die Markierungen oder vergrößere.',
   'diagram.legend': 'Legende',
   'diagram.estimated': 'Lage aus Wegen geschätzt',
   'diagram.north': 'Norden',
