@@ -36,6 +36,7 @@ import { ThemeController } from 'gtfs-zone-web-common/ui/theme-controller';
 import { escapeHtml } from 'gtfs-zone-web-common/util/escape-html';
 import { initFieldTooltipPortal } from 'gtfs-zone-web-common/util/tooltip-position';
 import { AppState } from './app-state';
+import { mountBuildingsControl } from './buildings-control';
 import { DiagramView } from './diagram-view';
 import { t } from './i18n/messages';
 import { breadcrumbsOf } from './labels';
@@ -121,16 +122,21 @@ const openPathway = (pathway_id: string) => {
 
 const goUp = () => app.setFocus(stateAbove(app.focus));
 
+const linkedView = readView(new URLSearchParams(location.hash.slice(1)));
+let syncBuildings: (on: boolean) => void = () => {};
 // Without WebGL the panel and the search still work.
 let map: StationMap | null = null;
 try {
   map = new StationMap('map', {
-    view: readView(new URLSearchParams(location.hash.slice(1))),
+    view: linkedView,
     onStation: (station) => app.setFocus({ type: 'station', station }),
     onStop: openStop,
     onPathway: openPathway,
     onEmpty: goUp,
-    onView: (view) => app.setView(view),
+    onView: (view) => {
+      syncBuildings(Boolean(view.tilt));
+      app.setView(view);
+    },
   });
 } catch (error) {
   console.error('[map] failed to start:', error);
@@ -168,6 +174,10 @@ if (map) {
   byId('auto-zoom-mount').innerHTML = renderAutoZoomControl();
   syncAutoZoomControl(map.autoZoom.isEnabled());
   wireAutoZoomControl(map.autoZoom);
+  syncBuildings = mountBuildingsControl(byId('buildings-mount'), (on) =>
+    map?.setBuildings(on)
+  );
+  syncBuildings(Boolean(linkedView?.tilt));
 }
 const sheet = new BottomSheetController(byId('right-panel'), [
   { id: 'dock-browse' },
@@ -203,6 +213,7 @@ function showKind(): void {
   // Keeps its size while it is covered, so that it can follow the focus.
   byId('map').classList.toggle('invisible', !isMap);
   byId('auto-zoom-mount').classList.toggle('hidden', !isMap);
+  byId('buildings-mount').classList.toggle('hidden', !isMap);
   viewSwitch.classList.toggle('hidden', focus.type === 'home');
   for (const button of viewSwitch.querySelectorAll<HTMLElement>(
     '[data-kind]'

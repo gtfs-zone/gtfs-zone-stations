@@ -23,7 +23,10 @@ import {
   onBasemapChanged,
   type MapAppearance,
 } from 'gtfs-zone-web-common/map/basemap-control';
-import { MAP_MAX_ZOOM } from 'gtfs-zone-web-common/map/basemap-styles';
+import {
+  DEFAULT_BASEMAP,
+  MAP_MAX_ZOOM,
+} from 'gtfs-zone-web-common/map/basemap-styles';
 import { onMapClick } from 'gtfs-zone-web-common/map/click-away';
 import { fitPadding } from 'gtfs-zone-web-common/map/fit-padding';
 import {
@@ -61,7 +64,13 @@ import {
   clearThemeColorCache,
   resolveThemeColor,
 } from 'gtfs-zone-web-common/util/theme-color';
-import type { MapView } from './map-view';
+import {
+  addBuildings,
+  BUILDINGS_LAYER,
+  buildingsOpacity,
+  removeBuildings,
+} from './buildings';
+import type { MapView, Tilt } from './map-view';
 import type { StationEntry } from './station-catalog';
 import type { StationGraph } from './station-graph';
 import type { Spotlight } from './spotlight';
@@ -81,6 +90,8 @@ const FIT_MAX_ZOOM = 18.5;
 /** Below this a node is too close to its neighbours to tell them apart. */
 const READABLE_ZOOM = 16;
 const FIT_DURATION_MS = 900;
+const BUILDINGS_PITCH = 50;
+const FLAT: Tilt = { bearing: 0, pitch: 0 };
 
 /** How much of its opacity a dimmed row keeps. */
 const DIMMED = 0.12;
@@ -143,6 +154,7 @@ export class StationMap {
   private readonly map: MapLibreMap;
   private readonly internals: StationInternalsLayers;
   private readonly place: SearchPlaceMarker;
+  private readonly basemaps: BasemapControl;
   private ready = false;
   private stations: GeoJSON.FeatureCollection = EMPTY;
   private stops: GeoJSON.FeatureCollection = EMPTY;
@@ -151,6 +163,9 @@ export class StationMap {
   private graph: StationGraph | null = null;
   private spotlight = NO_SPOTLIGHT;
   private bottomPadding = 0;
+  private buildings: boolean;
+  /** Where the camera is turning to, for a move that interrupts it. */
+  private turning: Tilt | null = null;
 
   constructor(
     container: string,
@@ -165,10 +180,12 @@ export class StationMap {
       style: initialMapStyle(appearance),
       center: view ? [view.lon, view.lat] : [0, 30],
       zoom: view?.zoom ?? 2,
+      ...view?.tilt,
       maxZoom: MAP_MAX_ZOOM,
     });
     this.map.addControl(new NavigationControl(), 'bottom-left');
-    new BasemapControl(this.map, {
+    this.buildings = Boolean(view?.tilt);
+    this.basemaps = new BasemapControl(this.map, {
       initial: appearance,
       onAppearanceChange: storeAppearance,
     });
@@ -191,7 +208,13 @@ export class StationMap {
     });
     this.map.on('moveend', () => {
       const { lng, lat } = this.map.getCenter().wrap();
-      options.onView({ zoom: this.map.getZoom(), lat, lon: lng });
+      this.turning = null;
+      options.onView({
+        zoom: this.map.getZoom(),
+        lat,
+        lon: lng,
+        ...(this.buildings ? { tilt: this.tilt() } : {}),
+      });
     });
     onMapClick(this.map, {
       layers: [STOPS_LAYER, PATHWAYS_CLICKAREA_LAYER, POINTS_LAYER],
@@ -252,10 +275,13 @@ export class StationMap {
   private fit(): void {
     const corners = fittableBounds(this.focusBounds());
     const padding = this.padding();
+    // A fit turns the map north unless it is told the bearing.
+    const tilt = this.turning ?? (this.buildings ? this.tilt() : null);
     if (corners) {
       this.autoZoom.fitBounds(this.map, new LngLatBounds(corners), {
         padding,
         maxZoom: FIT_MAX_ZOOM,
+        ...tilt,
         duration: FIT_DURATION_MS,
       });
       return;
@@ -268,13 +294,27 @@ export class StationMap {
         center,
         zoom: STATION_ZOOM,
         padding,
+        ...tilt,
         duration: FIT_DURATION_MS,
       });
     }
   }
 
-  jumpTo({ zoom, lat, lon }: MapView): void {
-    this.map.jumpTo({ center: [lon, lat], zoom });
+  jumpTo({ zoom, lat, lon, tilt }: MapView): void {
+    const turn = tilt ?? (this.buildings ? FLAT : {});
+    this.showBuildings(Boolean(tilt));
+    this.map.jumpTo({ center: [lon, lat], zoom, ...turn });
+  }
+
+  /** Raises the buildings and tilts the map to see them, or lays it flat. */
+  setBuildings(on: boolean): void {
+    this.showBuildings(on);
+    const turning = on
+      ? { bearing: this.map.getBearing(), pitch: BUILDINGS_PITCH }
+      : FLAT;
+    // Set after the call, whose interruption of a running move clears it.
+    this.map.easeTo(turning);
+    this.turning = this.map.isMoving() ? turning : null;
   }
 
   focusPlace(place: PlacePayload): void {
@@ -322,6 +362,24 @@ export class StationMap {
           this.map.setPaintProperty(layer, 'circle-color', fill);
         }
       }
+    }
+  }
+
+  private tilt(): Tilt {
+    return { bearing: this.map.getBearing(), pitch: this.map.getPitch() };
+  }
+
+  private showBuildings(on: boolean): void {
+    this.buildings = on;
+    if (!on) {
+      removeBuildings(this.map);
+    } else if (this.ready && this.map.getLayer(POINTS_LAYER)) {
+      const { basemap } = this.basemaps.getAppearance();
+      const dark =
+        basemap === 'dark' ||
+        (basemap === DEFAULT_BASEMAP &&
+          document.documentElement.dataset.theme === 'dark');
+      addBuildings(this.map, POINTS_LAYER, dark, this.entry !== null);
     }
   }
 
@@ -439,6 +497,13 @@ export class StationMap {
     }
     this.mark();
     const { map } = this;
+    if (map.getLayer(BUILDINGS_LAYER)) {
+      map.setPaintProperty(
+        BUILDINGS_LAYER,
+        'fill-extrusion-opacity',
+        buildingsOpacity(this.entry !== null)
+      );
+    }
     const { lit } = this.spotlight;
     const crowded = (this.graph?.connections.length ?? 0) > CROWDED;
     const litCrowded = lit ? lit.pathways.size > CROWDED : crowded;
@@ -549,6 +614,7 @@ export class StationMap {
       paint: stationDotPaint(shown),
     });
     this.internals.addLayers();
+    this.showBuildings(this.buildings);
     this.paint();
   }
 }

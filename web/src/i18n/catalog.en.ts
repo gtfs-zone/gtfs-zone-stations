@@ -116,6 +116,7 @@ export const en = {
   'view.map': 'Map',
   'view.layers': 'Layers',
   'view.graph': 'Graph',
+  'buildings.toggle': '3D buildings (zoom in to see them)',
   'diagram.layersCaption':
     'Each plate is the extent of the mapped points of one level_index, not a floor. Heights are not to scale, and points that coincide are drawn apart.',
   'diagram.graphCaption':

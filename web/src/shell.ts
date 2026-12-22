@@ -13,6 +13,8 @@ mountAppShell({
   brandSuffix: '.gtfs.zone',
   version: `v${__APP_VERSION__}`,
   panelPlaceholder: t('shell.loading'),
+  mapControlsExtra:
+    '<div id="buildings-mount" class="pointer-events-auto flex-shrink-0"></div>',
   dock: [
     { id: 'dock-browse', label: t('shell.browse'), active: true },
     { id: 'dock-map', label: t('shell.map') },

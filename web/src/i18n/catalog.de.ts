@@ -119,6 +119,7 @@ export const de: Translation<typeof en> = {
   'view.map': 'Karte',
   'view.layers': 'Ebenen',
   'view.graph': 'Graph',
+  'buildings.toggle': 'Gebäude in 3D (zum Ansehen hineinzoomen)',
   'diagram.layersCaption':
     'Jede Platte ist die Ausdehnung der kartierten Punkte eines level_index, kein Stockwerk. Höhen sind nicht maßstäblich, und zusammenfallende Punkte sind auseinandergerückt.',
   'diagram.graphCaption':

@@ -119,6 +119,7 @@ export const fr: Translation<typeof en> = {
   'view.map': 'Carte',
   'view.layers': 'Niveaux',
   'view.graph': 'Graphe',
+  'buildings.toggle': 'Bâtiments en 3D (zoomer pour les voir)',
   'diagram.layersCaption':
     "Chaque plaque est l'étendue des points cartographiés d'un level_index, pas un étage. Les hauteurs ne sont pas à l'échelle, et les points qui coïncident sont écartés.",
   'diagram.graphCaption':
