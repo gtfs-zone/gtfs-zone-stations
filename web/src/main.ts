@@ -49,7 +49,7 @@ import {
   stationPage,
   thingPage,
 } from './pages';
-import { stopState, type PageState } from './page-state';
+import { stateAbove, stopState, type PageState } from './page-state';
 import { spotlightOf } from './spotlight';
 import { StationCatalog, type StationEntry } from './station-catalog';
 import { StationMap } from './station-map';
@@ -119,6 +119,8 @@ const openPathway = (pathway_id: string) => {
   }
 };
 
+const goUp = () => app.setFocus(stateAbove(app.focus));
+
 // Without WebGL the panel and the search still work.
 let map: StationMap | null = null;
 try {
@@ -127,7 +129,7 @@ try {
     onStation: (station) => app.setFocus({ type: 'station', station }),
     onStop: openStop,
     onPathway: openPathway,
-    onEmpty: () => app.clearFocus(),
+    onEmpty: goUp,
     onView: (view) => app.setView(view),
   });
 } catch (error) {
@@ -145,13 +147,7 @@ const diagram = new DiagramView(byId('diagram'), {
       app.setFocus({ type: 'level', station: focus.station, level_id });
     }
   },
-  // One step out: home has no diagram, and would put the map in its place.
-  onEmpty: () => {
-    const { focus } = app;
-    if (focus.type !== 'home') {
-      app.setFocus({ type: 'station', station: focus.station });
-    }
-  },
+  onEmpty: goUp,
 });
 const viewSwitch = byId('view-switch');
 viewSwitch.addEventListener('click', (event) => {

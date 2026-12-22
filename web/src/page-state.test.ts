@@ -5,7 +5,12 @@
 
 import { expect, test } from 'vitest';
 import deep from '../../fixtures/published/gtfs/f-0000000001/74611c1d6455b534323a21f8133a6f43.json';
-import { pageStateCodec, resolveState, type PageState } from './page-state';
+import {
+  stateAbove,
+  pageStateCodec,
+  resolveState,
+  type PageState,
+} from './page-state';
 import type { StationBundle } from './station-catalog';
 import { buildGraph } from './station-graph';
 
@@ -78,4 +83,17 @@ test("the station's own row is the station, not a node in it", () => {
     state: { type: 'station', station },
     missing: null,
   });
+});
+
+test('a click on empty space goes up one step, from anything', () => {
+  const station = 'gtfs:f:S';
+  const home: PageState = { type: 'home' };
+  const whole: PageState = { type: 'station', station };
+  expect(stateAbove({ type: 'node', station, stop_id: 'a' })).toEqual(whole);
+  expect(stateAbove({ type: 'level', station, level_id: 'a' })).toEqual(whole);
+  expect(stateAbove({ type: 'pathway', station, pathway_id: 'a' })).toEqual(
+    whole
+  );
+  expect(stateAbove(whole)).toEqual(home);
+  expect(stateAbove(home)).toEqual(home);
 });

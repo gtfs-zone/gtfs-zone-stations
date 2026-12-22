@@ -197,9 +197,12 @@ export class StationMap {
       layers: [STOPS_LAYER, PATHWAYS_CLICKAREA_LAYER, POINTS_LAYER],
       radiusPx: 4,
       onFeature: ([feature]) => this.onFeature(feature),
-      onEmpty: () => {
+      onEmpty: ({ originalEvent }) => {
         this.place.clear();
-        options.onEmpty();
+        // A double click zooms in; only its first click counts.
+        if (originalEvent.detail < 2) {
+          options.onEmpty();
+        }
       },
     });
   }

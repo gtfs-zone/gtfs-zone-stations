@@ -43,6 +43,13 @@ export function stopState(graph: StationGraph, stop: StopRow): PageState {
     : { type: 'node', station, stop_id: stop.stop_id };
 }
 
+/** Where a click on empty space leads: from a thing to its station, then home. */
+export function stateAbove(state: PageState): PageState {
+  return state.type === 'home' || state.type === 'station'
+    ? { type: 'home' }
+    : { type: 'station', station: state.station };
+}
+
 interface Resolved {
   state: PageState;
   /** The id that does not exist, when the state had to fall back. */
