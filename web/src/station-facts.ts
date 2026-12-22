@@ -1,6 +1,6 @@
 /** Plain facts about a bundle's rows, for the details and the map. */
 
-import type { GtfsRow, PathwayRow, StationBundle } from './station-catalog';
+import type { GtfsRow, StationBundle } from './station-catalog';
 
 export interface LevelFact {
   id: string;
@@ -43,31 +43,6 @@ export function pathwaysByMode(
   return [...counts].sort(([a], [b]) =>
     a.localeCompare(b, 'en', { numeric: true })
   );
-}
-
-/**
- * The pathways to draw. Many feeds publish a two-way pathway as two one-way
- * rows, which would be drawn as two lines side by side: the second is left out.
- */
-export function drawnPathways(pathways: readonly PathwayRow[]): PathwayRow[] {
-  const unpaired = new Map<string, number>();
-  const key = (mode: string, from: string, to: string) =>
-    JSON.stringify([mode, from, to]);
-  return pathways.filter((pathway) => {
-    if (pathway.is_bidirectional === '1') {
-      return true;
-    }
-    const mode = pathway.pathway_mode ?? '';
-    const { from_stop_id: from, to_stop_id: to } = pathway;
-    const back = unpaired.get(key(mode, to, from)) ?? 0;
-    if (back > 0 && from !== to) {
-      unpaired.set(key(mode, to, from), back - 1);
-      return false;
-    }
-    const own = key(mode, from, to);
-    unpaired.set(own, (unpaired.get(own) ?? 0) + 1);
-    return true;
-  });
 }
 
 /** The URL when it is a web page, else null: feeds publish any text there. */

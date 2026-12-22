@@ -53,7 +53,7 @@ import {
 import type { MapView } from './hash-state';
 import { addPathwayLevels, pathwayOpacity, stopOpacity } from './level-dim';
 import type { StationBundle, StationEntry, StopRow } from './station-catalog';
-import { drawnPathways } from './station-facts';
+import { pairPathways } from './station-graph';
 
 const APPEARANCE_KEY = 'stations.map.appearance';
 
@@ -200,7 +200,10 @@ export class StationMap {
 
   showBundle(bundle: StationBundle, level: string | null): void {
     this.level = level;
-    this.draw(bundle.stops, drawnPathways(bundle.pathways));
+    this.draw(
+      bundle.stops,
+      pairPathways(bundle.pathways).map(({ row }) => row)
+    );
   }
 
   setLevel(level: string | null): void {
