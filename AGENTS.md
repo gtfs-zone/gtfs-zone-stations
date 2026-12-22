@@ -60,6 +60,12 @@ code. They describe the design, part of which is not built.
 - Every station is a point in one circle layer, not clustered.
 - `web/src/station-catalog.ts` is the data client. It stays free of imports and
   DOM, because it moves to web-common.
+- `web/src/diagram-layout.ts` places a station's nodes (metres, a row per
+  `level_index`, groups joined by walkways, which are our own construct) for
+  the two diagrams that can take the map's place: `diagram-layers.ts` and
+  `diagram-graph.ts` build SVG strings without a DOM, `diagram-view.ts` holds
+  the pane, zoom and clicks. The `view` parameter (`map-view.ts`,
+  `AppState.kind`) says which one shows; the selection stays the page state.
 - `vite.config.ts` (`stationData`) serves the data folder at `data/`:
   `STATIONS_DATA`, else `web/dev-data`, else the fixtures. A build reads
   stations-data.gtfs.zone, or contains the folder `STATIONS_DATA` names.
