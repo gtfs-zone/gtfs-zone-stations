@@ -41,14 +41,25 @@ code. They describe the design, part of which is not built.
 - `fixtures/published/` is a small dataset laid out as the published one,
   written by hand; `fixtures/empty-station.json` is a station that is left out.
   The Python and web tests both read it.
-- `web/src/main.ts` holds the state (`hash-state.ts`: station, level, filters,
-  map view) and passes it to the list, the details and the map. A selection adds
-  a history entry; arrow keys, filters and map moves replace the current one.
+- `web/src/page-state.ts` is what the reader is focused on: home, station, node,
+  pathway or level. `app-state.ts` owns it, on web-common's `FocusController`
+  and page state manager, with the focused station's bundle; an id that does not
+  exist falls back to its station, then to home. Panel, map, breadcrumbs, title
+  and URL are all derived from it in `show` in `main.ts`: add no second
+  selection variable. The map view is the `map` parameter beside it, replaced
+  in the history entry and never pushed.
+- `web/src/station-graph.ts` relates a bundle's rows (neighbours, directions,
+  ways off a level) without DOM. A pathway published once per direction is one
+  connection with two rows: one line on the map, both rows reachable.
+- `web/src/pages.ts` renders the panel per focus: relations first, values as
+  published, no scores and nothing to edit. Lists are web-common list boxes,
+  which draw long ones lazily.
+- `web/src/spotlight.ts` picks what stays lit for a focus; `station-map.ts`
+  passes it to the layers as feature state and dims the rest. Over 500
+  pathways are drawn thin and see-through: the largest station has 11,925.
+- Every station is a point in one circle layer, not clustered.
 - `web/src/station-catalog.ts` is the data client. It stays free of imports and
-  DOM, because it moves to web-common; so does `level-dim.ts`.
-- `web/src/station-map.ts` draws a station with over 500 pathways thin and
-  see-through: the largest one has 11,925. A pathway published once per
-  direction is drawn as one line, but counted as two rows.
+  DOM, because it moves to web-common.
 - `vite.config.ts` (`stationData`) serves the data folder at `data/`:
   `STATIONS_DATA`, else `web/dev-data`, else the fixtures. A build reads
   stations-data.gtfs.zone, or contains the folder `STATIONS_DATA` names.
