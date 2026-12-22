@@ -12,7 +12,7 @@ mountAppShell({
   version: `v${__APP_VERSION__}`,
   panelPlaceholder: t('shell.loading'),
   dock: [
-    { id: 'dock-stations', label: t('shell.stations'), active: true },
+    { id: 'dock-browse', label: t('shell.browse'), active: true },
     { id: 'dock-map', label: t('shell.map') },
   ],
 });

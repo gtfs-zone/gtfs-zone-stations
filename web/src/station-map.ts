@@ -4,9 +4,10 @@ import {
   LngLatBounds,
   Map as MapLibreMap,
   NavigationControl,
-  Popup,
   setWorkerUrl,
+  type CircleLayerSpecification,
   type ExpressionSpecification,
+  type FilterSpecification,
   type GeoJSONSource,
   type MapGeoJSONFeature,
 } from 'maplibre-gl';
@@ -31,14 +32,24 @@ import {
 } from 'gtfs-zone-web-common/map/place-search';
 import {
   buildStationInternals,
+  PATHWAYS_CLICKAREA_LAYER,
   PATHWAYS_ICONS_LAYER,
+  PATHWAYS_SOURCE,
   STATION_INTERNALS_LAYERS,
   StationInternalsLayers,
 } from 'gtfs-zone-web-common/map/station-internals';
 import {
+  focusHaloPaint,
+  focusRingPaint,
+  focusTopPaint,
   stationDotPaint,
+  STOP_FOCUS_HALO_LAYER,
+  STOP_FOCUS_RING_LAYER,
+  STOP_FOCUS_TOP_LAYER,
+  stopFillColor,
   stopsBackgroundLayout,
   stopsBackgroundPaint,
+  type StopStyleOptions,
 } from 'gtfs-zone-web-common/map/stop-layer-style';
 import {
   extendBBox,
@@ -50,10 +61,10 @@ import {
   clearThemeColorCache,
   resolveThemeColor,
 } from 'gtfs-zone-web-common/util/theme-color';
-import type { MapView } from './hash-state';
-import { addPathwayLevels, pathwayOpacity, stopOpacity } from './level-dim';
-import type { StationBundle, StationEntry, StopRow } from './station-catalog';
-import { pairPathways } from './station-graph';
+import type { MapView } from './map-view';
+import type { StationEntry } from './station-catalog';
+import type { StationGraph } from './station-graph';
+import type { Spotlight } from './spotlight';
 
 const APPEARANCE_KEY = 'stations.map.appearance';
 
@@ -67,21 +78,38 @@ const STATION_DOT_LAYER = 'station-stops-dot';
 const CROWDED = 500;
 const STATION_ZOOM = 17;
 const FIT_MAX_ZOOM = 18.5;
+/** Below this a node is too close to its neighbours to tell them apart. */
+const READABLE_ZOOM = 16;
 const FIT_DURATION_MS = 900;
+
+/** How much of its opacity a dimmed row keeps. */
+const DIMMED = 0.12;
+/** What web-common's casing adds to the line it surrounds. */
+const CASING_PX = 3.5;
+const STOP_BACKGROUND = '#ffffff';
+
+const LIT = ['boolean', ['feature-state', 'lit'], false];
+const FOCUSED = ['boolean', ['feature-state', 'focused'], false];
+
+const NO_SPOTLIGHT: Spotlight = { node: null, pathway: null, lit: null };
 
 const EMPTY: GeoJSON.FeatureCollection = {
   type: 'FeatureCollection',
   features: [],
 };
 
+type CirclePaint = CircleLayerSpecification['paint'];
+
 export interface StationMapOptions {
   view: MapView | null;
-  onSelect: (id: string) => void;
-  onClear: () => void;
+  onStation: (id: string) => void;
+  /** A stop of the station shown. */
+  onStop: (stopId: string) => void;
+  /** A drawn pathway of the station shown. */
+  onPathway: (pathwayId: string) => void;
+  onEmpty: () => void;
   /** The map came to rest somewhere else. */
   onView: (view: MapView) => void;
-  /** The popup of a clicked stop, as HTML. */
-  describeStop: (stop: StopRow) => string;
 }
 
 function byZoom(...stops: Array<[zoom: number, value: number]>) {
@@ -115,15 +143,13 @@ export class StationMap {
   private readonly map: MapLibreMap;
   private readonly internals: StationInternalsLayers;
   private readonly place: SearchPlaceMarker;
-  private readonly popup = new Popup({ maxWidth: '280px' });
   private ready = false;
   private stations: GeoJSON.FeatureCollection = EMPTY;
   private stops: GeoJSON.FeatureCollection = EMPTY;
-  private rows = new Map<string, StopRow>();
+  private places = new Map<string, [number, number]>();
   private entry: StationEntry | null = null;
-  private bounds: BBox | null = null;
-  private crowded = false;
-  private level: string | null = null;
+  private graph: StationGraph | null = null;
+  private spotlight = NO_SPOTLIGHT;
   private bottomPadding = 0;
 
   constructor(
@@ -149,9 +175,9 @@ export class StationMap {
     this.internals = new StationInternalsLayers(this.map, {
       fadeMin: 0,
       fadeMax: 1,
-      groundBefore: () => STOPS_LAYER,
-      pathwaysBefore: () => STOPS_LAYER,
-      clickable: false,
+      groundBefore: () => STOP_FOCUS_HALO_LAYER,
+      pathwaysBefore: () => STOP_FOCUS_HALO_LAYER,
+      clickable: true,
     });
     this.place = new SearchPlaceMarker(this.map);
 
@@ -168,12 +194,12 @@ export class StationMap {
       options.onView({ zoom: this.map.getZoom(), lat, lon: lng });
     });
     onMapClick(this.map, {
-      layers: [STOPS_LAYER, POINTS_LAYER],
+      layers: [STOPS_LAYER, PATHWAYS_CLICKAREA_LAYER, POINTS_LAYER],
       radiusPx: 4,
       onFeature: ([feature]) => this.onFeature(feature),
       onEmpty: () => {
         this.place.clear();
-        options.onClear();
+        options.onEmpty();
       },
     });
   }
@@ -196,31 +222,32 @@ export class StationMap {
     this.source(STATIONS_SOURCE)?.setData(this.stations);
   }
 
-  /** The station to show next; its insides come with `showBundle`. */
-  select(entry: StationEntry | null): void {
-    this.popup.remove();
+  /** Draws the station's insides, once they are here, and lights the focus. */
+  show(
+    entry: StationEntry | null,
+    graph: StationGraph | null,
+    spotlight: Spotlight | null
+  ): void {
     this.entry = entry;
-    this.bounds = null;
-    this.level = null;
-    this.draw([], []);
-  }
-
-  showBundle(bundle: StationBundle, level: string | null): void {
-    this.level = level;
-    this.draw(
-      bundle.stops,
-      pairPathways(bundle.pathways).map(({ row }) => row)
-    );
-  }
-
-  setLevel(level: string | null): void {
-    this.level = level;
+    this.spotlight = spotlight ?? NO_SPOTLIGHT;
+    if (graph !== this.graph) {
+      this.graph = graph;
+      this.draw();
+    }
     this.paint();
   }
 
-  /** Moves to the selected station, or to where its row says it is. */
-  fit(): void {
-    const corners = fittableBounds(this.bounds);
+  /** Moves to the focus, unless it can be read where the map is. */
+  follow(): void {
+    const box = this.focusBounds();
+    if (this.spotlight.lit && box && this.isReadable(box)) {
+      return;
+    }
+    this.fit();
+  }
+
+  private fit(): void {
+    const corners = fittableBounds(this.focusBounds());
     const padding = this.padding();
     if (corners) {
       this.autoZoom.fitBounds(this.map, new LngLatBounds(corners), {
@@ -277,6 +304,20 @@ export class StationMap {
       const accent = this.accent();
       if (this.map.getLayer(POINTS_LAYER)) {
         this.map.setPaintProperty(POINTS_LAYER, 'circle-color', accent);
+        this.map.setPaintProperty(
+          STOP_FOCUS_HALO_LAYER,
+          'circle-color',
+          accent
+        );
+        this.map.setPaintProperty(
+          STOP_FOCUS_RING_LAYER,
+          'circle-stroke-color',
+          accent
+        );
+        const fill = stopFillColor(accent, STOP_BACKGROUND);
+        for (const layer of [STOPS_LAYER, STOP_FOCUS_TOP_LAYER]) {
+          this.map.setPaintProperty(layer, 'circle-color', fill);
+        }
       }
     }
   }
@@ -298,96 +339,155 @@ export class StationMap {
     return this.map.getSource(id) as GeoJSONSource | undefined;
   }
 
-  private onFeature(feature: MapGeoJSONFeature): void {
-    const at = (feature.geometry as GeoJSON.Point).coordinates as [
-      number,
-      number,
-    ];
-    const { id, stop_id } = feature.properties;
-    if (feature.layer.id === STOPS_LAYER) {
-      const row = this.rows.get(stop_id);
-      if (row) {
-        this.popup
-          .setLngLat(at)
-          .setHTML(this.options.describeStop(row))
-          .addTo(this.map);
-      }
+  private onFeature({ layer, properties }: MapGeoJSONFeature): void {
+    if (layer.id === STOPS_LAYER) {
+      this.options.onStop(properties.stop_id);
+    } else if (layer.id === PATHWAYS_CLICKAREA_LAYER) {
+      this.options.onPathway(properties.pathway_id);
     } else {
-      this.options.onSelect(id);
+      this.options.onStation(properties.id);
     }
   }
 
-  private draw(
-    stops: StationBundle['stops'],
-    pathways: StationBundle['pathways']
-  ): void {
+  /** Around the focus and its neighbours, or the whole station. */
+  private focusBounds(): BBox | null {
+    const nodes = this.spotlight.lit?.nodes ?? this.places.keys();
+    let box: BBox | null = null;
+    for (const id of nodes) {
+      const at = this.places.get(id);
+      box = at ? extendBBox(box, at[0], at[1]) : box;
+    }
+    return box;
+  }
+
+  private isReadable([west, south, east, north]: BBox): boolean {
+    if (this.map.getZoom() < READABLE_ZOOM) {
+      return false;
+    }
+    const { clientWidth, clientHeight } = this.map.getContainer();
+    const { top = 0, right = 0, bottom = 0, left = 0 } = this.padding();
+    const corners: Array<[number, number]> = [
+      [west, south],
+      [west, north],
+      [east, south],
+      [east, north],
+    ];
+    return corners.every((corner) => {
+      const { x, y } = this.map.project(corner);
+      return (
+        x >= left &&
+        x <= clientWidth - right &&
+        y >= top &&
+        y <= clientHeight - bottom
+      );
+    });
+  }
+
+  private draw(): void {
+    const stops = this.graph?.bundle.stops ?? [];
+    const pathways = this.graph?.connections.map(({ row }) => row) ?? [];
     const resolve = buildStopCoordResolver(stops, pathways);
-    const data = buildStationInternals(stops, pathways, resolve);
-    const levelOf = new Map(
-      stops.map((stop) => [stop.stop_id, stop.level_id ?? ''])
-    );
-    this.rows = new Map(stops.map((stop) => [stop.stop_id, stop]));
-    this.bounds = null;
     const features: GeoJSON.Feature[] = [];
+    this.places = new Map();
     for (const stop of stops) {
       const at = resolve(stop.stop_id);
       if (!at) {
         continue;
       }
-      this.bounds = extendBBox(this.bounds, at[0], at[1]);
+      this.places.set(stop.stop_id, at);
       features.push({
         type: 'Feature',
         geometry: { type: 'Point', coordinates: at },
         properties: {
           stop_id: stop.stop_id,
           location_type: Number(stop.location_type || 0),
-          level_id: stop.level_id ?? '',
           has_own_coords: hasValidCoords(stop),
         },
       });
     }
     this.stops = { type: 'FeatureCollection', features };
-    this.crowded = pathways.length > CROWDED;
-    this.internals.setData({
-      ...data,
-      pathways: addPathwayLevels(data.pathways, levelOf),
-    });
     this.source(STOPS_SOURCE)?.setData(this.stops);
-    this.internals.setExpandedStation(stops[0]?.stop_id ?? null);
-    this.paint();
+    this.internals.setData(buildStationInternals(stops, pathways, resolve));
+    this.internals.setExpandedStation(this.graph?.station.stop_id ?? null);
   }
 
-  /** The selected station's paint: level and how crowded it is. */
+  /** Marks the lit and the focused rows, which every paint below reads. */
+  private mark(): void {
+    const { map } = this;
+    const { node, pathway, lit } = this.spotlight;
+    const marks = [
+      { source: STOPS_SOURCE, ids: lit?.nodes, focused: node },
+      { source: PATHWAYS_SOURCE, ids: lit?.pathways, focused: pathway },
+    ];
+    for (const { source, ids, focused } of marks) {
+      map.removeFeatureState({ source });
+      for (const id of ids ?? []) {
+        map.setFeatureState({ source, id }, { lit: true });
+      }
+      if (focused !== null) {
+        map.setFeatureState({ source, id: focused }, { focused: true });
+      }
+    }
+  }
+
   private paint(): void {
     if (!this.ready || !this.map.getLayer(STOPS_LAYER)) {
       return;
     }
-    const { map, level, crowded } = this;
+    this.mark();
+    const { map } = this;
+    const { lit } = this.spotlight;
+    const crowded = (this.graph?.connections.length ?? 0) > CROWDED;
+    const litCrowded = lit ? lit.pathways.size > CROWDED : crowded;
+    const when = (on: number, off: number) =>
+      (lit ? ['case', LIT, on, off] : on) as unknown as ExpressionSpecification;
+    const width = [
+      'case',
+      FOCUSED,
+      6,
+      LIT,
+      litCrowded ? 1.2 : 3,
+      crowded ? 1.2 : 3,
+    ] as unknown as ExpressionSpecification;
+    const casing = when(litCrowded ? 0 : 0.8, crowded ? 0 : 0.8 * DIMMED);
+    const core = when(litCrowded ? 0.45 : 1, crowded ? 0.05 : DIMMED);
     for (const layer of STATION_INTERNALS_LAYERS) {
       if (!map.getLayer(layer)) {
         continue;
       }
       if (layer.startsWith('pathways-casing')) {
-        const opacity = pathwayOpacity(level, crowded ? 0 : 0.8);
-        map.setPaintProperty(layer, 'line-opacity', opacity);
+        map.setPaintProperty(layer, 'line-opacity', casing);
+        map.setPaintProperty(layer, 'line-width', ['+', width, CASING_PX]);
       } else if (layer.startsWith('pathways-core')) {
-        const opacity = pathwayOpacity(level, crowded ? 0.45 : 1);
-        map.setPaintProperty(layer, 'line-opacity', opacity);
-        map.setPaintProperty(layer, 'line-width', crowded ? 1.2 : 3);
+        map.setPaintProperty(layer, 'line-opacity', core);
+        map.setPaintProperty(layer, 'line-width', width);
       }
     }
+    // Icons of dimmed pathways would still take the room of the lit ones.
     const icons = PATHWAYS_ICONS_LAYER;
-    map.setPaintProperty(icons, 'icon-opacity', pathwayOpacity(level, 1));
-    map.setLayoutProperty(icons, 'icon-allow-overlap', !crowded);
-    map.setLayoutProperty(icons, 'icon-ignore-placement', !crowded);
-    const opacity = stopOpacity(level);
-    map.setPaintProperty(STOPS_LAYER, 'circle-opacity', opacity);
-    map.setPaintProperty(STOPS_LAYER, 'circle-stroke-opacity', opacity);
+    const notStub = ['!=', ['get', 'is_stub'], true];
+    map.setFilter(
+      icons,
+      (lit
+        ? [
+            'all',
+            notStub,
+            ['in', ['get', 'pathway_id'], ['literal', [...lit.pathways]]],
+          ]
+        : notStub) as FilterSpecification
+    );
+    map.setLayoutProperty(icons, 'icon-allow-overlap', !litCrowded);
+    map.setLayoutProperty(icons, 'icon-ignore-placement', !litCrowded);
+    const stops = when(1, DIMMED);
+    for (const layer of [STOPS_LAYER, STATION_DOT_LAYER]) {
+      map.setPaintProperty(layer, 'circle-opacity', stops);
+      map.setPaintProperty(layer, 'circle-stroke-opacity', stops);
+    }
     // The selected station's point would show through its own stops.
     map.setFilter(POINTS_LAYER, [
       '!=',
       ['get', 'id'],
-      this.entry && this.rows.size ? this.entry.id : '',
+      this.entry && this.places.size ? this.entry.id : '',
     ]);
   }
 
@@ -399,7 +499,11 @@ export class StationMap {
     }
     const accent = this.accent();
     map.addSource(STATIONS_SOURCE, { type: 'geojson', data: this.stations });
-    map.addSource(STOPS_SOURCE, { type: 'geojson', data: this.stops });
+    map.addSource(STOPS_SOURCE, {
+      type: 'geojson',
+      data: this.stops,
+      promoteId: 'stop_id',
+    });
     map.addLayer({
       id: POINTS_LAYER,
       type: 'circle',
@@ -412,22 +516,28 @@ export class StationMap {
       },
     });
     const shown = ['literal', 1] as unknown as ExpressionSpecification;
-    map.addLayer({
-      id: STOPS_LAYER,
-      type: 'circle',
-      source: STOPS_SOURCE,
-      layout: stopsBackgroundLayout(),
-      paint: stopsBackgroundPaint(
-        {
-          accent,
-          backgroundColor: '#ffffff',
-          strokeColor: '#37474f',
-          strokeWidth: 2,
-          radius: 5.5,
-        },
-        shown
-      ),
-    });
+    const style: StopStyleOptions = {
+      accent,
+      backgroundColor: STOP_BACKGROUND,
+      strokeColor: '#37474f',
+      strokeWidth: 2,
+      radius: 5.5,
+    };
+    const circles: Array<[id: string, paint: CirclePaint]> = [
+      [STOP_FOCUS_HALO_LAYER, focusHaloPaint(accent)],
+      [STOP_FOCUS_RING_LAYER, focusRingPaint(accent)],
+      [STOPS_LAYER, stopsBackgroundPaint(style, shown)],
+      [STOP_FOCUS_TOP_LAYER, focusTopPaint(style)],
+    ];
+    for (const [id, paint] of circles) {
+      map.addLayer({
+        id,
+        type: 'circle',
+        source: STOPS_SOURCE,
+        paint,
+        ...(id === STOPS_LAYER ? { layout: stopsBackgroundLayout() } : {}),
+      });
+    }
     map.addLayer({
       id: STATION_DOT_LAYER,
       type: 'circle',
