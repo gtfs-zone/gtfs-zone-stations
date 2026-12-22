@@ -152,3 +152,62 @@ test('a failed bundle keeps the focus, and a retry opens it', async () => {
   expect(app.graph(app.focus)).not.toBeNull();
   expect(app.focus).toEqual(hall);
 });
+
+test('a link to a diagram opens it, and links to other things keep it', async () => {
+  const hash = linkTo({
+    map: '17.00/46.94600/7.43400',
+    view: 'layers',
+    type: 'node',
+    station,
+    stop: 'deep-hall',
+  });
+  const app = open(hash);
+  await settled();
+  expect(app.kind).toBe('layers');
+  expect(app.focus).toEqual(hall);
+  expect(page.location.hash).toBe(hash);
+  expect(app.linkTo({ type: 'station', station })).toBe(
+    linkTo({ view: 'layers', type: 'station', station })
+  );
+  expect(app.linkTo({ type: 'home' })).toBe('#');
+});
+
+test('the view is a step in the history, apart from the focus', async () => {
+  const app = open('');
+  app.setFocus({ type: 'station', station });
+  await settled();
+  app.setView({ zoom: 17, lat: 46.946, lon: 7.434 });
+  expect(page.location.hash).not.toContain('view=');
+  app.setKind('graph');
+  expect(page.location.hash).toContain('view=graph');
+  expect(page.location.hash).toContain('map=17.00');
+  app.setView({ zoom: 18, lat: 46.946, lon: 7.434 });
+  app.setFocus(hall);
+  expect(app.kind).toBe('graph');
+  expect(page.entries).toHaveLength(4);
+
+  page.go(-2);
+  expect(app.kind).toBe('map');
+  expect(app.focus).toEqual({ type: 'station', station });
+  page.go(1);
+  expect(app.kind).toBe('graph');
+  expect(app.focus).toEqual({ type: 'station', station });
+});
+
+test('home has the map, and Back from it returns to the diagram', async () => {
+  const app = open(linkTo({ view: 'graph', type: 'station', station }));
+  await settled();
+  app.clearFocus();
+  expect(app.kind).toBe('map');
+  expect(page.location.hash).toBe('');
+  app.setFocus({ type: 'station', station });
+  expect(app.kind).toBe('map');
+  page.go(-2);
+  expect(app.kind).toBe('graph');
+});
+
+test('a diagram of a missing station leaves no view behind', () => {
+  const app = open(linkTo({ view: 'graph', type: 'station', station: 'gone' }));
+  expect(app.kind).toBe('map');
+  expect(page.location.hash).toBe('');
+});

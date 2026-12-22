@@ -112,5 +112,31 @@ export const en = {
   'level.noNodes': 'No node is on this level.',
   'level.exitEnds': '{here} to {there}',
 
+  'view.label': 'View of the station',
+  'view.map': 'Map',
+  'view.layers': 'Layers',
+  'view.graph': 'Graph',
+  'diagram.layersCaption':
+    'Each plate is the extent of the mapped points of one level_index, not a floor. Heights are not to scale, and points that coincide are drawn apart.',
+  'diagram.graphCaption':
+    'One row per level_index, the highest on top. Positions say nothing about distance.',
+  'diagram.groupsCaption':
+    'A box is our own grouping of nodes that walkways join on one level; the source does not publish it.',
+  'diagram.walkwaysHidden_one':
+    '{count} walkway is not drawn. Select a node to see its own.',
+  'diagram.walkwaysHidden_other':
+    '{count} walkways are not drawn. Select a node to see its own.',
+  'diagram.legend': 'Legend',
+  'diagram.estimated': 'Position estimated from pathways',
+  'diagram.north': 'North',
+  'diagram.northLetter': 'N',
+  'diagram.gap': 'Room between levels',
+  'diagram.turnLeft': 'Turn left',
+  'diagram.turnRight': 'Turn right',
+  'diagram.zoomIn': 'Zoom in',
+  'diagram.zoomOut': 'Zoom out',
+  'diagram.fit': 'Show all of it',
+  'diagram.empty': 'The source gives no nodes to draw.',
+
   'row.published': 'As published',
 } as const;

@@ -4,7 +4,9 @@
  */
 
 import { mountAppShell } from 'gtfs-zone-web-common/ui/app-shell';
+import { escapeHtml } from 'gtfs-zone-web-common/util/escape-html';
 import { t } from './i18n/messages';
+import { VIEW_KINDS } from './map-view';
 
 mountAppShell({
   brandPrefix: 'stations',
@@ -16,3 +18,12 @@ mountAppShell({
     { id: 'dock-map', label: t('shell.map') },
   ],
 });
+
+document.getElementById('map')!.insertAdjacentHTML(
+  'afterend',
+  `<div id="diagram" class="absolute inset-0 z-10 hidden flex-col bg-base-200"></div>
+  <div id="view-switch" role="group" aria-label="${escapeHtml(t('view.label'))}" class="join absolute left-2 top-[4.25rem] z-30 hidden shadow-lg">${VIEW_KINDS.map(
+    (kind) =>
+      `<button type="button" class="btn btn-sm join-item" data-kind="${kind}">${escapeHtml(t(`view.${kind}`))}</button>`
+  ).join('')}</div>`
+);

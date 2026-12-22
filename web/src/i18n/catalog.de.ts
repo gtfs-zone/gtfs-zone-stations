@@ -115,5 +115,31 @@ export const de: Translation<typeof en> = {
   'level.noNodes': 'Kein Knoten liegt auf dieser Ebene.',
   'level.exitEnds': '{here} nach {there}',
 
+  'view.label': 'Ansicht der Station',
+  'view.map': 'Karte',
+  'view.layers': 'Ebenen',
+  'view.graph': 'Graph',
+  'diagram.layersCaption':
+    'Jede Platte ist die Ausdehnung der kartierten Punkte eines level_index, kein Stockwerk. Höhen sind nicht maßstäblich, und zusammenfallende Punkte sind auseinandergerückt.',
+  'diagram.graphCaption':
+    'Eine Zeile je level_index, die höchste oben. Die Lage sagt nichts über Entfernungen.',
+  'diagram.groupsCaption':
+    'Ein Kasten ist unsere eigene Gruppierung von Knoten, die Gehwege auf einer Ebene verbinden; die Quelle veröffentlicht sie nicht.',
+  'diagram.walkwaysHidden_one':
+    '{count} Gehweg ist nicht gezeichnet. Wähle einen Knoten, um seine zu sehen.',
+  'diagram.walkwaysHidden_other':
+    '{count} Gehwege sind nicht gezeichnet. Wähle einen Knoten, um seine zu sehen.',
+  'diagram.legend': 'Legende',
+  'diagram.estimated': 'Lage aus Wegen geschätzt',
+  'diagram.north': 'Norden',
+  'diagram.northLetter': 'N',
+  'diagram.gap': 'Abstand der Ebenen',
+  'diagram.turnLeft': 'Nach links drehen',
+  'diagram.turnRight': 'Nach rechts drehen',
+  'diagram.zoomIn': 'Vergrößern',
+  'diagram.zoomOut': 'Verkleinern',
+  'diagram.fit': 'Alles zeigen',
+  'diagram.empty': 'Die Quelle nennt keine Knoten zum Zeichnen.',
+
   'row.published': 'Wie veröffentlicht',
 };

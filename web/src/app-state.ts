@@ -14,7 +14,13 @@ import {
   PageStateManager,
   sameLocation,
 } from 'gtfs-zone-web-common/ui/page-state-manager';
-import { readView, viewParams, type MapView } from './map-view';
+import {
+  readKind,
+  readView,
+  viewParams,
+  type MapView,
+  type ViewKind,
+} from './map-view';
 import { pageStateCodec, resolveState, type PageState } from './page-state';
 import type { StationBundle, StationEntry } from './station-catalog';
 import { buildGraph, type StationGraph } from './station-graph';
@@ -38,14 +44,15 @@ type Pages = PageStateManager<PageState, BreadcrumbItem<PageState>>;
 
 const LOADING: StationData = { status: 'loading' };
 
-const linkedView = () =>
-  readView(new URLSearchParams(window.location.hash.slice(1)));
+const hashParams = () => new URLSearchParams(window.location.hash.slice(1));
+const linkedView = () => readView(hashParams());
+const linkedParams = () => viewParams(linkedView(), readKind(hashParams()));
 
 function createPages(): Pages {
   // Registered before the manager's own listener, so that the view is the
   // link's when the manager compares and rewrites the hash.
   window.addEventListener('hashchange', () =>
-    pages.setFeedParams(viewParams(linkedView()), false)
+    pages.setFeedParams(linkedParams(), false)
   );
   const pages: Pages = new PageStateManager({
     codec: pageStateCodec,
@@ -79,9 +86,8 @@ export class AppState extends FocusController<
   /** Opens what the hash names, once the index is here to check it against. */
   start(entries: ReadonlyMap<string, StationEntry>): void {
     this.entries = entries;
-    const view = linkedView();
-    this.cameraFollows = !view;
-    this.pages.setFeedParams(viewParams(view), false);
+    this.cameraFollows = !linkedView();
+    this.pages.setFeedParams(linkedParams(), false);
     this.adopt(this.pages.pendingStateFromURL());
   }
 
@@ -102,7 +108,33 @@ export class AppState extends FocusController<
     return data.status === 'loaded' ? data.graph : null;
   }
 
+  /** The drawing that shows the focus; home has the map only. */
+  get kind(): ViewKind {
+    return this.focus.type === 'home' ? 'map' : readKind(this.shownParams());
+  }
+
+  /** Changes the drawing and nothing else, as its own history entry. */
+  setKind(kind: ViewKind): void {
+    if (this.entries && this.focus.type !== 'home' && kind !== this.kind) {
+      this.pages.setFeedParams(viewParams(readView(this.shownParams()), kind));
+    }
+  }
+
+  /** Without the map view, so that a new tab frames what the link names. */
+  linkTo(state: PageState): string {
+    const params = new URLSearchParams(
+      viewParams(null, state.type === 'home' ? 'map' : this.kind)
+    );
+    for (const [name, value] of pageStateCodec.toParams(state)) {
+      params.set(name, value);
+    }
+    return `#${params}`;
+  }
+
   override setFocus(state: PageState): void {
+    if (state.type === 'home') {
+      this.dropKind();
+    }
     this.navigating = true;
     super.setFocus(state);
     this.navigating = false;
@@ -112,7 +144,7 @@ export class AppState extends FocusController<
   setView(view: MapView): void {
     // Until the index is here the hash still holds the link that was opened.
     if (this.entries) {
-      this.pages.setFeedParams(viewParams(view), false);
+      this.pages.setFeedParams(viewParams(view, this.kind), false);
       this.pages.rewrite((state) => state);
     }
   }
@@ -133,6 +165,9 @@ export class AppState extends FocusController<
       (id) => entries.has(id),
       this.graph(to)
     );
+    if (state.type === 'home') {
+      this.dropKind();
+    }
     if (state !== to) {
       this.pages.rewrite(() => state);
     }
@@ -144,6 +179,14 @@ export class AppState extends FocusController<
     }
     this.load(state);
     super.emit(state, from);
+  }
+
+  private shownParams(): URLSearchParams {
+    return new URLSearchParams(this.pages.getFeedParams());
+  }
+
+  private dropKind(): void {
+    this.pages.setFeedParams(viewParams(readView(this.shownParams())), false);
   }
 
   private load(state: PageState): void {

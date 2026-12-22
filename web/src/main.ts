@@ -36,9 +36,10 @@ import { ThemeController } from 'gtfs-zone-web-common/ui/theme-controller';
 import { escapeHtml } from 'gtfs-zone-web-common/util/escape-html';
 import { initFieldTooltipPortal } from 'gtfs-zone-web-common/util/tooltip-position';
 import { AppState } from './app-state';
+import { DiagramView } from './diagram-view';
 import { t } from './i18n/messages';
 import { breadcrumbsOf } from './labels';
-import { readView } from './map-view';
+import { readView, VIEW_KINDS } from './map-view';
 import {
   ACTIONS,
   downloadName,
@@ -104,25 +105,28 @@ app.pages.setBreadcrumbBuilder((state) =>
   breadcrumbsOf(state, app.entry(state), app.graph(state))
 );
 
+const openStop = (id: string) => {
+  const graph = app.graph(app.focus);
+  const stop = graph?.stops.get(id);
+  if (graph && stop) {
+    app.setFocus(stopState(graph, stop));
+  }
+};
+const openPathway = (pathway_id: string) => {
+  const { focus } = app;
+  if (focus.type !== 'home') {
+    app.setFocus({ type: 'pathway', station: focus.station, pathway_id });
+  }
+};
+
 // Without WebGL the panel and the search still work.
 let map: StationMap | null = null;
 try {
   map = new StationMap('map', {
     view: readView(new URLSearchParams(location.hash.slice(1))),
     onStation: (station) => app.setFocus({ type: 'station', station }),
-    onStop: (id) => {
-      const graph = app.graph(app.focus);
-      const stop = graph?.stops.get(id);
-      if (graph && stop) {
-        app.setFocus(stopState(graph, stop));
-      }
-    },
-    onPathway: (pathway_id) => {
-      const { focus } = app;
-      if (focus.type !== 'home') {
-        app.setFocus({ type: 'pathway', station: focus.station, pathway_id });
-      }
-    },
+    onStop: openStop,
+    onPathway: openPathway,
     onEmpty: () => app.clearFocus(),
     onView: (view) => app.setView(view),
   });
@@ -131,6 +135,36 @@ try {
   byId('map').innerHTML =
     `<div class="flex h-full items-center justify-center p-6 text-center text-sm opacity-70">${escapeHtml(t('app.noWebgl'))}</div>`;
 }
+
+const diagram = new DiagramView(byId('diagram'), {
+  onNode: openStop,
+  onPathway: openPathway,
+  onLevel: (level_id) => {
+    const { focus } = app;
+    if (focus.type !== 'home') {
+      app.setFocus({ type: 'level', station: focus.station, level_id });
+    }
+  },
+  // One step out: home has no diagram, and would put the map in its place.
+  onEmpty: () => {
+    const { focus } = app;
+    if (focus.type !== 'home') {
+      app.setFocus({ type: 'station', station: focus.station });
+    }
+  },
+});
+const viewSwitch = byId('view-switch');
+viewSwitch.addEventListener('click', (event) => {
+  const { kind } =
+    (event.target as Element).closest<HTMLElement>('[data-kind]')?.dataset ??
+    {};
+  const chosen = VIEW_KINDS.find((each) => each === kind);
+  if (chosen) {
+    app.setKind(chosen);
+    showKind();
+  }
+});
+
 theme.onThemeChange(() => map?.refreshTheme());
 
 if (map) {
@@ -143,7 +177,10 @@ const sheet = new BottomSheetController(byId('right-panel'), [
   { id: 'dock-browse' },
   { id: 'dock-map', snap: null, onSelect: () => sheet.close() },
 ]);
-sheet.onSnapChange((covered) => map?.setBottomPadding(covered));
+sheet.onSnapChange((covered) => {
+  map?.setBottomPadding(covered);
+  diagram.setBottomPadding(covered);
+});
 
 const panel = new TreePageHost<PageState>(byId('panel-content'), {
   navigate: (state) => app.setFocus(state),
@@ -159,9 +196,36 @@ const panel = new TreePageHost<PageState>(byId('panel-content'), {
 });
 panel.initialize();
 
-/** Without the map view, so that a new tab frames what the link names. */
 function href(state: PageState): string {
-  return `#${app.pages.pageStateToURL(state)}`;
+  return app.linkTo(state);
+}
+
+/** The map or a diagram, whichever the URL names, on the current focus. */
+function showKind(): void {
+  const { focus, kind } = app;
+  const isMap = kind === 'map';
+  // Keeps its size while it is covered, so that it can follow the focus.
+  byId('map').classList.toggle('invisible', !isMap);
+  byId('auto-zoom-mount').classList.toggle('hidden', !isMap);
+  viewSwitch.classList.toggle('hidden', focus.type === 'home');
+  for (const button of viewSwitch.querySelectorAll<HTMLElement>(
+    '[data-kind]'
+  )) {
+    const active = button.dataset.kind === kind;
+    button.classList.toggle('btn-primary', active);
+    button.setAttribute('aria-pressed', String(active));
+  }
+  const data = app.data(focus);
+  diagram.show(
+    kind,
+    app.graph(focus),
+    focus,
+    data.status === 'failed'
+      ? t('load.stationFailed', { reason: data.reason })
+      : t('load.station')
+  );
+  // Its links carry the view.
+  panel.queueRender();
 }
 
 function pageOf(state: PageState): TreePage {
@@ -204,6 +268,7 @@ function show(state: PageState): void {
     sheet.open('half');
   }
   map?.show(app.entry(state), graph, graph && spotlightOf(graph, state));
+  showKind();
   // After the sheet moves, so that the map knows how much of it is covered.
   if (app.cameraFollows) {
     map?.follow();
@@ -233,12 +298,13 @@ async function download(): Promise<void> {
 }
 
 // The manager answers a change of page; this moves the map, also when the
-// view is all that changed.
+// view is all that changed, and swaps the map for a diagram.
 window.addEventListener('hashchange', () => {
   const view = readView(new URLSearchParams(location.hash.slice(1)));
   if (view) {
     map?.jumpTo(view);
   }
+  showKind();
 });
 
 async function start(): Promise<void> {

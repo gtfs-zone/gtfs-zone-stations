@@ -115,5 +115,31 @@ export const fr: Translation<typeof en> = {
   'level.noNodes': "Aucun nœud n'est à ce niveau.",
   'level.exitEnds': '{here} vers {there}',
 
+  'view.label': 'Vue de la station',
+  'view.map': 'Carte',
+  'view.layers': 'Niveaux',
+  'view.graph': 'Graphe',
+  'diagram.layersCaption':
+    "Chaque plaque est l'étendue des points cartographiés d'un level_index, pas un étage. Les hauteurs ne sont pas à l'échelle, et les points qui coïncident sont écartés.",
+  'diagram.graphCaption':
+    'Une ligne par level_index, le plus haut en premier. Les positions ne disent rien des distances.',
+  'diagram.groupsCaption':
+    'Un cadre est notre propre regroupement des nœuds reliés par des couloirs sur un même niveau ; la source ne le publie pas.',
+  'diagram.walkwaysHidden_one':
+    "{count} couloir n'est pas dessiné. Sélectionnez un nœud pour voir les siens.",
+  'diagram.walkwaysHidden_other':
+    '{count} couloirs ne sont pas dessinés. Sélectionnez un nœud pour voir les siens.',
+  'diagram.legend': 'Légende',
+  'diagram.estimated': "Position estimée d'après les cheminements",
+  'diagram.north': 'Nord',
+  'diagram.northLetter': 'N',
+  'diagram.gap': 'Espace entre les niveaux',
+  'diagram.turnLeft': 'Tourner à gauche',
+  'diagram.turnRight': 'Tourner à droite',
+  'diagram.zoomIn': 'Zoom avant',
+  'diagram.zoomOut': 'Zoom arrière',
+  'diagram.fit': 'Tout afficher',
+  'diagram.empty': 'La source ne donne aucun nœud à dessiner.',
+
   'row.published': 'Tel que publié',
 };
