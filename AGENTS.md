@@ -58,6 +58,11 @@ code. They describe the design, part of which is not built.
   passes it to the layers as feature state and dims the rest. Over 500
   pathways are drawn thin and see-through: the largest station has 11,925.
 - Every station is a point in one circle layer, not clustered.
+- `web/src/buildings.ts` draws OpenStreetMap's buildings in 3D, off by default,
+  from the vector basemap's own OpenFreeMap tiles; an image basemap gets that
+  source added. A tile merges all buildings of one height into one feature, so
+  a single building cannot be styled. 5 m is the tiles' default for an unknown
+  height. 3D is on exactly while `map` has `/bearing/pitch` after zoom/lat/lon.
 - `web/src/station-catalog.ts` is the data client. It stays free of imports and
   DOM, because it moves to web-common.
 - `web/src/diagram-layout.ts` places a station's nodes (metres, a row per
