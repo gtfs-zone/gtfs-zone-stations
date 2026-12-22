@@ -22,6 +22,8 @@ Chosen option: static files.
 - Data: a public Garage website bucket at `stations-data.gtfs.zone`, CORS open
   to all, written only by the pipeline. No object depends on the build date,
   and an unchanged bundle is not rewritten.
+- The index is made from the bundles alone, so a bundle carries everything the
+  index says about it, its country included.
 - Explorer: a static Vite app at `stations.gtfs.zone`, deployed by the org's
   reusable `deploy.yml`. The pipeline never renders pages.
 - The explorer is built from gtfs-zone-web-common: shell, panels, lists, state

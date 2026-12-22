@@ -17,6 +17,7 @@ FLAGS = (
 class CatalogFeed:
     id: str
     name: str
+    country: str | None
     # Best first.
     urls: tuple[str, ...]
     # As in a bundle, but redistribution_allowed can be no.
@@ -50,6 +51,7 @@ def _parse_feed(entry: dict[str, Any]) -> CatalogFeed:
     return CatalogFeed(
         id=entry["feedId"],
         name=entry["name"],
+        country=entry.get("country_code"),
         urls=tuple(entry["urls"].get("scheduled") or ()),
         license={
             "urls": entry.get("licenses") or [],

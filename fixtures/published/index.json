@@ -10,6 +10,7 @@
       "country": "CH",
       "source": "gtfs",
       "feedId": "f-0000000001",
+      "feedName": "Example Transit",
       "counts": {"platforms": 2, "entrances": 2, "genericNodes": 1, "boardingAreas": 1, "levels": 2, "pathways": 6},
       "license": {
         "urls": ["https://creativecommons.org/licenses/by/4.0/", "https://example.org/terms"],
@@ -27,6 +28,7 @@
       "country": "CH",
       "source": "gtfs",
       "feedId": "f-0000000001",
+      "feedName": "Example Transit",
       "counts": {"platforms": 2, "entrances": 1, "genericNodes": 0, "boardingAreas": 0, "levels": 0, "pathways": 0},
       "license": {
         "urls": ["https://creativecommons.org/licenses/by/4.0/", "https://example.org/terms"],
@@ -44,6 +46,7 @@
       "country": "CH",
       "source": "gtfs",
       "feedId": "f-0000000001",
+      "feedName": "Example Transit",
       "counts": {"platforms": 2, "entrances": 1, "genericNodes": 3, "boardingAreas": 0, "levels": 4, "pathways": 6},
       "license": {
         "urls": ["https://creativecommons.org/licenses/by/4.0/", "https://example.org/terms"],
@@ -61,6 +64,7 @@
       "country": "CH",
       "source": "gtfs",
       "feedId": "f-0000000002",
+      "feedName": "Sample Rail",
       "counts": {"platforms": 2, "entrances": 0, "genericNodes": 1, "boardingAreas": 0, "levels": 0, "pathways": 2},
       "license": {
         "urls": [],
@@ -78,6 +82,7 @@
       "country": "CH",
       "source": "osm",
       "feedId": null,
+      "feedName": null,
       "counts": {"platforms": 1, "entrances": 0, "genericNodes": 2, "boardingAreas": 0, "levels": 2, "pathways": 2},
       "license": {
         "urls": ["https://opendatacommons.org/licenses/odbl/1-0/"],

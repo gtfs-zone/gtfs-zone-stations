@@ -2,6 +2,7 @@
   "schemaVersion": 1,
   "id": "gtfs:f-0000000001:quay",
   "source": "gtfs",
+  "country": "CH",
   "provenance": {
     "feedId": "f-0000000001",
     "feedName": "Example Transit"

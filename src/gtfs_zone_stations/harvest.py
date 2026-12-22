@@ -1,5 +1,6 @@
-"""Harvest feeds into a folder laid out as the published dataset: the bundles and
-coverage.json, beside harvest.json, which says what each feed was made from."""
+"""Harvest feeds into a folder laid out as the published dataset: the bundles,
+coverage.json and index.json, beside harvest.json, which says what each feed was
+made from."""
 
 import hashlib
 import json
@@ -22,9 +23,10 @@ from gtfs_zone_feed_fetch.reader import Archive
 
 from gtfs_zone_stations.bundle import Row, count_rows
 from gtfs_zone_stations.catalog import CatalogFeed
-from gtfs_zone_stations.contract import to_json, validate
+from gtfs_zone_stations.contract import to_json, validate, write_changed
 from gtfs_zone_stations.extract import UnreadableTable, extract
 from gtfs_zone_stations.ids import gtfs_id, object_key
+from gtfs_zone_stations.index import build_index
 from gtfs_zone_stations.zips import Zip
 
 log = logging.getLogger(__name__)
@@ -111,8 +113,9 @@ def harvest(
         "feeds": [entry for _, entry in sorted(entries.items())],
     }
     validate("coverage", coverage)
-    counts["written"] += _write(out / "coverage.json", to_json(coverage))
-    counts["written"] += _write(out / "harvest.json", to_json(state))
+    counts["written"] += write_changed(out / "coverage.json", to_json(coverage))
+    counts["written"] += write_changed(out / "harvest.json", to_json(state))
+    counts["written"] += write_changed(out / "index.json", to_json(build_index(out)))
     return counts
 
 
@@ -137,6 +140,7 @@ def _harvest(task: Task) -> Entry:
             "schemaVersion": 1,
             "id": gtfs_id(feed.id, stop_id),
             "source": "gtfs",
+            "country": feed.country,
             "provenance": {"feedId": feed.id, "feedName": feed.name},
             "license": feed.license,
             "attribution": feed.attribution,
@@ -225,7 +229,7 @@ def _sync(new: Path, old: Path, counts: dict[str, int]) -> None:
             path.unlink()
             counts["deleted"] += 1
     for name in names:
-        counts["written"] += _write(old / name, (new / name).read_bytes())
+        counts["written"] += write_changed(old / name, (new / name).read_bytes())
 
 
 def _bundles(out: Path, feed_id: str) -> int:
@@ -234,11 +238,3 @@ def _bundles(out: Path, feed_id: str) -> int:
 
 def _read(path: Path) -> dict[str, Any]:
     return json.loads(path.read_text("utf-8")) if path.exists() else {}
-
-
-def _write(path: Path, body: bytes) -> bool:
-    if path.exists() and path.read_bytes() == body:
-        return False
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(body)
-    return True

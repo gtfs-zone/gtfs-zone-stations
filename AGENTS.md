@@ -4,7 +4,7 @@
 platforms, levels, pathways) from GTFS feeds and OpenStreetMap, and a static
 explorer for it. Two halves in one repo: a Python package that builds the data
 and a Vite app in `web/`. So far there are the data contract and the GTFS
-harvest; OSM and the index are not built, the page is an empty shell, and
+harvest with its index; OSM is not built, the page is an empty shell, and
 nothing is published or deployed.
 
 ## Commands
@@ -12,6 +12,7 @@ nothing is published or deployed.
 ```bash
 uv run stations --help   # the CLI (src/gtfs_zone_stations/cli.py)
 uv run stations harvest --feed <id> --zip <file>   # one feed into web/dev-data/
+uv run stations index    # only web/dev-data/index.json, from the bundles there
 pnpm dev                 # the web app on :8082
 pnpm check               # typecheck + lint + knip + test, the web half only
 scripts/check.sh         # both halves and the web build; what CI and the pre-commit hook run
@@ -27,13 +28,15 @@ code. They describe the design, part of which is not built.
   package. `contract.py` validates and serializes, `ids.py` maps a bundle id to
   its object key, `bundle.py` counts rows and decides what is empty.
 - `harvest.py` runs one worker process per zip, with a memory cap, and writes
-  bundles and `coverage.json`. `catalog.py` reads `feeds.json`, `zips.py` opens a
+  bundles, `coverage.json` and `index.json`. `catalog.py` reads `feeds.json`, `zips.py` opens a
   zip in feed-catalog's private bucket (`ZIPS_S3_*`, only the parts it needs) or
   a file, `extract.py` turns it into stations. Rows stay as csv lists until
   their station is published: a feed can have 670,000 stops.
 - `harvest.json` in the output folder is the cache: a feed is skipped while its
   zip, catalog entry and the package version are the same. After a code change,
   delete it to harvest again; unchanged bundles are still not rewritten.
+- `index.py` makes the index from the bundles in the folder and nothing else, so
+  what the index needs goes in the bundle. `near` is always empty so far.
 - `fixtures/published/` is a small dataset laid out as the published one,
   written by hand; `fixtures/empty-station.json` is a station that is left out.
   The Python and web tests both read it.

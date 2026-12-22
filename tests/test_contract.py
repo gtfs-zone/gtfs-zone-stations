@@ -37,7 +37,7 @@ def test_index_matches_bundles():
     for entry in INDEX["stations"]:
         bundle = BUNDLES[entry["path"]]
         assert entry["path"] == object_key(entry["id"])
-        for key in ("id", "source", "counts", "license"):
+        for key in ("id", "source", "country", "counts", "license"):
             assert entry[key] == bundle[key]
         assert entry["feedId"] == bundle["provenance"].get("feedId")
         assert ids.issuperset(entry["near"])

@@ -3,6 +3,7 @@
 import json
 from functools import cache
 from importlib.resources import files
+from pathlib import Path
 from typing import Any, Literal
 
 from jsonschema import Draft202012Validator
@@ -26,6 +27,15 @@ def to_json(value: Any) -> bytes:  # noqa: ANN401
         separators=(",", ":"),
     )
     return f"{text}\n".encode()
+
+
+def write_changed(path: Path, body: bytes) -> bool:
+    """Write the file unless it already holds these bytes; whether it was written."""
+    if path.exists() and path.read_bytes() == body:
+        return False
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(body)
+    return True
 
 
 @cache

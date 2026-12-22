@@ -2,6 +2,7 @@
   "schemaVersion": 1,
   "id": "osm:node/1001",
   "source": "osm",
+  "country": "CH",
   "provenance": {
     "elements": ["node/1001", "node/1002", "node/1003", "way/2001", "way/3001", "way/3002"],
     "extract": "switzerland",

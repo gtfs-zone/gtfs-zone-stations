@@ -2,6 +2,7 @@
   "schemaVersion": 1,
   "id": "gtfs:f-0000000002:airport",
   "source": "gtfs",
+  "country": "CH",
   "provenance": {
     "feedId": "f-0000000002",
     "feedName": "Sample Rail"

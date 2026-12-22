@@ -113,7 +113,8 @@ def test_every_feed_is_accounted_for(world):
     assert coverage["f-01"]["stations"]["empty"] == 1
     assert coverage["f-02"]["stations"]["withheld"] == 3
     paths = {object_key(f"gtfs:f-01:{stop_id}") for stop_id in "ab"}
-    assert world.files().keys() == paths | {"coverage.json", "harvest.json"}
+    others = {"coverage.json", "harvest.json", "index.json"}
+    assert world.files().keys() == paths | others
     for path in paths:
         bundle = json.loads((world.out / path).read_text())
         validate("bundle", bundle)
@@ -208,6 +209,6 @@ def test_cli_with_a_local_zip(world, tmp_path, capsys):
     path.write_bytes(world.zip())
     args = ["harvest", "--feed", "f-01", "--zip", str(path), "--out", str(world.out)]
     assert main([*args, "--feeds-json", str(catalog)]) == 0
-    assert json.loads(capsys.readouterr().out)["written"] == 4
+    assert json.loads(capsys.readouterr().out)["written"] == 5
     entry = world.coverage()["f-01"]
     assert entry["zipSha256"] == hashlib.sha256(path.read_bytes()).hexdigest()

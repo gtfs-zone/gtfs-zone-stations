@@ -22,6 +22,7 @@
           "country",
           "source",
           "feedId",
+          "feedName",
           "counts",
           "license",
           "near"
@@ -45,11 +46,7 @@
             "minimum": -180,
             "maximum": 180
           },
-          "country": {
-            "description": "ISO 3166-1 alpha-2; for a feed, the catalog's country. Null when unknown.",
-            "type": ["string", "null"],
-            "pattern": "^[A-Z]{2}$"
-          },
+          "country": { "$ref": "bundle.schema.json#/$defs/country" },
           "source": { "$ref": "bundle.schema.json#/$defs/source" },
           "feedId": {
             "description": "Null for OSM.",
@@ -57,6 +54,10 @@
               { "$ref": "bundle.schema.json#/$defs/feedId" },
               { "type": "null" }
             ]
+          },
+          "feedName": {
+            "description": "Null for OSM.",
+            "type": ["string", "null"]
           },
           "counts": { "$ref": "bundle.schema.json#/$defs/counts" },
           "license": { "$ref": "bundle.schema.json#/$defs/license" },
