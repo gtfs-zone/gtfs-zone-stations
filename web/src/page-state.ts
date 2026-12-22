@@ -1,0 +1,88 @@
+/**
+ * What the reader is looking at: nothing (home), a station, or one thing in
+ * it. The panel, the map, the breadcrumbs, the title and the URL all follow
+ * from this one value.
+ */
+
+import {
+  createPageStateCodec,
+  type WithModal,
+} from 'gtfs-zone-web-common/ui/page-state-schema';
+import type { StopRow } from './station-catalog';
+import type { StationGraph } from './station-graph';
+
+type PageLocation =
+  | { type: 'home' }
+  /** `station` is the bundle id in every variant. */
+  | { type: 'station'; station: string }
+  /** A stop of any `location_type` inside the station. */
+  | { type: 'node'; station: string; stop_id: string }
+  | { type: 'pathway'; station: string; pathway_id: string }
+  | { type: 'level'; station: string; level_id: string };
+
+/** No modal lives in the hash. */
+export type PageState = WithModal<PageLocation, never>;
+
+export const pageStateCodec = createPageStateCodec<PageLocation, never>({
+  pages: {
+    station: { station: 'station' },
+    node: { station: 'station', stop_id: 'stop' },
+    pathway: { station: 'station', pathway_id: 'pathway' },
+    level: { station: 'station', level_id: 'level' },
+  },
+  modals: {},
+  typeParam: 'type',
+  untypedPages: ['node', 'pathway', 'level', 'station'],
+});
+
+/** The state that shows a stop: the station's own row is the station. */
+export function stopState(graph: StationGraph, stop: StopRow): PageState {
+  const station = graph.bundle.id;
+  return stop.stop_id === graph.station.stop_id
+    ? { type: 'station', station }
+    : { type: 'node', station, stop_id: stop.stop_id };
+}
+
+interface Resolved {
+  state: PageState;
+  /** The id that does not exist, when the state had to fall back. */
+  missing: string | null;
+}
+
+/**
+ * The state itself, or its nearest parent that exists. Without a graph the
+ * station's rows are not loaded, and what is in it is taken at its word.
+ */
+export function resolveState(
+  state: PageState,
+  hasStation: (id: string) => boolean,
+  graph: StationGraph | null
+): Resolved {
+  if (state.type === 'home') {
+    return { state, missing: null };
+  }
+  const { station } = state;
+  if (!hasStation(station)) {
+    return { state: { type: 'home' }, missing: station };
+  }
+  if (state.type === 'station' || !graph) {
+    return { state, missing: null };
+  }
+  const parent: PageState = { type: 'station', station };
+  switch (state.type) {
+    case 'node': {
+      const stop = graph.stops.get(state.stop_id);
+      return stop
+        ? { state: stopState(graph, stop), missing: null }
+        : { state: parent, missing: state.stop_id };
+    }
+    case 'pathway':
+      return graph.pathways.has(state.pathway_id)
+        ? { state, missing: null }
+        : { state: parent, missing: state.pathway_id };
+    case 'level':
+      return graph.levels.has(state.level_id)
+        ? { state, missing: null }
+        : { state: parent, missing: state.level_id };
+  }
+}
