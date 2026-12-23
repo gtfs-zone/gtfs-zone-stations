@@ -79,6 +79,23 @@ export function wholeLook(bounds: Rect, pane: Pane): Look {
       };
 }
 
+/** As little smaller and as little moved as it takes to have `box` in sight. */
+export function insideLook(box: Rect, pane: Pane): Look {
+  const { width, height, top } = pane;
+  const [w, h] = [width - 2 * MARGIN, height - top - MARGIN];
+  const zoom = Math.min(1, w / box.w, h / box.h);
+  const inside = (from: number, size: number, start: number, room: number) => {
+    const rest = (1 - zoom) * (start + room / 2);
+    const least = start - from * zoom;
+    return Math.min(least + room - size * zoom, Math.max(least, rest));
+  };
+  return {
+    zoom,
+    x: inside(box.x, box.w, MARGIN, w),
+    y: inside(box.y, box.h, top, h),
+  };
+}
+
 export function isInView(at: Rect, look: Look, pane: Pane): boolean {
   const { zoom, x, y } = look;
   return (
@@ -104,5 +121,36 @@ export class Press {
     this.dragged ||=
       Math.hypot(at.x - this.start.x, at.y - this.start.y) >= DRAG_PX;
     return this.dragged;
+  }
+}
+
+/** Pixels that two fingers go around each other before it is no pinch. */
+const TWIST_PX = 20;
+
+/** Tells two fingers that turn from two that only pinch or drag. */
+export class Twist {
+  private turned = 0;
+  private isTurning = false;
+
+  start(): void {
+    this.turned = 0;
+    this.isTurning = false;
+  }
+
+  /**
+   * One finger goes from `before` to `now` while the other rests.
+   * @returns radians to turn by, clockwise on the screen
+   */
+  move(before: Point, now: Point, other: Point): number {
+    const angle = (p: Point) => Math.atan2(p.y - other.y, p.x - other.x);
+    const by = angle(now) - angle(before);
+    const turn = Math.atan2(Math.sin(by), Math.cos(by));
+    if (this.isTurning) {
+      return turn;
+    }
+    this.turned += turn;
+    const apart = Math.hypot(now.x - other.x, now.y - other.y);
+    this.isTurning = Math.abs(this.turned) * apart >= TWIST_PX;
+    return 0;
   }
 }

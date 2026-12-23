@@ -120,35 +120,17 @@ export const de: Translation<typeof en> = {
   'view.layers': 'Ebenen',
   'view.graph': 'Graph',
   'buildings.toggle': 'Gebäude in 3D (zum Ansehen hineinzoomen)',
-  'diagram.layersCaption':
-    'Jede Platte ist die Ausdehnung der kartierten Punkte eines level_index, kein Stockwerk. Höhen sind nicht maßstäblich, und zusammenfallende Punkte sind auseinandergerückt.',
-  'diagram.graphCaption':
-    'Eine Zeile je level_index, die höchste oben. Die Lage sagt nichts über Entfernungen.',
-  'diagram.groupsCaption':
-    'Ein Kasten ist unsere eigene Gruppierung von Knoten, die Gehwege auf einer Ebene verbinden; die Quelle veröffentlicht sie nicht.',
-  'diagram.walkwaysHidden_one':
-    '{count} Gehweg ist nicht gezeichnet. Wähle einen Knoten, um seine zu sehen.',
-  'diagram.walkwaysHidden_other':
-    '{count} Gehwege sind nicht gezeichnet. Wähle einen Knoten, um seine zu sehen.',
-  'diagram.boxRule':
-    'Ein Kasten nennt den gewählten Knoten und was direkt mit ihm verbunden ist, und zählt die übrigen. Ein Klick auf den Kasten oder auf „+ weitere“ listet alle seine Knoten auf, ein zweiter klappt ihn zu; ausgewählt wird dabei nichts.',
-  'diagram.insideHidden_one':
-    '{count} Weg innerhalb eines Kastens ist nicht gezeichnet. Wähle einen Knoten, um seine zu sehen.',
-  'diagram.insideHidden_other':
-    '{count} Wege innerhalb der Kästen sind nicht gezeichnet. Wähle einen Knoten, um seine zu sehen.',
   'diagram.more': '+{count} weitere',
   'diagram.fewer': 'Weniger zeigen',
-  'diagram.unnamed_one':
-    'Für {count} Namen fehlt der Platz. Zeige auf die Markierung oder vergrößere.',
-  'diagram.unnamed_other':
-    'Für {count} Namen fehlt der Platz. Zeige auf die Markierungen oder vergrößere.',
   'diagram.legend': 'Legende',
   'diagram.estimated': 'Lage aus Wegen geschätzt',
-  'diagram.north': 'Norden',
   'diagram.northLetter': 'N',
   'diagram.gap': 'Abstand der Ebenen',
   'diagram.turnLeft': 'Nach links drehen',
   'diagram.turnRight': 'Nach rechts drehen',
+  'diagram.orbit':
+    'Drehen und kippen: hier ziehen oder die Pfeiltasten drücken. Ein Klick setzt die Ansicht zurück.',
+  'diagram.reset': 'Ansicht zurücksetzen',
   'diagram.zoomIn': 'Vergrößern',
   'diagram.zoomOut': 'Verkleinern',
   'diagram.fit': 'Alles zeigen',
@@ -162,18 +144,6 @@ export const de: Translation<typeof en> = {
   'shapes.estimated':
     'Formen liegen, wo OpenStreetMap sie kartiert; Knoten mit geschätzter Lage nicht, daher müssen beide nicht zusammenpassen.',
   'shapes.download': 'Formen herunterladen ({license})',
-  'shapes.onPlates':
-    'Die Formen stammen aus OpenStreetMap und liegen auf der Platte, deren level_index ihrer OSM-Ebene gleicht. Beide Quellen nummerieren ihre Ebenen selbst; die Nummern können sich unterscheiden, und eine Form kann auf der falschen Platte liegen.',
-  'shapes.overhang':
-    'Eine Form, die weit über die Knoten hinausreicht, geht über den Rand ihrer Platte hinaus.',
-  'shapes.withoutLevel_one':
-    '{count} Form hat in OpenStreetMap keine Ebene und liegt auf keiner Platte.',
-  'shapes.withoutLevel_other':
-    '{count} Formen haben in OpenStreetMap keine Ebene und liegen auf keiner Platte.',
-  'shapes.onOtherLevel_one':
-    '{count} Form liegt auf einer OSM-Ebene ohne Platte und ist nicht gezeichnet.',
-  'shapes.onOtherLevel_other':
-    '{count} Formen liegen auf OSM-Ebenen ohne Platte und sind nicht gezeichnet.',
   'shape.building': 'Gebäude',
   'shape.area': 'Geschoss oder Halle',
   'shape.corridor': 'Gang oder Fußweg',

@@ -371,7 +371,7 @@ export function graphScene(
   const { rows, groups, nodes, links } = layout;
   if (!rows.length) {
     const bounds = { x: 0, y: 0, w: 1, h: 1 };
-    return { markup: '', bounds, focus: null, anchor: null, notes: [] };
+    return { markup: '', bounds, focus: null, anchor: null };
   }
   const {
     node: focusId,
@@ -386,8 +386,9 @@ export function graphScene(
 
   const isLit = ({ connection: { row } }: LayoutLink) =>
     Boolean(lit?.pathways.has(row.pathway_id));
-  const inside = links.filter(({ from, to }) => from.group === to.group);
-  const ownInside = opens ? inside.filter(isLit) : [];
+  const ownInside = opens
+    ? links.filter((link) => link.from.group === link.to.group && isLit(link))
+    : [];
   const chief = opens ? (focusNode ?? litNodes[0] ?? null) : null;
   // Only what links inside its box lead to stands above the others.
   const hub = ownInside.length ? chief : null;
@@ -803,7 +804,6 @@ export function graphScene(
     box.chips.map((chip) => drawChip(box, chip))
   );
   const insideLinks = ownInside.map(drawInside);
-  const undrawn = inside.length - ownInside.length;
 
   const x = Math.max(MARGIN, MARGIN + (room.w - placed.w * scale) / 2);
   const y = Math.max(top, top + (room.h - placed.h * scale) / 2);
@@ -828,7 +828,6 @@ export function graphScene(
     : null;
   const chiefSpot =
     chief && spotOf(boxes.get(chief.group)!, chipsOf.get(chief)!);
-  const hasGroups = shells.length > 0;
   return {
     markup:
       `<g transform="translate(${f(x)} ${f(y)}) scale(${Math.round(scale * 1000) / 1000})">` +
@@ -847,10 +846,5 @@ export function graphScene(
     focus: focus && onPane(focus),
     anchor: chiefSpot && onPane(chiefSpot),
     boxes: new Map(all.map((box) => [groups[box.group].lead.id, onPane(box)])),
-    notes: [
-      ...(hasGroups ? [t('diagram.boxRule'), t('diagram.groupsCaption')] : []),
-      t('diagram.graphCaption'),
-      ...(undrawn ? [t('diagram.insideHidden', { count: undrawn })] : []),
-    ],
   };
 }

@@ -5,6 +5,8 @@ import {
   PATHWAY_MODE_STYLES,
 } from 'gtfs-zone-web-common/map/pathway-style';
 import { escapeHtml } from 'gtfs-zone-web-common/util/escape-html';
+import { t } from './i18n/messages';
+import type { Orbit, Pose } from './diagram-camera';
 import { modeName, stopLevel, stopName, stopType } from './labels';
 import type { LayoutLink, PlacedNode } from './diagram-layout';
 import type { StopRow } from './station-catalog';
@@ -37,8 +39,8 @@ export interface Scene {
   anchor: Rect | null;
   /** The boxes of the graph, by the id of the node that names each. */
   boxes?: ReadonlyMap<string, Rect>;
-  /** What the reader has to know about this drawing. */
-  notes: string[];
+  /** Only the layers can be turned. */
+  pose?: Pose;
 }
 
 export const f = (value: number): string => String(Math.round(value * 10) / 10);
@@ -112,6 +114,23 @@ export const isOneWay = ({ connection: { row, back } }: LayoutLink): boolean =>
 /** Points along +x, centred on 0, 0. */
 export function arrowHead(color: string): string {
   return `<path d="M-3.5 -4.5 4.5 0 -3.5 4.5z" fill="${color}"/>`;
+}
+
+/** How the station is turned and tilted, in an 80 by 80 box around 0, 0. */
+export function orbitMark({ yaw, pitch }: Orbit, palette: Palette): string {
+  const radius = 27;
+  const flat = Math.sin(pitch);
+  const [x, y] = [-Math.sin(yaw) * radius, -Math.cos(yaw) * flat * radius];
+  const turn = (Math.atan2(y, x) * 180) / Math.PI;
+  const up = -Math.cos(pitch) * radius;
+  const { text } = palette;
+  return (
+    `<ellipse rx="${radius}" ry="${f(radius * flat)}" fill="${text}" fill-opacity="0.08" stroke="${text}" stroke-opacity="0.5"/>` +
+    `<path d="M0 0V${f(up)}" stroke="${text}" stroke-opacity="0.5" stroke-width="1.5"/>` +
+    `<path d="M${f(-x)} ${f(-y)}L${f(x)} ${f(y)}" stroke="${text}" stroke-width="1.5"/>` +
+    `<g transform="translate(${f(x)} ${f(y)}) rotate(${f(turn)})">${arrowHead(text)}</g>` +
+    `<text x="${f(x * 1.3)}" y="${f(y * 1.3 + (y < 0 ? 1 : 7))}" text-anchor="middle" font-size="11" font-weight="700" fill="${text}">${escapeHtml(t('diagram.northLetter'))}</text>`
+  );
 }
 
 /** The fills of web-common's stop circles, by `location_type`. */
@@ -270,6 +289,23 @@ export class Room {
 
   take(place: Rect): void {
     this.taken.push(place);
+  }
+
+  /** Takes the place that covers least of what is taken. */
+  leastTaken(places: readonly Rect[]): Rect {
+    const covered = (a: Rect) =>
+      this.taken.reduce(
+        (sum, b) =>
+          sum +
+          Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) *
+            Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y)),
+        0
+      );
+    const best = places
+      .map((place) => ({ place, area: covered(place) }))
+      .reduce((a, b) => (b.area < a.area ? b : a)).place;
+    this.taken.push(best);
+    return best;
   }
 }
 

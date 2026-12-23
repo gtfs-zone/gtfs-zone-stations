@@ -117,35 +117,17 @@ export const en = {
   'view.layers': 'Layers',
   'view.graph': 'Graph',
   'buildings.toggle': '3D buildings (zoom in to see them)',
-  'diagram.layersCaption':
-    'Each plate is the extent of the mapped points of one level_index, not a floor. Heights are not to scale, and points that coincide are drawn apart.',
-  'diagram.graphCaption':
-    'One row per level_index, the highest on top. Positions say nothing about distance.',
-  'diagram.groupsCaption':
-    'A box is our own grouping of nodes that walkways join on one level; the source does not publish it.',
-  'diagram.walkwaysHidden_one':
-    '{count} walkway is not drawn. Select a node to see its own.',
-  'diagram.walkwaysHidden_other':
-    '{count} walkways are not drawn. Select a node to see its own.',
-  'diagram.boxRule':
-    'A box names the selected node and what connects directly to it, and counts the rest. Click a box or its "+ more" to list every node in it, and again to fold it; this selects nothing.',
-  'diagram.insideHidden_one':
-    '{count} pathway inside a box is not drawn. Select a node to see its own.',
-  'diagram.insideHidden_other':
-    '{count} pathways inside boxes are not drawn. Select a node to see its own.',
   'diagram.more': '+{count} more',
   'diagram.fewer': 'Show fewer',
-  'diagram.unnamed_one':
-    '{count} name has no room. Point at the marker, or zoom in.',
-  'diagram.unnamed_other':
-    '{count} names have no room. Point at the markers, or zoom in.',
   'diagram.legend': 'Legend',
   'diagram.estimated': 'Position estimated from pathways',
-  'diagram.north': 'North',
   'diagram.northLetter': 'N',
   'diagram.gap': 'Room between levels',
   'diagram.turnLeft': 'Turn left',
   'diagram.turnRight': 'Turn right',
+  'diagram.orbit':
+    'Turn and tilt: drag this, or press the arrow keys. A click resets the view.',
+  'diagram.reset': 'Reset the view',
   'diagram.zoomIn': 'Zoom in',
   'diagram.zoomOut': 'Zoom out',
   'diagram.fit': 'Show all of it',
@@ -159,18 +141,6 @@ export const en = {
   'shapes.estimated':
     'Shapes are where OpenStreetMap maps them; nodes whose position is estimated are not, so the two need not line up.',
   'shapes.download': 'Download shapes ({license})',
-  'shapes.onPlates':
-    'Shapes are from OpenStreetMap, on the plate whose level_index equals their OSM level. The two sources number levels on their own, so the numbers may differ and a shape may be on the wrong plate.',
-  'shapes.overhang':
-    'A shape that reaches far beyond the nodes goes on past the edge of its plate.',
-  'shapes.withoutLevel_one':
-    '{count} shape has no level in OpenStreetMap and is on no plate.',
-  'shapes.withoutLevel_other':
-    '{count} shapes have no level in OpenStreetMap and are on no plate.',
-  'shapes.onOtherLevel_one':
-    '{count} shape is on an OSM level that no plate has, and is not drawn.',
-  'shapes.onOtherLevel_other':
-    '{count} shapes are on OSM levels that no plate has, and are not drawn.',
   'shape.building': 'Building',
   'shape.area': 'Floor or hall',
   'shape.corridor': 'Corridor or path',

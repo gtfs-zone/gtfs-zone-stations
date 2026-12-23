@@ -1,11 +1,18 @@
 /**
  * The pane that takes the map's place: draws the focused station as layers or
  * as a graph, and turns clicks into the thing that was clicked. It holds how
- * the drawing is looked at (zoom, turn, gap, boxes that are opened) and never
+ * the drawing is looked at (zoom, orbit, gap, boxes that are opened) and never
  * what is selected.
  */
 
 import { escapeHtml } from 'gtfs-zone-web-common/util/escape-html';
+import {
+  farthestFirst,
+  orbitBy,
+  orbitByDrag,
+  type Frame,
+  type Orbit,
+} from './diagram-camera';
 import { graphScene } from './diagram-graph';
 import { layersScene } from './diagram-layers';
 import { layoutStation, type StationLayout } from './diagram-layout';
@@ -13,12 +20,14 @@ import { legendEntries, legendMarkup } from './diagram-legend';
 import {
   isInView,
   Press,
+  Twist,
+  insideLook,
   startLook,
   wholeLook,
   type Look,
   type Pane,
 } from './diagram-look';
-import type { Palette, Scene } from './diagram-svg';
+import { orbitMark, type Palette, type Scene } from './diagram-svg';
 import { t } from './i18n/messages';
 import type { ViewKind } from './map-view';
 import type { PageState } from './page-state';
@@ -49,6 +58,19 @@ const [MIN_ZOOM, MAX_ZOOM] = [0.4, 14];
 /** How long the view rests before labels are placed for the new zoom. */
 const SETTLE_MS = 160;
 
+/** What a press of a button or of a key turns and tilts, in radians. */
+const [TURN_STEP, KEY_TURN, KEY_TILT] = [
+  Math.PI / 6,
+  Math.PI / 24,
+  Math.PI / 36,
+];
+const ARROWS: Record<string, [turn: number, tilt: number]> = {
+  ArrowLeft: [-KEY_TURN, 0],
+  ArrowRight: [KEY_TURN, 0],
+  ArrowUp: [0, -KEY_TILT],
+  ArrowDown: [0, KEY_TILT],
+};
+
 const THINGS = '[data-node], [data-pathway], [data-level], [data-box]';
 
 const button = (action: string, label: string, path: string, only = '') =>
@@ -60,6 +82,7 @@ function markup(): string {
     <div class="relative flex-1 min-h-0">
       <svg class="absolute inset-0 h-full w-full touch-none select-none cursor-grab active:cursor-grabbing" role="group"></svg>
       <p data-part="notice" class="absolute inset-0 flex items-center justify-center p-6 text-center text-sm opacity-70 pointer-events-none"></p>
+      <button type="button" data-part="orbit" data-act="reset" class="absolute bottom-1 right-1 hidden size-20 touch-none select-none rounded-full border border-base-300 bg-base-100/80 cursor-move" title="${escapeHtml(t('diagram.orbit'))}" aria-label="${escapeHtml(t('diagram.orbit'))}"><svg class="size-full" viewBox="-40 -40 80 80" aria-hidden="true"></svg></button>
       <p data-part="credit" class="absolute bottom-1 left-2 hidden rounded bg-base-100/80 px-1 text-[11px]">${OSM_CREDIT}</p>
       <p data-part="tip" class="absolute z-20 hidden w-max max-w-[min(24rem,calc(100%-1rem))] whitespace-pre-line rounded bg-neutral px-2 py-1 text-xs text-neutral-content shadow-lg wrap-anywhere pointer-events-none"></p>
     </div>
@@ -71,13 +94,13 @@ function markup(): string {
         <span class="contents" data-only="layers">
           ${button('left', t('diagram.turnLeft'), 'M4 4v6h6M4.5 10a8 8 0 1 1-.5 5')}
           ${button('right', t('diagram.turnRight'), 'M20 4v6h-6M19.5 10a8 8 0 1 0 .5 5')}
+          ${button('reset', t('diagram.reset'), 'M3 12a9 9 0 1 0 3-6.7M3 4v5h5M12 9v3l2 2')}
           <input type="range" class="range range-xs w-24 ml-2" min="0.4" max="2.4" step="0.1" value="1" title="${escapeHtml(t('diagram.gap'))}" aria-label="${escapeHtml(t('diagram.gap'))}" />
         </span>
       </div>
       <button type="button" class="btn btn-sm btn-ghost order-1 ml-auto md:order-2" data-act="legend" aria-controls="diagram-key">${escapeHtml(t('diagram.legend'))}</button>
       <div id="diagram-key" class="order-2 max-h-[40vh] min-w-0 basis-full space-y-1.5 overflow-y-auto pb-1 md:order-1 md:flex-1 md:basis-0">
         <div data-part="legend" class="space-y-1"></div>
-        <p data-part="notes" class="opacity-70"></p>
       </div>
     </div>`;
 }
@@ -85,7 +108,7 @@ function markup(): string {
 export class DiagramView {
   private readonly svg: SVGSVGElement;
   private readonly notice: HTMLElement;
-  private readonly notes: HTMLElement;
+  private readonly orbitControl: HTMLElement;
   private readonly legend: HTMLElement;
   private readonly credit: HTMLElement;
   private readonly tip: HTMLElement;
@@ -97,13 +120,29 @@ export class DiagramView {
   private shapes: StationShapes | null = null;
   private state: PageState = { type: 'home' };
   private scene: Scene | null = null;
-  private turns = 0;
+  /** Null for the side that shows most, which depends on the pane. */
+  private orbit: Orbit | null = null;
+  /** What the elements of the drawing that move are, by their mover. */
+  private moving: Array<[element: Element, attribute: string][]> = [];
+  private gaps: Array<{
+    element: Element;
+    children: Element[];
+    order: string;
+  }> = [];
+  /** The orbit and the zoom that the elements stand for. */
+  private posed = '';
   /** Names are at their full size at zoom 1. */
   private look: Look = { zoom: 1, x: 0, y: 0 };
+  /** Until the reader pans or zooms, turning keeps the station in sight. */
+  private isWhole = false;
   /** Boxes of the graph that name every node. */
   private expanded = new Set<string>();
   private readonly pointers = new Map<number, { x: number; y: number }>();
   private readonly press = new Press();
+  private readonly twist = new Twist();
+  private isOrbiting = false;
+  /** Whether a pointer holds the orbit control. */
+  private isHeld = false;
   /** Whether the pane had a size when the drawing was first shown. */
   private started = false;
   private settling = 0;
@@ -116,20 +155,26 @@ export class DiagramView {
     root.innerHTML = markup();
     this.svg = root.querySelector<SVGSVGElement>('svg[role="group"]')!;
     this.notice = root.querySelector<HTMLElement>('[data-part="notice"]')!;
-    this.notes = root.querySelector<HTMLElement>('[data-part="notes"]')!;
+    this.orbitControl = root.querySelector<HTMLElement>('[data-part="orbit"]')!;
     this.legend = root.querySelector<HTMLElement>('[data-part="legend"]')!;
     this.credit = root.querySelector<HTMLElement>('[data-part="credit"]')!;
     this.tip = root.querySelector<HTMLElement>('[data-part="tip"]')!;
     this.slider = root.querySelector<HTMLInputElement>('input[type="range"]')!;
-    this.slider.addEventListener('input', () => this.draw());
+    this.slider.addEventListener('input', () => {
+      this.draw();
+      this.keepInside();
+    });
     root.addEventListener('click', (event) => this.onClick(event));
     this.svg.addEventListener('keydown', (event) => {
       if (event.key === 'Enter' || event.key === ' ') {
         event.preventDefault();
         this.choose(event.target as Element);
+      } else if (event.shiftKey) {
+        this.orbitByKey(event);
       }
     });
     this.listenToGestures();
+    this.listenToOrbitControl();
     this.listenToTips();
     this.setKey(window.matchMedia('(min-width: 768px)').matches);
     this.setBottomPadding(0);
@@ -137,6 +182,8 @@ export class DiagramView {
       this.draw();
       if (!this.started || this.isFocusOutside()) {
         this.start();
+      } else {
+        this.keepInside();
       }
     }).observe(this.svg);
   }
@@ -158,7 +205,7 @@ export class DiagramView {
       this.look = { zoom: 1, x: 0, y: 0 };
     }
     if (graph !== this.graph) {
-      this.turns = 0;
+      this.orbit = null;
       this.expanded.clear();
     }
     const isMoved = kind === 'graph' && state !== this.state;
@@ -215,10 +262,13 @@ export class DiagramView {
     this.hideTip();
     const pane = this.pane();
     const { width, height } = pane;
+    this.orbitControl.classList.toggle(
+      'hidden',
+      this.kind !== 'layers' || !this.graph
+    );
     if (this.kind === 'map' || !this.graph || !width || !height) {
       this.scene = null;
       this.svg.replaceChildren();
-      this.notes.textContent = '';
       this.credit.classList.add('hidden');
       return;
     }
@@ -232,7 +282,7 @@ export class DiagramView {
         ? layersScene(this.graph, layout, this.state, {
             ...pane,
             palette: PALETTE,
-            turns: this.turns,
+            orbit: this.orbit,
             gap: Number(this.slider.value),
             zoom: this.look.zoom,
             shapes,
@@ -246,8 +296,8 @@ export class DiagramView {
       ? keyOf(document.activeElement)
       : null;
     this.svg.innerHTML = `<g data-part="world">${this.scene.markup}</g>`;
+    this.collectMoving();
     this.svg.setAttribute('aria-label', t(`view.${this.kind}`));
-    this.notes.textContent = this.scene.notes.join(' ');
     this.legend.innerHTML = legendMarkup(
       legendEntries(layout, this.kind),
       PALETTE,
@@ -262,19 +312,135 @@ export class DiagramView {
     }
   }
 
-  /** Moves the drawing; what is pinned keeps its size on screen. */
+  /** Finds what has to move with the orbit once, and not in each frame. */
+  private collectMoving(): void {
+    const { movers = [], frame } = this.scene?.pose ?? {};
+    this.moving = movers.map(() => []);
+    for (const element of this.svg.querySelectorAll<SVGElement>(
+      '[data-mover]'
+    )) {
+      const mover = Number(element.dataset.mover);
+      this.moving[mover].push([element, movers[mover].attribute]);
+    }
+    this.gaps = [...this.svg.querySelectorAll<SVGElement>('[data-gap]')].map(
+      (element) => {
+        const children = [...element.children];
+        return { element, children, order: children.map((_, i) => i).join() };
+      }
+    );
+    this.posed = frame ? poseKey(frame) : '';
+  }
+
+  /** The drawing from the current orbit; what is pinned keeps its size. */
   private place(): void {
     const { zoom, x, y } = this.look;
     this.svg
       .querySelector('[data-part="world"]')
       ?.setAttribute('transform', `translate(${x} ${y}) scale(${zoom})`);
-    for (const pin of this.svg.querySelectorAll<SVGElement>('.pin')) {
-      const { x: left, y: top } = pin.dataset;
-      pin.setAttribute(
-        'transform',
-        `translate(${left} ${top}) scale(${1 / zoom})`
-      );
+    const { pose } = this.scene ?? {};
+    if (!pose) {
+      return;
     }
+    const frame = pose.seenFrom(this.orbit ?? pose.rest, zoom);
+    this.orbitControl.querySelector('svg')!.innerHTML = orbitMark(
+      frame.orbit,
+      PALETTE
+    );
+    if (this.posed === poseKey(frame)) {
+      return;
+    }
+    this.posed = poseKey(frame);
+    pose.movers.forEach((mover, i) => {
+      const value = mover.at(frame);
+      for (const [element, attribute] of this.moving[i]) {
+        element.setAttribute(attribute, value);
+      }
+    });
+    pose.gaps.forEach((nearness, i) => {
+      const gap = this.gaps[i];
+      const order = farthestFirst(nearness(frame));
+      if (gap.order !== order.join()) {
+        gap.order = order.join();
+        gap.element.append(...order.map((child) => gap.children[child]));
+      }
+    });
+  }
+
+  /** Has all of the station in sight, unless the reader chose otherwise. */
+  private keepInside(): void {
+    const { pose } = this.scene ?? {};
+    if (pose && this.isWhole) {
+      const frame = pose.seenFrom(this.orbit ?? pose.rest, 1);
+      this.look = insideLook(pose.boxIn(frame), this.pane());
+      this.moved();
+    }
+  }
+
+  /** @param point in the pane, where the station turns around */
+  private turn(
+    change: (orbit: Orbit) => Orbit,
+    point = { x: this.svg.clientWidth / 2, y: this.svg.clientHeight / 2 }
+  ): void {
+    const { pose } = this.scene ?? {};
+    if (!pose) {
+      return;
+    }
+    const { look } = this;
+    const before = pose.seenFrom(this.orbit ?? pose.rest, look.zoom);
+    this.orbit = change(before.orbit);
+    if (this.isWhole) {
+      this.keepInside();
+      return;
+    }
+    const pivot = pose.pivotAt(
+      { x: (point.x - look.x) / look.zoom, y: (point.y - look.y) / look.zoom },
+      before
+    );
+    const from = before.project(pivot);
+    const to = pose.seenFrom(this.orbit, look.zoom).project(pivot);
+    look.x += (from.x - to.x) * look.zoom;
+    look.y += (from.y - to.y) * look.zoom;
+    this.moved();
+  }
+
+  private orbitByKey(event: KeyboardEvent): void {
+    const arrow = ARROWS[event.key];
+    if (arrow && this.scene?.pose) {
+      event.preventDefault();
+      this.turn((orbit) => orbitBy(orbit, ...arrow));
+    }
+  }
+
+  private listenToOrbitControl(): void {
+    const { orbitControl } = this;
+    const press = new Press();
+    let last = { x: 0, y: 0 };
+    orbitControl.addEventListener('keydown', (event) => this.orbitByKey(event));
+    orbitControl.addEventListener('pointerdown', (event) => {
+      if (event.button === 0 && !this.isHeld) {
+        last = { x: event.clientX, y: event.clientY };
+        press.down(last);
+        orbitControl.setPointerCapture(event.pointerId);
+        this.isHeld = true;
+      }
+    });
+    orbitControl.addEventListener('pointermove', (event) => {
+      const now = { x: event.clientX, y: event.clientY };
+      if (orbitControl.hasPointerCapture(event.pointerId) && press.move(now)) {
+        const { x, y } = last;
+        this.turn((orbit) => orbitByDrag(orbit, now.x - x, now.y - y));
+        last = now;
+      }
+    });
+    orbitControl.addEventListener('lostpointercapture', () => {
+      this.isHeld = false;
+    });
+    orbitControl.addEventListener('click', (event) => {
+      // The end of a drag. A click by keyboard has no detail.
+      if (press.dragged && event.detail) {
+        event.stopPropagation();
+      }
+    });
   }
 
   private moved(): void {
@@ -284,7 +450,7 @@ export class DiagramView {
     if (this.kind === 'layers') {
       this.settling = window.setTimeout(() => {
         // A new drawing would take the elements from under the fingers.
-        if (this.pointers.size) {
+        if (this.pointers.size || this.isHeld) {
           this.moved();
         } else {
           this.draw();
@@ -301,14 +467,27 @@ export class DiagramView {
         this.draw();
       }
       this.look = startLook(this.scene, this.pane());
+      this.isWhole = this.look.x === 0 && this.look.y === 0;
       this.place();
     }
   }
 
+  private reset(): void {
+    this.orbit = null;
+    this.look = { zoom: 1, x: 0, y: 0 };
+    this.draw();
+    this.start();
+  }
+
   private fit(): void {
     if (this.scene) {
-      this.look = wholeLook(this.scene.bounds, this.pane());
-      this.draw();
+      this.isWhole = true;
+      if (this.scene.pose) {
+        this.keepInside();
+      } else {
+        this.look = wholeLook(this.scene.bounds, this.pane());
+        this.draw();
+      }
     }
   }
 
@@ -394,6 +573,7 @@ export class DiagramView {
       Math.max(Math.min(MIN_ZOOM, look.zoom), look.zoom * factor)
     );
     const by = zoom / look.zoom;
+    this.isWhole = false;
     this.look = {
       zoom,
       x: x - (x - look.x) * by,
@@ -420,13 +600,22 @@ export class DiagramView {
       { passive: false }
     );
     svg.addEventListener('pointerdown', (event) => {
-      if (event.button !== 0) {
+      const canOrbit = Boolean(this.scene?.pose);
+      if (event.button !== 0 && !(event.button === 2 && canOrbit)) {
         return;
       }
       if (!pointers.size) {
         this.press.down(at(event));
+        this.isOrbiting =
+          canOrbit && (event.button === 2 || event.ctrlKey || event.shiftKey);
       }
       pointers.set(event.pointerId, at(event));
+      this.twist.start();
+    });
+    svg.addEventListener('contextmenu', (event) => {
+      if (this.scene?.pose) {
+        event.preventDefault();
+      }
     });
     svg.addEventListener('pointermove', (event) => {
       const before = pointers.get(event.pointerId);
@@ -445,19 +634,25 @@ export class DiagramView {
       }
       const other = [...pointers].find(([id]) => id !== event.pointerId)?.[1];
       pointers.set(event.pointerId, now);
-      if (other) {
+      if (this.isOrbiting && !other) {
+        this.turn((orbit) =>
+          orbitByDrag(orbit, now.x - before.x, now.y - before.y)
+        );
+      } else if (other) {
+        const middle = { x: (now.x + other.x) / 2, y: (now.y + other.y) / 2 };
         const spread = (p: { x: number; y: number }) =>
           Math.max(1, Math.hypot(p.x - other.x, p.y - other.y));
         this.look.x += (now.x - before.x) / 2;
         this.look.y += (now.y - before.y) / 2;
-        this.zoomAt(
-          spread(now) / spread(before),
-          (now.x + other.x) / 2,
-          (now.y + other.y) / 2
-        );
+        this.zoomAt(spread(now) / spread(before), middle.x, middle.y);
+        const turned = this.twist.move(before, now, other);
+        if (turned) {
+          this.turn((orbit) => orbitBy(orbit, -turned, 0), middle);
+        }
       } else {
         this.look.x += now.x - before.x;
         this.look.y += now.y - before.y;
+        this.isWhole = false;
         this.moved();
       }
     });
@@ -498,8 +693,12 @@ export class DiagramView {
         break;
       case 'left':
       case 'right':
-        this.turns = (this.turns + (act === 'left' ? 1 : 3)) % 4;
-        this.draw();
+        this.turn((orbit) =>
+          orbitBy(orbit, act === 'left' ? TURN_STEP : -TURN_STEP, 0)
+        );
+        break;
+      case 'reset':
+        this.reset();
         break;
     }
   }
@@ -530,3 +729,6 @@ function keyOf(element: Element | null): string | null {
   ) ?? [null];
   return kind && `${kind} ${id}`;
 }
+
+const poseKey = ({ orbit: { yaw, pitch }, zoom }: Frame): string =>
+  `${yaw} ${pitch} ${zoom}`;

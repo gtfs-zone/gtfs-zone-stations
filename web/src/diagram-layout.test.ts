@@ -228,7 +228,7 @@ test('both drawings escape the data, for every kind of focus', () => {
     for (const { markup } of [
       layersScene(graph, layout, state, {
         ...pane,
-        turns: 0,
+        orbit: null,
         gap: 1,
         zoom: 1,
         shapes: null,

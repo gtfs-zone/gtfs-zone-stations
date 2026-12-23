@@ -131,7 +131,7 @@ test('a long name is complete in both drawings', () => {
     layersScene(graph, layout, state, {
       ...pane,
       palette,
-      turns: 0,
+      orbit: null,
       gap: 1,
       zoom: 1,
       shapes: null,

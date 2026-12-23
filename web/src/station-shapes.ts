@@ -26,6 +26,11 @@ export interface StationShape {
   form: ShapeForm;
   /** Every floor it is on, in OSM's numbers; empty when OSM gives none. */
   levels: number[];
+  /**
+   * The levels of its first and its last point, for stairs that OSM says join
+   * two and which way they rise.
+   */
+  ends?: [first: number, last: number];
   geometry: OsmShape['geometry'];
 }
 
@@ -82,18 +87,43 @@ export function kindOf(tags: Tags, form: ShapeForm): ShapeKind | null {
   return has(tags, 'building') ? 'building' : null;
 }
 
+/**
+ * OSM's `incline` counts along the way: `up`, `down`, or a slope that is
+ * negative when it goes down. The order in `level` says nothing about it.
+ */
+export function endsOf(
+  { incline = '' }: Tags,
+  levels: readonly number[],
+  form: ShapeForm
+): StationShape['ends'] {
+  const slope =
+    { up: 1, down: -1 }[incline] ??
+    Number(/^([+-]?\d+(?:\.\d+)?) ?[%\u00b0]?$/.exec(incline)?.[1] ?? 0);
+  if (form !== 'line' || levels.length !== 2 || !slope) {
+    return undefined;
+  }
+  const [low, high] = [Math.min(...levels), Math.max(...levels)];
+  return slope > 0 ? [low, high] : [high, low];
+}
+
 export function readShapes({ id, license, features }: OsmShapes) {
   const shapes = features.flatMap(
     ({ geometry, properties }): StationShape[] => {
       const { tags, levels, repeatOn = [] } = properties;
       const form = FORMS[geometry.type];
       const kind = kindOf(tags, form);
+      // Stairs that are repeated on other floors are more than one flight.
+      const ends =
+        kind === 'stairs' && !repeatOn.length
+          ? endsOf(tags, levels, form)
+          : undefined;
       return kind
         ? [
             {
               kind,
               form,
               levels: [...new Set([...levels, ...repeatOn])],
+              ...(ends && { ends }),
               geometry,
             },
           ]

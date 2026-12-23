@@ -120,35 +120,17 @@ export const fr: Translation<typeof en> = {
   'view.layers': 'Niveaux',
   'view.graph': 'Graphe',
   'buildings.toggle': 'Bâtiments en 3D (zoomer pour les voir)',
-  'diagram.layersCaption':
-    "Chaque plaque est l'étendue des points cartographiés d'un level_index, pas un étage. Les hauteurs ne sont pas à l'échelle, et les points qui coïncident sont écartés.",
-  'diagram.graphCaption':
-    'Une ligne par level_index, le plus haut en premier. Les positions ne disent rien des distances.',
-  'diagram.groupsCaption':
-    'Un cadre est notre propre regroupement des nœuds reliés par des couloirs sur un même niveau ; la source ne le publie pas.',
-  'diagram.walkwaysHidden_one':
-    "{count} couloir n'est pas dessiné. Sélectionnez un nœud pour voir les siens.",
-  'diagram.walkwaysHidden_other':
-    '{count} couloirs ne sont pas dessinés. Sélectionnez un nœud pour voir les siens.',
-  'diagram.boxRule':
-    'Un cadre nomme le nœud sélectionné et ce qui y est directement relié, et compte les autres. Cliquez sur un cadre ou sur son « + autres » pour lister tous ses nœuds, et de nouveau pour le replier ; cela ne sélectionne rien.',
-  'diagram.insideHidden_one':
-    "{count} cheminement à l'intérieur d'un cadre n'est pas dessiné. Sélectionnez un nœud pour voir les siens.",
-  'diagram.insideHidden_other':
-    "{count} cheminements à l'intérieur des cadres ne sont pas dessinés. Sélectionnez un nœud pour voir les siens.",
   'diagram.more': '+{count} autres',
   'diagram.fewer': 'Afficher moins',
-  'diagram.unnamed_one':
-    "{count} nom n'a pas de place. Pointez le repère, ou zoomez.",
-  'diagram.unnamed_other':
-    "{count} noms n'ont pas de place. Pointez les repères, ou zoomez.",
   'diagram.legend': 'Légende',
   'diagram.estimated': "Position estimée d'après les cheminements",
-  'diagram.north': 'Nord',
   'diagram.northLetter': 'N',
   'diagram.gap': 'Espace entre les niveaux',
   'diagram.turnLeft': 'Tourner à gauche',
   'diagram.turnRight': 'Tourner à droite',
+  'diagram.orbit':
+    'Tourner et incliner : faites glisser, ou utilisez les flèches. Un clic réinitialise la vue.',
+  'diagram.reset': 'Réinitialiser la vue',
   'diagram.zoomIn': 'Zoom avant',
   'diagram.zoomOut': 'Zoom arrière',
   'diagram.fit': 'Tout afficher',
@@ -162,18 +144,6 @@ export const fr: Translation<typeof en> = {
   'shapes.estimated':
     'Les formes sont là où OpenStreetMap les cartographie ; les nœuds dont la position est estimée ne le sont pas, les deux peuvent donc ne pas coïncider.',
   'shapes.download': 'Télécharger les formes ({license})',
-  'shapes.onPlates':
-    "Les formes viennent d'OpenStreetMap et sont sur la plaque dont le level_index égale leur niveau OSM. Chaque source numérote ses niveaux à sa façon : les numéros peuvent différer et une forme peut être sur la mauvaise plaque.",
-  'shapes.overhang':
-    'Une forme qui va bien au-delà des nœuds dépasse le bord de sa plaque.',
-  'shapes.withoutLevel_one':
-    "{count} forme n'a pas de niveau dans OpenStreetMap et n'est sur aucune plaque.",
-  'shapes.withoutLevel_other':
-    "{count} formes n'ont pas de niveau dans OpenStreetMap et ne sont sur aucune plaque.",
-  'shapes.onOtherLevel_one':
-    "{count} forme est à un niveau OSM sans plaque et n'est pas dessinée.",
-  'shapes.onOtherLevel_other':
-    '{count} formes sont à des niveaux OSM sans plaque et ne sont pas dessinées.',
   'shape.building': 'Bâtiment',
   'shape.area': 'Étage ou hall',
   'shape.corridor': 'Couloir ou chemin',
