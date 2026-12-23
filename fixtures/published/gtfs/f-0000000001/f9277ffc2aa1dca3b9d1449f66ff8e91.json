@@ -28,5 +28,7 @@
     {"stop_id": "Market/Süd 1.0:in", "stop_name": "Market Street", "stop_lat": "46.9522", "stop_lon": "7.4462", "location_type": "2", "parent_station": "Market/Süd 1.0", "level_id": "", "wheelchair_boarding": "", "platform_code": "", "example_zone_note": ""}
   ],
   "levels": [],
-  "pathways": []
+  "pathways": [],
+  "routes": [],
+  "stopRoutes": {}
 }

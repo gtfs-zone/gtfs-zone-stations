@@ -66,6 +66,38 @@
             "type": "array",
             "uniqueItems": true,
             "items": { "$ref": "bundle.schema.json#/$defs/id" }
+          },
+          "lines": {
+            "description": "The bundle's routes that look different from each other, all of them, by route_sort_order as a number and then by label. Values are as published, and one that is empty is absent. Absent when the bundle has no routes field.",
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["label", "type"],
+              "properties": {
+                "label": {
+                  "description": "The route_short_name, or the route_long_name when that is empty.",
+                  "type": "string"
+                },
+                "type": { "description": "The route_type.", "type": "string" },
+                "color": {
+                  "description": "The route_color.",
+                  "type": "string",
+                  "minLength": 1
+                },
+                "textColor": {
+                  "description": "The route_text_color.",
+                  "type": "string",
+                  "minLength": 1
+                },
+                "sortOrder": {
+                  "description": "The lowest route_sort_order of the routes that look like this.",
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
           }
         }
       }

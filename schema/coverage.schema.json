@@ -121,8 +121,41 @@
             "$ref": "bundle.schema.json#/$defs/count"
           },
           "unnamedValues": {
-            "description": "Values in the rows used here that are left out because their column has no name, repeats the name of an earlier one, or is past the header.",
+            "description": "Values in the rows of stops, levels and pathways used here that are left out because their column has no name, repeats the name of an earlier one, or is past the header.",
             "$ref": "bundle.schema.json#/$defs/count"
+          },
+          "lines": {
+            "description": "What stop_times, trips and routes say about the published stations. Absent when none is published, or when the feed was harvested before lines were read.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["reason", "stationsWithLines", "callsWithoutRoute"],
+            "properties": {
+              "reason": {
+                "description": "Why no station of this feed has lines; null when the files were read. unreadable_table: one of them is damaged, is not UTF-8 CSV, or lacks the id columns.",
+                "enum": [
+                  null,
+                  "no_routes_txt",
+                  "no_trips_txt",
+                  "no_stop_times_txt",
+                  "unreadable_table"
+                ]
+              },
+              "stationsWithLines": {
+                "description": "Published stations where at least one route calls.",
+                "$ref": "bundle.schema.json#/$defs/count"
+              },
+              "callsWithoutRoute": {
+                "description": "Rows of stop_times at the published stations whose trip is not in trips, or whose route is not in routes.",
+                "$ref": "bundle.schema.json#/$defs/count"
+              }
+            },
+            "if": { "properties": { "reason": { "type": "string" } } },
+            "then": {
+              "properties": {
+                "stationsWithLines": { "const": 0 },
+                "callsWithoutRoute": { "const": 0 }
+              }
+            }
           }
         },
         "if": { "properties": { "reason": { "type": "string" } } },

@@ -1,5 +1,6 @@
 """index.json holds what its folder's bundles say and nothing else, and the same
-bundles give the same bytes (docs/adr/0004)."""
+bundles give the same bytes (docs/adr/0004). Its lines are the routes that look
+different (docs/adr/0007)."""
 
 import json
 import shutil
@@ -8,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from gtfs_zone_stations.cli import main
-from gtfs_zone_stations.index import build_index
+from gtfs_zone_stations.index import build_index, lines_of
 
 PUBLISHED = Path(__file__).parent.parent / "fixtures" / "published"
 
@@ -42,3 +43,20 @@ def test_unusable_position(tmp_path, lat):
     path.write_text(json.dumps(bundle))
     (entry,) = build_index(tmp_path)["stations"]
     assert (entry["lat"], entry["lon"]) == (None, None)
+
+
+def test_routes_that_look_the_same_are_one_line():
+    routes = [
+        {"route_id": "a", "route_short_name": "10", "route_sort_order": "12"},
+        {"route_id": "b", "route_short_name": "10", "route_sort_order": "9"},
+        {"route_id": "c", "route_short_name": "10", "route_color": "FF0000"},
+        {"route_id": "d", "route_long_name": "Night", "route_sort_order": "x"},
+        {"route_id": "e", "route_short_name": "2", "route_sort_order": "10"},
+    ]
+    assert lines_of(routes) == [
+        {"label": "10", "type": "", "sortOrder": "9"},
+        {"label": "2", "type": "", "sortOrder": "10"},
+        {"label": "10", "type": "", "color": "FF0000"},
+        {"label": "Night", "type": "", "sortOrder": "x"},
+    ]
+    assert lines_of(routes[::-1]) == lines_of(routes)

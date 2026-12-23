@@ -37,8 +37,13 @@ code. They describe the design, part of which is not built.
   a file, `extract.py` turns it into stations. Rows stay as csv lists until
   their station is published: a feed can have 670,000 stops.
 - `harvest.json` in the output folder is the cache: a feed is skipped while its
-  zip, catalog entry and the package version are the same. After a code change,
-  delete it to harvest again; unchanged bundles are still not rewritten.
+  zip, catalog entry, `CONTENT` in `harvest.py` and the package version are the
+  same. Raise `CONTENT` when a change to the code changes the bundles; unchanged
+  bundles are still not rewritten.
+- `lines.py` finds the routes that call at each stop (ADR 0007) with pyarrow, since
+  `stop_times.txt` can be over 1 GB: keep no row of it, only pairs of a stop and a
+  route. A feed whose files do not give lines still has its stations. `table.py`
+  streams the smaller files.
 - `index.py` makes the index from the bundles in the folder and nothing else, so
   what the index needs goes in the bundle. `near` is always empty so far.
 - `osm_shapes.py` decides which shapes are at which station and writes

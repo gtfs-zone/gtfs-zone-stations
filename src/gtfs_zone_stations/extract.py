@@ -1,81 +1,19 @@
 """The stations of one GTFS zip, as published. Ids are compared exactly: one that
 differs only by a space is another id, and what it leads to is reported."""
 
-import csv
-import io
 from collections import defaultdict
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from typing import Any
 
 from gtfs_zone_feed_fetch.reader import Archive
 
 from gtfs_zone_stations.bundle import Row, location_type
+from gtfs_zone_stations.lines import Lines, read_lines
+from gtfs_zone_stations.table import Cells, Table, UnreadableTable
 
-BLOCK = 512 * 1024
-
-type Cells = list[str]
-# Called with a station's stop_id, stops, levels and pathways.
-type Publish = Callable[[str, list[Row], list[Row], list[Row]], None]
-
-
-class UnreadableTable(ValueError):
-    """A file that is not UTF-8 CSV, or a stops.txt without stop_id."""
-
-
-class Table:
-    """One file of the zip, streamed. A missing file has no rows."""
-
-    def __init__(self, archive: Archive, name: str) -> None:
-        self.name = name
-        self.lines: Iterator[Cells] = iter(())
-        # Values in the rows we keep that no column name leads to.
-        self.unnamed = 0
-        if archive.has(name):
-            raw = io.BufferedReader(archive.archive.open(archive.members[name]), BLOCK)
-            self.lines = csv.reader(
-                io.TextIOWrapper(raw, encoding="utf-8-sig", newline="")
-            )
-        header = [column.strip() for column in next(self, [])]
-        self.columns: dict[str, int] = {}
-        for i, column in enumerate(header):
-            if column:
-                self.columns.setdefault(column, i)
-        self.width = len(header)
-        self.positions = set(self.columns.values())
-
-    def __iter__(self) -> Iterator[Cells]:
-        return self
-
-    def __next__(self) -> Cells:
-        try:
-            while not (cells := next(self.lines)):
-                pass
-        except (UnicodeDecodeError, csv.Error) as exc:
-            raise UnreadableTable(f"{self.name}.txt: {type(exc).__name__}") from exc
-        return cells
-
-    def getter(self, column: str) -> Callable[[Cells], str]:
-        i = self.columns.get(column)
-        if i is None:
-            return lambda _: ""
-        return lambda cells: cells[i] if i < len(cells) else ""
-
-    def row(self, cells: Cells) -> Row:
-        if len(cells) > self.width or len(self.positions) < self.width:
-            self.unnamed += sum(
-                1 for i, cell in enumerate(cells) if cell and i not in self.positions
-            )
-        return {
-            name: cells[i] if i < len(cells) else "" for name, i in self.columns.items()
-        }
-
-    def sorted_rows(self, lines: list[Cells], *columns: str) -> list[Row]:
-        """The rows by those columns, so that a publisher who shuffles a file does
-        not change a bundle."""
-        return sorted(
-            (self.row(cells) for cells in lines),
-            key=lambda row: ([row.get(c, "") for c in columns], sorted(row.items())),
-        )
+# Called with a station's stop_id, stops, levels, pathways and lines; the lines are
+# None when the feed's files do not give any.
+type Publish = Callable[[str, list[Row], list[Row], list[Row], Lines | None], None]
 
 
 class Homes:
@@ -127,8 +65,11 @@ def extract(archive: Archive, publish: Publish | None) -> dict[str, Any]:
 
     wanted = kept.keys() | with_entrance if publish else set()
     unnamed = 0
+    lines: dict[str, Any] = {}
     if publish and wanted:
-        unnamed = _publish(archive, homes, wanted, pathways, kept, publish)
+        unnamed, lines["lines"] = _publish(
+            archive, homes, wanted, pathways, kept, publish
+        )
     reasons = [pathway["reason"] for pathway in left_out]
     kept_pathways = sum(map(len, kept.values()))
     return {
@@ -150,6 +91,7 @@ def extract(archive: Archive, publish: Publish | None) -> dict[str, Any]:
         "leftOutPathways": left_out,
         "stopsWithoutStation": orphans,
         "unnamedValues": stops.unnamed + pathways.unnamed + unnamed if publish else 0,
+        **lines,
     }
 
 
@@ -194,9 +136,10 @@ def _publish(
     pathways: Table,
     kept: dict[str, list[Cells]],
     publish: Publish,
-) -> int:
+) -> tuple[int, dict[str, Any]]:
     """Read the rows of the wanted stations and publish them; the count of their
-    values that have no column name, pathways aside."""
+    values that have no column name, pathways aside, and what coverage.json says
+    about their lines."""
     stops = Table(archive, "stops")
     stop_id, kind_of = stops.getter("stop_id"), stops.getter("location_type")
     parent_of, level_of = stops.getter("parent_station"), stops.getter("level_id")
@@ -224,9 +167,20 @@ def _publish(
         if level_id(cells) and level_id(cells) in used_levels:
             level_rows[level_id(cells)].append(cells)
 
+    feed_lines, report = read_lines(
+        archive,
+        {
+            stop_id(cells)
+            for station in wanted
+            for cells in (own_row[station], *children[station])
+        },
+    )
+    report["stationsWithLines"] = 0
     for station in sorted(wanted):
         rows = [own_row[station], *children[station]]
         used = {level_of(cells) for cells in rows} & level_rows.keys()
+        lines = feed_lines.at(map(stop_id, rows)) if feed_lines else None
+        report["stationsWithLines"] += bool(lines and lines.routes)
         publish(
             station,
             [stops.row(rows[0]), *stops.sorted_rows(rows[1:], "stop_id")],
@@ -236,5 +190,6 @@ def _publish(
             pathways.sorted_rows(
                 kept.get(station, []), "pathway_id", "from_stop_id", "to_stop_id"
             ),
+            lines,
         )
-    return stops.unnamed + levels.unnamed
+    return stops.unnamed + levels.unnamed, report

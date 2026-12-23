@@ -222,6 +222,7 @@ dependencies = [
     { name = "numpy" },
     { name = "obstore" },
     { name = "osmium" },
+    { name = "pyarrow" },
     { name = "referencing" },
     { name = "shapely" },
 ]
@@ -242,6 +243,7 @@ requires-dist = [
     { name = "numpy", specifier = ">=2.5.5" },
     { name = "obstore", specifier = ">=0.12" },
     { name = "osmium", specifier = ">=4.4.0" },
+    { name = "pyarrow", specifier = ">=18" },
     { name = "referencing", specifier = ">=0.37.0" },
     { name = "shapely", specifier = ">=2.2.0" },
 ]
