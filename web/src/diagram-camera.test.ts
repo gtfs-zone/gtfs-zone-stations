@@ -138,6 +138,7 @@ function sceneOf(orbit: Orbit | null, wide = -1) {
     plates: layout.rows.map((_, row) => ({
       paths: [],
       hits: [],
+      renumbered: [],
       reached: row === wide ? [{ x: 900, y: 300 }] : [],
     })),
     flights: [

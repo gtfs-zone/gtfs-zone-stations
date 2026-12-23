@@ -66,14 +66,28 @@ test('shapes are a parameter only while they are hidden', () => {
   }
 });
 
-test('moved floors are a parameter, also when they are moved by 0', () => {
-  for (const floors of [null, 0, 1, -3, 99]) {
-    const params = new URLSearchParams(viewParams(null, 'map', true, floors));
-    expect(readFloors(params)).toBe(floors);
-    expect(params.get('floors')).toBe(floors === null ? null : String(floors));
+test('what the reader says of floors is a parameter, short and in order', () => {
+  const floors = new Map([
+    [1, 2],
+    [-2, -3],
+    [-0.5, null],
+  ]);
+  const params = new URLSearchParams(viewParams(null, 'map', true, floors));
+  expect(params.get('floors')).toBe('-2:-3,-0.5:none,1:2');
+  expect(readFloors(params)).toEqual(floors);
+  expect(viewParams(null)).not.toHaveProperty('floors');
+});
+
+test('parts of it that make no sense are ignored', () => {
+  const read = (floors: string) => [
+    ...readFloors(new URLSearchParams({ floors })),
+  ];
+  expect(read('up:1,1:2,3,4:,:5,1e1:2, 6:7,8:9:10,-0:-0,2:x')).toEqual([
+    [1, 2],
+    [0, 0],
+  ]);
+  for (const bad of ['', '1', '-2', 'none']) {
+    expect(read(bad)).toEqual([]);
   }
-  expect(readFloors(new URLSearchParams('floors=-0'))).toBe(0);
-  for (const bad of ['', '1.5', 'up', '1e1', ' 1', '100', '--1']) {
-    expect(readFloors(new URLSearchParams({ floors: bad }))).toBeNull();
-  }
+  expect(readFloors(new URLSearchParams()).size).toBe(0);
 });

@@ -41,3 +41,10 @@ test('shortening drops the middle and keeps the start and the end', () => {
   expect(end.length).toBeGreaterThan(8);
   expect(shortenMiddle('Gleis 1', 26)).toBe('Gleis 1');
 });
+
+test('a no-break space keeps its words on one line', () => {
+  expect(wrapText('Hall (OSM\u00a02)', 50, 10)).toEqual([
+    'Hall',
+    '(OSM\u00a02)',
+  ]);
+});

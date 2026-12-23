@@ -1,6 +1,7 @@
 /**
  * A shape is on the plate whose `level_index` equals one of its OSM levels,
- * once those are moved by the station's shift, and on no other. Stairs are a flight only where OSM says
+ * once OSM's floors have landed on the feed's, and on no other. Stairs are a
+ * flight only where OSM says
  * which way they rise between two levels that have a plate (docs/adr/0006).
  */
 
@@ -87,7 +88,7 @@ const setOf = (...shapes: StationShapes['shapes']): StationShapes => ({
   id: 'gtfs:f-1:S',
   shapes,
   kinds: [],
-  shift: 0,
+  floors: new Map(),
   license: { urls: [], spdxIds: [], flags: {} },
 });
 

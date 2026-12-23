@@ -8,11 +8,11 @@ import centralFile from '../../fixtures/published/gtfs/f-0000000001/8cb6279a8e1b
 import deep from '../../fixtures/published/gtfs/f-0000000001/74611c1d6455b534323a21f8133a6f43.json';
 import index from '../../fixtures/published/index.json';
 import shapesFile from '../../fixtures/published/osm-shapes/gtfs/f-0000000001/8cb6279a8e1b12a9677497cc5c71e903.json';
-import { stationPage, thingPage } from './pages';
+import { ACTIONS, stationPage, thingPage } from './pages';
 import type { PageState } from './page-state';
 import type { OsmShapes, StationBundle, StationEntry } from './station-catalog';
 import { buildGraph } from './station-graph';
-import { shiftShapes } from './floor-shift';
+import { moveShapes } from './floor-match';
 import { readShapes } from './station-shapes';
 
 const entry = index.stations.find(({ id }) => id === deep.id) as StationEntry;
@@ -202,32 +202,74 @@ test('a station lists all its shapes, a level those with its number', () => {
   expect(count(markup(thingPage(central, href, level, shapes)))).toBe(4);
 });
 
-test('moved floors link other levels, while OSM keeps its own number', () => {
+test('a moved floor links its level, while OSM keeps its own number', () => {
   const station = central.bundle.id;
   const published = readShapes(mapped);
   const shape: PageState = { type: 'shape', station, shape_id: 'relation/201' };
   const { osmLevels } = published.shapes.find(
     ({ id }) => id === shape.shape_id
   )!;
-  const show = (state: PageState, by: number) =>
-    markup(thingPage(central, href, state, shiftShapes(published, by)));
   const [platforms, street] = ['central-platforms', 'central-street'].map(
     (level_id) => central.levels.get(level_id)!
   );
-  const by = Number(street.level_index) - Number(platforms.level_index);
-  const moved = show(shape, by);
-  expect(moved).toContain(`OSM level ${osmLevels[0]}`);
+  const to = Number(street.level_index);
+  const landing = (chosen: boolean) =>
+    moveShapes(published, new Map([[osmLevels[0], { to, chosen }]]));
+  const show = (state: PageState, chosen = false) =>
+    markup(thingPage(central, href, state, landing(chosen)));
+  const mark = `OSM ${osmLevels[0]}`;
+  const moved = show(shape);
+  expect(moved).toContain(`${mark} (guess)`);
+  expect(show(shape, true)).toContain(`${mark} (by hand)`);
   expect(moved).toContain('central-street');
   expect(moved).not.toContain('central-platforms');
-  expect(moved).toContain(`moved by ${by}`);
-  expect(show(shape, 0)).not.toContain('moved by');
   // What a shape says of its levels is what the levels say of the shape.
   for (const { level_id } of [platforms, street]) {
     const level: PageState = { type: 'level', station, level_id };
-    expect(show(level, by).includes('title="relation/201"')).toBe(
+    const html = show(level);
+    expect(html.includes('title="relation/201"')).toBe(
       moved.includes(level_id)
     );
+    expect(html.includes(`selected>${mark} (guess)`)).toBe(
+      level_id === street.level_id
+    );
   }
+});
+
+test('each level says which OSM floor is on it, and how that came', () => {
+  const published = readShapes(mapped);
+  const [first, second] = central.bundle.levels.map(({ level_index }) =>
+    Number(level_index)
+  );
+  const list = (...landings: Array<[number, number | null, boolean]>) => {
+    const floors = new Map(
+      landings.map(([floor, to, chosen]) => [floor, { to, chosen }])
+    );
+    const shapes = { ...moveShapes(published, floors), url: 'x' };
+    return markup(stationPage(entry, 'x', central, href, { shapes }));
+  };
+  const selected = (html: string) =>
+    [...html.matchAll(/ selected>([^<]*)</g)].map(([, text]) => text);
+
+  const same = list([first, first, false], [second, second, false]);
+  expect(selected(same)).toContain(`OSM ${first}`);
+  expect(selected(same)).toContain(`OSM ${second}`);
+  expect(same).not.toContain('guess');
+  expect(same).not.toContain(ACTIONS.floorsAuto);
+  expect(same).not.toContain('On no level');
+
+  const moved = list([7, first, false], [8, second, true], [9, null, true]);
+  expect(selected(moved)).toContain('OSM 7 (guess)');
+  expect(selected(moved)).toContain('OSM 8 (by hand)');
+  expect(moved).toContain('On no level: OSM 9');
+  expect(moved).toContain(ACTIONS.floorsAuto);
+
+  const shared = list([7, first, false], [8, first, false]);
+  expect(selected(shared)).toContain('OSM 7, 8 (guess)');
+  expect(selected(shared)).toContain('No OSM floor');
+
+  const without = markup(stationPage(entry, 'x', central, href));
+  expect(without).not.toContain('<select');
 });
 
 test('the tags of a shape stay text', () => {

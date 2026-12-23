@@ -1,10 +1,13 @@
 /**
  * How the focus is shown, in the URL hash: the drawing as `view`, which is
  * absent for the map, the OSM shapes as `shapes`, which is absent while they
- * are shown, how many floors the reader moves them by as `floors`, which is
- * absent while that is worked out, and where the map is as `map`: zoom/lat/lon, with
- * /bearing/pitch after it (MapLibre's own order) while it is in 3D.
+ * are shown, the levels that the reader puts OSM's floors on as `floors`,
+ * which is absent while all of that is worked out, and where the map is as
+ * `map`: zoom/lat/lon, with /bearing/pitch after it (MapLibre's own order)
+ * while it is in 3D.
  */
+
+import type { FloorChoices } from './floor-match';
 
 export interface MapView {
   zoom: number;
@@ -64,15 +67,28 @@ export const readShapesShown = (params: URLSearchParams): boolean =>
   params.get(SHAPES_PARAM) !== SHAPES_OFF;
 
 const FLOORS_PARAM = 'floors';
-/** The furthest that OSM's floors can be moved, up or down. */
-export const MOST_FLOORS = 99;
+const NO_FLOOR = 'none';
+const FLOOR_CHOICE = /^(-?\d+(?:\.\d+)?):(-?\d+(?:\.\d+)?|none)$/;
 
-/** Null unless the link moves OSM's floors; 0 is a choice of its own. */
-export function readFloors(params: URLSearchParams): number | null {
-  const text = params.get(FLOORS_PARAM) ?? '';
-  // Adding 0 makes 0 of -0.
-  return /^-?\d{1,2}$/.test(text) ? Number(text) + 0 : null;
+/** OSM's floor, a colon and the feed's level, as -2:-3,1:2,3:none. */
+export function readFloors(params: URLSearchParams): FloorChoices {
+  const parts = params.get(FLOORS_PARAM)?.split(',') ?? [];
+  return new Map(
+    parts.flatMap((part): Array<[number, number | null]> => {
+      const [, floor, level] = FLOOR_CHOICE.exec(part) ?? [];
+      // Adding 0 makes 0 of -0.
+      return floor === undefined
+        ? []
+        : [[Number(floor) + 0, level === NO_FLOOR ? null : Number(level) + 0]];
+    })
+  );
 }
+
+export const floorsParam = (floors: FloorChoices): string =>
+  [...floors]
+    .sort(([a], [b]) => a - b)
+    .map(([floor, level]) => `${floor}:${level ?? NO_FLOOR}`)
+    .join(',');
 
 const tenths = (degrees: number) => String(Math.round(degrees * 10) / 10);
 
@@ -80,7 +96,7 @@ export function viewParams(
   view: MapView | null,
   kind: ViewKind = 'map',
   shapesShown = true,
-  floors: number | null = null
+  floors: FloorChoices = new Map()
 ): Record<string, string> {
   const params: Record<string, string> = {};
   if (view) {
@@ -99,8 +115,8 @@ export function viewParams(
   if (!shapesShown) {
     params[SHAPES_PARAM] = SHAPES_OFF;
   }
-  if (floors !== null) {
-    params[FLOORS_PARAM] = String(floors);
+  if (floors.size) {
+    params[FLOORS_PARAM] = floorsParam(floors);
   }
   return params;
 }

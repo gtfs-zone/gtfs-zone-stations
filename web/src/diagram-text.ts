@@ -14,14 +14,14 @@ export function textWidth(text: string, size: number): number {
 }
 
 /**
- * Lines no wider than `width`, broken at spaces, and anywhere in a word that
+ * Lines no wider than `width`, broken at spaces but no-break ones, and anywhere in a word that
  * is longer than a line. Every letter of the text is in one of them.
  */
 export function wrapText(text: string, width: number, size: number): string[] {
   const fits = (line: string) => textWidth(line, size) <= width;
   const lines: string[] = [];
   let line = '';
-  for (const word of text.split(/\s+/).filter(Boolean)) {
+  for (const word of text.split(/[^\S\u00a0]+/).filter(Boolean)) {
     const longer = line ? `${line} ${word}` : word;
     if (fits(longer)) {
       line = longer;

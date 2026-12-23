@@ -25,7 +25,7 @@ import {
   levelName,
   measures,
   modeName,
-  floorShift,
+  floorMark,
   shapeAbout,
   shapeName,
   sourceName,
@@ -34,6 +34,7 @@ import {
   stopName,
   stopType,
 } from './labels';
+import { floorsOn, type FloorMap } from './floor-match';
 import { focusedShape, stopState, type PageState } from './page-state';
 import { OSM_CREDIT, shapeLegendItems, shapeSample } from './shape-look';
 import {
@@ -45,6 +46,7 @@ import {
 } from './shape-relations';
 import type {
   GtfsRow,
+  LevelRow,
   PathwayRow,
   StationBundle,
   StationEntry,
@@ -62,6 +64,7 @@ import {
 } from './station-facts';
 import {
   levelExits,
+  levelIndex,
   linksOf,
   parentOf,
   pathwayRow,
@@ -343,7 +346,87 @@ function exitRow(graph: StationGraph, href: Href, exit: LevelExit): string {
 
 // Sections of the station page
 
-function levelsSection(graph: StationGraph, href: Href): TreeSection {
+const NO_FLOOR = 'none';
+
+/** With how it got here, where that is not by the same number. */
+function floorText(floors: FloorMap, on: readonly number[]): string {
+  const landings = on.map((floor) => ({ floor, ...floors.get(floor) }));
+  const how = landings.some(({ chosen }) => chosen)
+    ? t('floors.byHand')
+    : landings.some(({ floor, to = floor }) => to !== floor)
+      ? t('floors.guess')
+      : '';
+  return floorMark(on) + (how && ` (${how})`);
+}
+
+/** Says which OSM floor is on a level, and lets the reader choose another. */
+function floorSelect(floors: FloorMap, level: LevelRow): string {
+  const index = levelIndex(level);
+  if (index === null || !floors.size) {
+    return '';
+  }
+  const on = floorsOn(floors, index);
+  const option = (value: string, text: string, selected: boolean) =>
+    `<option value="${value}"${selected ? ' selected' : ''}>${escapeHtml(text)}</option>`;
+  const options = [...floors.keys()]
+    .reverse()
+    .map((floor) =>
+      on.length === 1 && on[0] === floor
+        ? option(String(floor), floorText(floors, on), true)
+        : option(String(floor), floorMark([floor]), false)
+    );
+  const label = escapeHtml(t('floors.on', { level: levelName(level) }));
+  return `<select class="select select-xs w-auto max-w-40" data-level-index="${index}" aria-label="${label}" title="${label}">${
+    on.length > 1 ? option('', floorText(floors, on), true) : ''
+  }${options.join('')}${option(NO_FLOOR, t('floors.none'), !on.length)}</select>`;
+}
+
+export const floorSelector = (level: number): string =>
+  `select[data-level-index="${level}"]`;
+
+/** What the reader chose in a `floorSelect`; null for any other element. */
+export function readFloorChoice(
+  element: HTMLElement
+): { level: number; floor: number | null } | null {
+  const level = element.dataset.levelIndex;
+  const { value } = element as HTMLSelectElement;
+  return level === undefined || value === ''
+    ? null
+    : {
+        level: Number(level),
+        floor: value === NO_FLOOR ? null : Number(value),
+      };
+}
+
+/** Under one or more `floorSelect`s. */
+function floorNotes({ bundle }: StationGraph, floors: FloorMap): string {
+  if (!floors.size) {
+    return '';
+  }
+  const levels = new Set(bundle.levels.map(levelIndex));
+  const unplaced = [...floors].flatMap(([floor, { to }]) =>
+    to === null || !levels.has(to) ? [floor] : []
+  );
+  const isGuessed = [...floors].some(
+    ([floor, { to, chosen }]) => !chosen && to !== floor
+  );
+  const isChosen = [...floors.values()].some(({ chosen }) => chosen);
+  return [
+    unplaced.length
+      ? muted(t('floors.unplaced', { floors: floorMark(unplaced) }))
+      : '',
+    isGuessed ? muted(t('floors.note')) : '',
+    isChosen
+      ? `<button type="button" class="btn btn-xs" data-action="${ACTIONS.floorsAuto}">${escapeHtml(t('floors.auto'))}</button>`
+      : '',
+  ].join('');
+}
+
+function levelsSection(
+  graph: StationGraph,
+  href: Href,
+  floors: FloorMap
+): TreeSection {
   const levels = levelFacts(graph.bundle);
   if (levels.length === 0) {
     return { title: t('kind.levels'), body: muted(t('station.noLevels')) };
@@ -357,7 +440,7 @@ function levelsSection(graph: StationGraph, href: Href): TreeSection {
       },
       label: levelName(level),
       title: level.level_id,
-      end: `<span class="badge badge-outline badge-xs tabular-nums">${escapeHtml(t('count.nodes', { count: stops }))}</span>`,
+      end: `${floorSelect(floors, level)}<span class="badge badge-outline badge-xs tabular-nums">${escapeHtml(t('count.nodes', { count: stops }))}</span>`,
     })
   );
   const unplaced = graph.bundle.stops.filter(
@@ -366,7 +449,10 @@ function levelsSection(graph: StationGraph, href: Href): TreeSection {
   const rest = unplaced
     ? muted(t('station.withoutLevel', { count: unplaced }))
     : '';
-  return { title: t('kind.levels'), body: rowList(rows) + rest };
+  return {
+    title: t('kind.levels'),
+    body: rowList(rows) + rest + floorNotes(graph, floors),
+  };
 }
 
 function modesSection(bundle: StationBundle): TreeSection {
@@ -451,7 +537,11 @@ export function homePage(stations: Iterable<StationEntry>): TreePage {
 /** Names the file of shapes in a download. */
 export const SHAPES_FILE = 'osm-shapes';
 
-export const ACTIONS = { download: 'download', retry: 'retry' } as const;
+export const ACTIONS = {
+  download: 'download',
+  retry: 'retry',
+  floorsAuto: 'floors-auto',
+} as const;
 
 /** The name a station's bundle is saved under. */
 export function downloadName(entry: StationEntry): string {
@@ -464,10 +554,6 @@ function shapesCredit({ license }: StationShapes): string {
   const named = links.length ? webLink(links[0], name) : escapeHtml(name);
   return `<p class="text-xs">${OSM_CREDIT}, ${named}</p>`;
 }
-
-/** Says that OSM's floors are moved, where they are. */
-const shiftNote = ({ shift }: StationShapes): string =>
-  shift ? muted(t('shapes.shifted', { shift: floorShift(shift) })) : '';
 
 const byName = new Intl.Collator(undefined, { numeric: true });
 
@@ -519,7 +605,6 @@ function shapesSection(
   const body = [
     `<ul class="flex flex-wrap gap-x-4 gap-y-1 text-xs">${shapeLegendItems(shapes.kinds).join('')}</ul>`,
     muted(t('shapes.about')),
-    shiftNote(shapes),
     hasEstimates ? muted(t('shapes.estimated')) : '',
     shapesCredit(shapes),
   ].join('');
@@ -575,7 +660,7 @@ export function stationPage(
       bundle.stops.filter((stop) => stop !== graph.station)
     );
     page.sections.push(
-      levelsSection(graph, href),
+      levelsSection(graph, href, shapes?.floors ?? new Map()),
       ...STOP_KINDS.filter((kind) => kinds[kind].length > 0).map((kind) =>
         stopSection(graph, href, KIND_TITLES[kind], kind, kinds[kind], '')
       ),
@@ -731,8 +816,9 @@ function shapePage(
   const levels = [...shape.osmLevels]
     .sort((a, b) => b - a)
     .flatMap((index) => {
-      const label = t('shapes.osmLevel', { level: formatNumber(index) });
-      const same = levelsNumbered(graph, index + shapes.shift);
+      const label = floorText(shapes.floors, [index]);
+      const { to = index } = shapes.floors.get(index) ?? {};
+      const same = to === null ? [] : levelsNumbered(graph, to);
       return same.length
         ? same.map((level) =>
             renderRow(href, {
@@ -758,7 +844,7 @@ function shapePage(
       {
         title: t('crumb.level'),
         body: levels.length
-          ? rowList(levels) + shiftNote(shapes) + muted(t('shapes.levelNote'))
+          ? rowList(levels) + muted(t('shapes.levelNote'))
           : muted(t('shape.noLevel')),
       },
       listSection(
@@ -803,11 +889,20 @@ function levelPage(
   const stops = graph.bundle.stops.filter((stop) => stop.level_id === levelId);
   const exits = levelExits(graph, levelId);
   const mapped = shapes ? shapesOnLevel(shapes.shapes, level) : [];
+  const select = shapes ? floorSelect(shapes.floors, level) : '';
   return {
     eyebrow: t('crumb.level'),
     title: levelName(level),
     id: levelId,
     sections: [
+      ...(shapes && select
+        ? [
+            {
+              title: t('floors.title'),
+              body: select + floorNotes(graph, shapes.floors),
+            },
+          ]
+        : []),
       listSection(
         t('level.exits'),
         {
@@ -838,10 +933,7 @@ function levelPage(
       ...(shapes && mapped.length
         ? [
             shapeListSection(graph.bundle.id, href, t('shapes.title'), mapped, {
-              body:
-                shiftNote(shapes) +
-                muted(t('shapes.levelNote')) +
-                shapesCredit(shapes),
+              body: muted(t('shapes.levelNote')) + shapesCredit(shapes),
             }),
           ]
         : []),

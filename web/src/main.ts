@@ -44,8 +44,10 @@ import { readView, VIEW_KINDS } from './map-view';
 import {
   ACTIONS,
   downloadName,
+  floorSelector,
   homePage,
   noticeSection,
+  readFloorChoice,
   SHAPES_FILE,
   retryButton,
   stationPage,
@@ -186,10 +188,6 @@ const diagram = new DiagramView(byId('diagram'), {
     }
   },
   onEmpty: goUp,
-  onFloors: (floors) => {
-    app.setFloors(floors);
-    showKind();
-  },
 });
 const viewSwitch = byId('view-switch');
 viewSwitch.addEventListener('click', (event) => {
@@ -239,10 +237,26 @@ const panel = new TreePageHost<PageState>(byId('panel-content'), {
       app.retry();
     } else if (action === ACTIONS.download) {
       void download(arg === SHAPES_FILE);
+    } else if (action === ACTIONS.floorsAuto) {
+      app.resetFloors();
+      showKind();
     }
   },
 });
 panel.initialize();
+byId('panel-content').addEventListener('change', ({ target }) => {
+  const choice = readFloorChoice(target as HTMLElement);
+  if (choice) {
+    app.setFloor(choice.level, choice.floor);
+    showKind();
+    // The panel's next render, already queued, replaces the element.
+    requestAnimationFrame(() =>
+      byId('panel-content')
+        .querySelector<HTMLElement>(floorSelector(choice.level))
+        ?.focus({ preventScroll: true })
+    );
+  }
+});
 
 function href(state: PageState): string {
   return app.linkTo(state);
@@ -257,7 +271,7 @@ function showKind(): void {
   const isMap = kind === 'map';
   const graph = app.graph(focus);
   const shapes = app.shapes(focus) ?? null;
-  // What lies within a shape depends on how far its floors are moved.
+  // What lies within a shape depends on where its floors land.
   map?.show(
     app.entry(focus),
     graph,
@@ -291,8 +305,7 @@ function showKind(): void {
     data.status === 'failed'
       ? t('load.stationFailed', { reason: data.reason })
       : t('load.station'),
-    drawn,
-    app.floors === null
+    drawn
   );
   // Its links carry the view.
   panel.queueRender();

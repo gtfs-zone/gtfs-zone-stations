@@ -45,7 +45,7 @@ import {
 } from './diagram-svg';
 import { shortenMiddle, widest, wrapText } from './diagram-text';
 import { t } from './i18n/messages';
-import { levelName } from './labels';
+import { floorMark, levelName } from './labels';
 import type { PageState } from './page-state';
 import {
   focusMarkup,
@@ -59,6 +59,7 @@ import {
 } from './plate-shapes';
 import { SHAPE_LOOKS } from './shape-look';
 import { spotlightOf } from './spotlight';
+import type { LevelRow } from './station-catalog';
 import type { StationGraph } from './station-graph';
 import type { StationShape } from './station-shapes';
 
@@ -552,6 +553,14 @@ export function layersScene(
     );
   };
 
+  /** With OSM's own number of what is drawn there, where that is another. */
+  const plateName = (level: LevelRow, row: number): string => {
+    const floors = shapes?.plates[row].renumbered ?? [];
+    const name = levelName(level);
+    const mark = floorMark(floors).replaceAll(' ', '\u00a0');
+    return floors.length ? `${name} (${mark})` : name;
+  };
+
   const drawPlate = (row: number): string => {
     const strong = row === focusRow;
     const faint = isFaint(row);
@@ -561,7 +570,7 @@ export function layersScene(
     const name =
       index === null
         ? [t('level.none')]
-        : levels.map((each) => levelName(each));
+        : levels.map((each) => plateName(each, row));
     const thickness = 5;
     const outline = `d="${pathOf(hulls[row], true)}"`;
     const plane = (down: number) =>
@@ -583,10 +592,13 @@ export function layersScene(
   const edges = rows.map((_, row) => nameSpot(row, frame));
   const size = 12;
   const step = 15;
-  const labelled = rows.map(({ levels, index }) =>
+  const labelled = rows.map(({ levels, index }, row) =>
     (index === null
       ? [{ id: null, text: t('level.none') }]
-      : levels.map((level) => ({ id: level.level_id, text: levelName(level) }))
+      : levels.map((level) => ({
+          id: level.level_id,
+          text: plateName(level, row),
+        }))
     ).map((label) => ({
       ...label,
       lines: wrapText(label.text, column - 8, size * 1.08),

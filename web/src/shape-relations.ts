@@ -1,8 +1,8 @@
 /**
  * What an OSM shape has to do with the station's rows and with other shapes,
- * from positions and level numbers alone, OSM's as `floor-shift.ts` moves them.
- * A stop that lies within a shape is only that: nothing here says that the two
- * are the same thing. No DOM.
+ * from positions and level numbers alone, OSM's being where `floor-match.ts` has
+ * them land. A stop that lies within a shape is only that: nothing here says that
+ * the two are the same thing. No DOM.
  */
 
 import { hasValidCoords } from 'gtfs-zone-web-common/gtfs/stop-coords';
@@ -57,8 +57,8 @@ const isOn = ({ levels }: StationShape, index: number | null) =>
   index !== null && levels.includes(index);
 
 /**
- * The stops whose published position is in or on the shape, on a level whose
- * number is one of the shape's once OSM's floors are moved. An estimated
+ * The stops whose published position is in or on the shape, on a level that
+ * one of the shape's floors lands on. An estimated
  * position or an unknown level says nothing.
  */
 export function stopsWithin(

@@ -9,6 +9,7 @@ import index from '../../fixtures/published/index.json';
 import central from '../../fixtures/published/gtfs/f-0000000001/8cb6279a8e1b12a9677497cc5c71e903.json';
 import shapesFile from '../../fixtures/published/osm-shapes/gtfs/f-0000000001/8cb6279a8e1b12a9677497cc5c71e903.json';
 import { AppState } from './app-state';
+import { floorsOn } from './floor-match';
 import type { PageState } from './page-state';
 import type { OsmShapes, StationBundle, StationEntry } from './station-catalog';
 
@@ -346,60 +347,56 @@ test('hidden shapes are in the URL, shown ones are not', async () => {
   expect(page.location.hash).toBe('');
 });
 
-test('moved floors are in the URL, and belong to their station', async () => {
+test("the reader's floors are in the URL, and belong to their station", async () => {
   const app = open(
     linkTo({ view: 'layers', type: 'station', station }),
     bundle,
     someShapes
   );
   await settled();
-  const levels = () => app.shapes(app.focus)!.shapes.map((each) => each.levels);
   const auto = app.shapes(app.focus)!;
-  expect(app.floors).toBeNull();
-  const before = levels();
+  const [floor] = auto.floors.keys();
+  const guess = auto.floors.get(floor)!.to;
+  const level = deep.levels
+    .map(({ level_index }) => Number(level_index))
+    .find((index) => index !== guess && !floorsOn(auto.floors, index).length)!;
+  expect(level).toBeDefined();
+  const text = `${floor}:${level}`;
 
-  app.setFloors(auto.shift + 1);
-  expect(levels()).toEqual(before.map((all) => all.map((level) => level + 1)));
-  app.setFloors(0);
+  app.setFloor(level, floor);
   expect(page.location.hash).toBe(
-    linkTo({ view: 'layers', floors: '0', type: 'station', station })
+    linkTo({ view: 'layers', floors: text, type: 'station', station })
   );
-  expect(app.floors).toBe(0);
-  app.setFloors(null);
+  const moved = app.shapes(app.focus)!;
+  expect(moved.floors.get(floor)).toEqual({ to: level, chosen: true });
+  const onFloor = moved.shapes.filter((each) => each.osmLevels.includes(floor));
+  expect(onFloor.length).toBeGreaterThan(0);
+  expect(onFloor.every((each) => each.levels.includes(level))).toBe(true);
+  app.resetFloors();
   expect(page.location.hash).not.toContain('floors');
   // The drawings tell by the object whether anything changed.
   expect(app.shapes(app.focus)).toBe(auto);
   expect(page.entries).toHaveLength(1);
 
-  app.setFloors(500);
-  expect(app.floors).toBe(99);
-  app.setFloors(2);
+  app.setFloor(level, floor);
   app.setView({ zoom: 17, lat: 46.946, lon: 7.434 });
   app.setShapesShown(false);
   app.setKind('graph');
   app.setFocus(hall);
-  expect(app.floors).toBe(2);
-  expect(app.linkTo({ type: 'station', station })).toContain('floors=2');
+  const chosen = new Map([[floor, level]]);
+  expect(app.floors).toEqual(chosen);
+  expect(app.linkTo({ type: 'station', station })).toContain('floors=');
   const other: PageState = { type: 'station', station: central.id };
   expect(app.linkTo(other)).not.toContain('floors');
   app.setFocus(other);
-  expect(app.floors).toBeNull();
+  expect(app.floors.size).toBe(0);
   expect(page.location.hash).not.toContain('floors');
   page.go(-1);
   expect(app.focus).toEqual(hall);
-  expect(app.floors).toBe(2);
+  expect(app.floors).toEqual(chosen);
 
   app.clearFocus();
   expect(page.location.hash).not.toContain('floors');
   app.setFocus({ type: 'station', station });
-  expect(app.floors).toBeNull();
-});
-
-test('a link moves the floors, and one that makes no sense does not', async () => {
-  const link = (floors: string) => linkTo({ floors, type: 'station', station });
-  const app = open(link('-2'), bundle, someShapes);
-  await settled();
-  expect(app.shapes(app.focus)?.shift).toBe(-2);
-  expect(page.location.hash).toBe(link('-2'));
-  expect(open(link('1.5')).floors).toBeNull();
+  expect(app.floors.size).toBe(0);
 });

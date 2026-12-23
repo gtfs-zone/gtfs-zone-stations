@@ -14,9 +14,15 @@ import {
   PageStateManager,
   sameLocation,
 } from 'gtfs-zone-web-common/ui/page-state-manager';
-import { bestShift, shiftShapes, shiftVotes } from './floor-shift';
 import {
-  MOST_FLOORS,
+  chooseFloor,
+  guessFloors,
+  moveShapes,
+  withChoices,
+  type FloorChoices,
+} from './floor-match';
+import {
+  floorsParam,
   readFloors,
   readKind,
   readShapesShown,
@@ -27,7 +33,7 @@ import {
 } from './map-view';
 import { pageStateCodec, resolveState, type PageState } from './page-state';
 import type { OsmShapes, StationBundle, StationEntry } from './station-catalog';
-import { buildGraph, type StationGraph } from './station-graph';
+import { buildGraph, levelIndex, type StationGraph } from './station-graph';
 import { readShapes, type StationShapes } from './station-shapes';
 
 /** What is known of the focused station beyond its row in the index. */
@@ -58,6 +64,8 @@ type LoadBundle = (
 ) => Promise<StationBundle>;
 
 type Pages = PageStateManager<PageState, BreadcrumbItem<PageState>>;
+
+const NO_CHOICES: FloorChoices = new Map();
 
 const LOADING: StationData = { status: 'loading' };
 
@@ -99,10 +107,10 @@ export class AppState extends FocusController<
     data: StationData;
     /** Undefined until it is known whether there are any. */
     shapes: StationShapes | null | undefined;
-    /** How far OSM's floors are moved unless the reader says otherwise. */
-    autoFloors: number;
-    /** By how far their floors are moved: the drawings compare the object. */
-    shifted: Map<number, StationShapes>;
+    /** Where OSM's floors land unless the reader says otherwise. */
+    guess: ReadonlyMap<number, number>;
+    /** By the reader's choices: the drawings compare the object. */
+    moved: Map<string, StationShapes>;
     shapesFailed: boolean;
     abort: AbortController;
   } | null = null;
@@ -151,16 +159,18 @@ export class AppState extends FocusController<
     if (this.station?.id !== state.station) {
       return undefined;
     }
-    const { shapes, autoFloors, shifted } = this.station;
-    if (!shapes) {
+    const { shapes, data, guess, moved } = this.station;
+    if (!shapes || data.status !== 'loaded') {
       return shapes;
     }
-    const by = this.floors ?? autoFloors;
-    let moved = shifted.get(by);
-    if (!moved) {
-      shifted.set(by, (moved = shiftShapes(shapes, by)));
+    const { floors } = this;
+    const key = floorsParam(floors);
+    let result = moved.get(key);
+    if (!result) {
+      const landed = withChoices(guess, floors, levelIndexes(data.graph));
+      moved.set(key, (result = moveShapes(shapes, landed)));
     }
-    return moved;
+    return result;
   }
 
   get shapesShown(): boolean {
@@ -174,18 +184,26 @@ export class AppState extends FocusController<
     }
   }
 
-  /** How far the reader moves OSM's floors; null to leave it to the data. */
-  get floors(): number | null {
+  /** Where the reader puts OSM's floors; the others are left to the data. */
+  get floors(): FloorChoices {
     return readFloors(this.shownParams());
   }
 
-  /** Changes how the station is looked at, so no history entry. */
-  setFloors(floors: number | null): void {
-    if (this.entries && this.focus.type !== 'home') {
-      const within =
-        floors && Math.max(-MOST_FLOORS, Math.min(MOST_FLOORS, floors));
-      this.replaceParams(this.lookWith({ floors: within }));
+  /**
+   * Has one OSM floor on a level of the feed, or none with null. Changes how
+   * the station is looked at, so no history entry.
+   */
+  setFloor(level: number, floor: number | null): void {
+    const shapes = this.shapes(this.focus);
+    if (shapes && this.station) {
+      const { guess } = this.station;
+      this.setFloors(chooseFloor(shapes.floors, guess, level, floor));
     }
+  }
+
+  /** Leaves all of OSM's floors to the data again. */
+  resetFloors(): void {
+    this.setFloors(NO_CHOICES);
   }
 
   /** The drawing that shows the focus; home has the map only. */
@@ -207,7 +225,7 @@ export class AppState extends FocusController<
         ? {}
         : this.lookWith({
             view: null,
-            floors: this.isElsewhere(state) ? null : this.floors,
+            floors: this.isElsewhere(state) ? NO_CHOICES : this.floors,
           })
     );
     for (const [name, value] of pageStateCodec.toParams(state)) {
@@ -220,7 +238,7 @@ export class AppState extends FocusController<
     if (state.type === 'home') {
       this.dropLook();
     } else if (this.isElsewhere(state)) {
-      this.pages.setFeedParams(this.lookWith({ floors: null }), false);
+      this.pages.setFeedParams(this.lookWith({ floors: NO_CHOICES }), false);
     }
     this.navigating = true;
     super.setFocus(state);
@@ -293,9 +311,15 @@ export class AppState extends FocusController<
     view?: MapView | null;
     kind?: ViewKind;
     shown?: boolean;
-    floors?: number | null;
+    floors?: FloorChoices;
   }): Record<string, string> {
     return viewParams(view, kind, shown, floors);
+  }
+
+  private setFloors(floors: FloorChoices): void {
+    if (this.entries && this.focus.type !== 'home') {
+      this.replaceParams(this.lookWith({ floors }));
+    }
   }
 
   /** On the history entry that is showing. */
@@ -328,8 +352,8 @@ export class AppState extends FocusController<
       id: entry.id,
       data: LOADING,
       shapes: undefined,
-      autoFloors: 0,
-      shifted: new Map(),
+      guess: new Map(),
+      moved: new Map(),
       shapesFailed: false,
       abort,
     };
@@ -363,12 +387,12 @@ export class AppState extends FocusController<
     signal: AbortSignal
   ): Promise<void> {
     let shapes: StationShapes | null = null;
-    let autoFloors = 0;
+    let guess: ReadonlyMap<number, number> = new Map();
     let failed = false;
     try {
       const file = await this.loader.shapes(entry, signal);
       shapes = file && readShapes(file);
-      autoFloors = shapes ? bestShift(shiftVotes(graph, shapes)) : 0;
+      guess = shapes ? guessFloors(graph, shapes.shapes) : guess;
     } catch (error) {
       if (!signal.aborted) {
         console.warn('[stations] OSM shapes failed:', error);
@@ -379,7 +403,7 @@ export class AppState extends FocusController<
       return;
     }
     this.station.shapes = shapes?.shapes.length ? shapes : null;
-    this.station.autoFloors = autoFloors;
+    this.station.guess = guess;
     this.station.shapesFailed = failed;
     if (this.focus.type === 'shape') {
       this.repaint();
@@ -388,3 +412,11 @@ export class AppState extends FocusController<
     }
   }
 }
+
+const levelIndexes = ({ bundle }: StationGraph): ReadonlySet<number> =>
+  new Set(
+    bundle.levels.flatMap((level) => {
+      const index = levelIndex(level);
+      return index === null ? [] : [index];
+    })
+  );

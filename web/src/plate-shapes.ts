@@ -1,15 +1,16 @@
 /**
  * Which OSM shapes lie on which plate of the layers, and how they are drawn
  * there: a shape is on the plate whose `level_index` equals one of its levels,
- * which are OSM's as `floor-shift.ts` moves them, and on no other. Stairs whose two levels both have a plate, and of
- * which OSM says which way they rise, are a flight between the two instead.
- * No DOM.
+ * which are where `floor-match.ts` has OSM's land, and on no other. Stairs whose
+ * two levels both have a plate, and of which OSM says which way they rise, are a
+ * flight between the two instead. No DOM.
  */
 
 import { escapeHtml } from 'gtfs-zone-web-common/util/escape-html';
 import { flatSteps, widthOnPath } from './diagram-flights';
 import type { Point, StationLayout } from './diagram-layout';
 import { f, tip } from './diagram-svg';
+import { floorsOn } from './floor-match';
 import { shapeTip } from './labels';
 import { CORRIDOR_DASH, MARK_PX, SHAPE_LOOKS } from './shape-look';
 import { bySize } from './shape-relations';
@@ -46,6 +47,8 @@ export interface Plate {
   hits: PlateHit[];
   /** What the plate grows to hold, in metres. */
   reached: Point[];
+  /** OSM's numbers of the floors drawn here, where they are not the feed's. */
+  renumbered: number[];
 }
 
 /** Stairs from one plate to another. */
@@ -94,7 +97,7 @@ const thingAttributes = (shape: StationShape): string =>
 
 export function shapesOnPlates(
   { rows, nodes, extent, toMetres }: StationLayout,
-  { shapes }: StationShapes
+  { shapes, floors }: StationShapes
 ): PlateShapes {
   const placed = [...nodes.values()];
   const xs = placed.map(({ x }) => x);
@@ -110,6 +113,7 @@ export function shapesOnPlates(
     paths: [],
     hits: [],
     reached: [],
+    renumbered: [],
   }));
   const result: PlateShapes = {
     plates,
@@ -120,8 +124,9 @@ export function shapesOnPlates(
     return result;
   }
   const kinds = new Set<ShapeKind>();
+  const drawn = new Set<number>();
   const put = (shape: StationShape): void => {
-    const { id, kind, form, levels, ends, geometry } = shape;
+    const { id, kind, form, osmLevels, levels, ends, geometry } = shape;
     const on = rows.flatMap(({ index }, row) =>
       index !== null && levels.includes(index) ? [row] : []
     );
@@ -129,6 +134,7 @@ export function shapesOnPlates(
       return;
     }
     kinds.add(kind);
+    osmLevels.forEach((floor) => drawn.add(floor));
     const lines = linesOf(geometry).map((line) =>
       line.map(([lon, lat]) => toMetres(lon, lat))
     );
@@ -172,6 +178,14 @@ export function shapesOnPlates(
     }
   };
   shapes.forEach(put);
+  rows.forEach(({ index }, row) => {
+    plates[row].renumbered =
+      index === null
+        ? []
+        : floorsOn(floors, index).filter(
+            (floor) => floor !== index && drawn.has(floor)
+          );
+  });
   // Shapes come in drawing order, and the groups with them.
   const largestFirst = [...shapes].sort((a, b) => bySize(b, a));
   const order = new Map(largestFirst.map(({ id }, i) => [id, i]));

@@ -4,6 +4,7 @@
  * panel and the tips show them.
  */
 
+import type { FloorMap } from './floor-match';
 import type { OsmShape, OsmShapes, StationLicense } from './station-catalog';
 
 /** The lowest first: what comes later is drawn over it. */
@@ -29,7 +30,7 @@ export interface StationShape {
   form: ShapeForm;
   /** Every floor it is on, as OSM numbers them; empty when it gives none. */
   osmLevels: readonly number[];
-  /** The same floors in the feed's numbers, which all but the text goes by. */
+  /** Where they land in the feed's numbers, which all but the text goes by. */
   levels: number[];
   /**
    * The levels of its first and its last point, for stairs that OSM says join
@@ -47,8 +48,8 @@ export interface StationShapes {
   shapes: StationShape[];
   /** Those there are, in drawing order. */
   kinds: ShapeKind[];
-  /** What was added to OSM's floors to get `levels` and `ends`. */
-  shift: number;
+  /** How `levels` and `ends` come from OSM's floors; empty while they are OSM's. */
+  floors: FloorMap;
   license: StationLicense;
 }
 
@@ -145,7 +146,13 @@ export function readShapes({ id, license, features }: OsmShapes) {
   );
   shapes.sort((a, b) => rankOf(a.kind) - rankOf(b.kind));
   const kinds = [...new Set(shapes.map(({ kind }) => kind))];
-  return { id, shapes, kinds, shift: 0, license } satisfies StationShapes;
+  return {
+    id,
+    shapes,
+    kinds,
+    floors: new Map(),
+    license,
+  } satisfies StationShapes;
 }
 
 const alone = new WeakMap<StationShape, StationShapes>();

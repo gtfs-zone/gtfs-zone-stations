@@ -150,9 +150,11 @@ export function shapeLevels({ osmLevels: levels }: StationShape): string {
     : t('shape.noLevel');
 }
 
-/** How far OSM's floors are moved, with its sign. */
-export const floorShift = (shift: number): string =>
-  formatNumber(shift, { signDisplay: 'exceptZero' });
+/** Floors in OSM's own numbers. */
+export const floorMark = (floors: readonly number[]): string =>
+  t('floors.osm', {
+    floors: floors.map((floor) => formatNumber(floor)).join(', '),
+  });
 
 /** What it is besides its name. */
 export function shapeAbout(shape: StationShape): string {

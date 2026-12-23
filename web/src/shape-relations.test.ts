@@ -151,7 +151,7 @@ test('hidden shapes leave the focused one, as the same object each time', () => 
     id: 'S',
     shapes: [room, area('other', [0], box(0, 0, 5))],
     kinds: [room.kind],
-    shift: 0,
+    floors: new Map(),
     license: { urls: [], spdxIds: [], flags: {} },
   };
   expect(drawnShapes(all, true, room)).toBe(all);
