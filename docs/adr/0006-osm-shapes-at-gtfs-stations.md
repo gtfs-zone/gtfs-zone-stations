@@ -83,10 +83,16 @@ Chile has none at all.
 
 ### How the explorer shows them
 
-- The shapes are loaded after the station and are background: only the feed's
-  nodes and pathways can be selected. Without them, or when they fail to load,
-  the station is as before. `shapes=off` in the URL hides them.
-- Only the kind, the levels and the outline are drawn, no other tag. A building
+- The shapes are loaded after the station. Without them, or when they fail to
+  load, the station is as before. `shapes=off` in the URL hides them, but for a
+  selected one.
+- A shape can be selected, by its OSM id. The feed's nodes and pathways win over
+  a shape in the same place, and a smaller shape over a larger one.
+- Its panel lists the feed's stops whose published position is within it, or at
+  most 1 m from it, on a level with the same number. It never says that a stop
+  and an OSM object are the same thing.
+- Only the kind, the levels and the outline are drawn. The panel shows the tags
+  as published, and the tip the name or reference. A building
   part is not drawn; the 3D buildings show those.
 - On the map, a focused level fades the shapes of other levels. Shapes without a
   level stay.

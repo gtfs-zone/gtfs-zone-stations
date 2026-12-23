@@ -52,7 +52,7 @@ code. They describe the design, part of which is not built.
   written by hand; `fixtures/empty-station.json` is a station that is left out.
   The Python and web tests both read it.
 - `web/src/page-state.ts` is what the reader is focused on: home, station, node,
-  pathway or level. `app-state.ts` owns it, on web-common's `FocusController`
+  pathway, level or OSM shape. `app-state.ts` owns it, on web-common's `FocusController`
   and page state manager, with the focused station's bundle; an id that does not
   exist falls back to its station, then to home. Panel, map, breadcrumbs, title
   and URL are all derived from it in `show` in `main.ts`: add no second
@@ -76,13 +76,19 @@ code. They describe the design, part of which is not built.
 - `web/src/station-catalog.ts` is the data client. It stays free of imports and
   DOM, because it moves to web-common.
 - `web/src/station-shapes.ts` reduces the OSM shapes to a kind, levels and an
-  outline; no other tag goes further. `AppState` loads them after the bundle and
-  a failure is only logged. `shape-look.ts` has the colors and the credit,
-  `shapes-map.ts` the map layers, under the station's and never clickable,
-  `plate-shapes.ts` which plate a shape is on: equal numbers only, never
-  shifted. Stairs are a flight between two plates only when OSM names two
-  levels that both have a plate and `incline` says which end is up; else they
-  stay flat. `shapes=off` in the URL hides them; its absence means shown.
+  outline; tags go to the panel and the tips, never into the map's features.
+  `AppState` loads them after the bundle and a failure is only logged, unless
+  the focus is a shape (`type=shape&shape=way%2F123`): that waits for them and
+  falls back to the station. `shape-look.ts` has the colors and the credit,
+  `shapes-map.ts` the map layers, under the station's, `plate-shapes.ts` which
+  plate a shape is on: equal numbers only, never shifted. Stairs are a flight
+  between two plates only when OSM names two levels that both have a plate and
+  `incline` says which end is up; else they stay flat. `shapes=off` in the URL
+  hides them, but for a focused one; its absence means shown.
+- `web/src/shape-relations.ts` says which stops lie within a shape, which shapes
+  touch and which of several is meant by a click: the smallest. The feed's nodes
+  and pathways win over all of them. Say that a stop is within an OSM object,
+  never that the two are the same.
 - `web/src/diagram-layout.ts` places a station's nodes (metres, a row per
   `level_index`, groups joined by walkways, which are our own construct) for
   the two diagrams that can take the map's place: `diagram-layers.ts` and
