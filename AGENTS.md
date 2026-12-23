@@ -101,7 +101,8 @@ code. They describe the design, part of which is not built.
   `diagram-graph.ts` build SVG strings without a DOM, `diagram-view.ts` holds
   the pane, zoom, orbit and clicks, `diagram-look.ts` where a drawing starts.
   All but `diagram-view.ts` take plain data and touch no page, no URL and no
-  data file, so that another app can use them. The
+  data file, so that another app can use them; of those only
+  `diagram-gestures.ts` listens to the DOM, and tells a `Steered` what to do. The
   `view` parameter (`map-view.ts`, `AppState.kind`) says which one shows; the
   selection stays the page state.
 - The layers are a parallel projection of metres (`diagram-camera.ts`), stacked
@@ -112,6 +113,19 @@ code. They describe the design, part of which is not built.
   drag builds no new drawing; labels are placed again when it ends. What the
   pointer finds of a shape or a flight shares the mover of its drawing, so that
   it is where the shape is during a drag and costs no projection of its own.
+- `diagram-pivot.ts` picks what the layers turn around, once for each drag, and
+  that spot stays fixed on the screen: what is under the pointer, else the part
+  of a plate in sight nearest the pane's middle; for the compass and keys the
+  focus, else the station's middle, if in sight. Only buttons and keys move an
+  untouched view to keep all of the station in it, never a drag.
+- `diagram-zoom.ts` zooms both diagrams as MapLibre does the map: its numbers are
+  MapLibre's own, so check them against `scroll_zoom.ts` there after an update.
+  With `prefers-reduced-motion` each zoom is there in one frame, the wheel's too.
+- `diagram-flights.ts` draws all stairs that are mapped as a line. Steps are
+  square to the way and turn only around a bend, up to the line that halves its
+  angle, so that each is level and ends on the outline. The width is a symbol: a
+  bend without room for it makes all of the stairs narrower. No landing is drawn,
+  since none is published.
 - In the graph every node is named or counted. A box names the focus and what
   connects to it and counts the rest in "+N more"; a click on a box lists all
   of it. The opened boxes are `expanded` in `DiagramView`: how the drawing is
