@@ -65,6 +65,7 @@ function opacityAt(
         tags: {},
         kind: 'platform',
         form: 'point',
+        osmLevels: levels,
         levels,
         geometry: { type: 'Point', coordinates: [0, 0] },
       },

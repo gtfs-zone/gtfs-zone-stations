@@ -1,6 +1,6 @@
 /**
- * A shape is on the plate whose `level_index` equals one of its OSM levels and
- * on no other, never shifted to a plate. Stairs are a flight only where OSM says
+ * A shape is on the plate whose `level_index` equals one of its OSM levels,
+ * once those are moved by the station's shift, and on no other. Stairs are a flight only where OSM says
  * which way they rise between two levels that have a plate (docs/adr/0006).
  */
 
@@ -77,6 +77,7 @@ function platform(
     tags: {},
     kind,
     form: 'area',
+    osmLevels: levels,
     levels,
     geometry: { type: 'Polygon', coordinates: [corners] },
   };
@@ -86,6 +87,7 @@ const setOf = (...shapes: StationShapes['shapes']): StationShapes => ({
   id: 'gtfs:f-1:S',
   shapes,
   kinds: [],
+  shift: 0,
   license: { urls: [], spdxIds: [], flags: {} },
 });
 

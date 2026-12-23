@@ -14,7 +14,10 @@ import {
   PageStateManager,
   sameLocation,
 } from 'gtfs-zone-web-common/ui/page-state-manager';
+import { bestShift, shiftShapes, shiftVotes } from './floor-shift';
 import {
+  MOST_FLOORS,
+  readFloors,
   readKind,
   readShapesShown,
   readView,
@@ -65,7 +68,8 @@ const linkedParams = () => {
   return viewParams(
     readView(params),
     readKind(params),
-    readShapesShown(params)
+    readShapesShown(params),
+    readFloors(params)
   );
 };
 
@@ -95,6 +99,10 @@ export class AppState extends FocusController<
     data: StationData;
     /** Undefined until it is known whether there are any. */
     shapes: StationShapes | null | undefined;
+    /** How far OSM's floors are moved unless the reader says otherwise. */
+    autoFloors: number;
+    /** By how far their floors are moved: the drawings compare the object. */
+    shifted: Map<number, StationShapes>;
     shapesFailed: boolean;
     abort: AbortController;
   } | null = null;
@@ -132,12 +140,27 @@ export class AppState extends FocusController<
     return data.status === 'loaded' ? data.graph : null;
   }
 
-  /** What OpenStreetMap has at the station; undefined until that is known. */
+  /**
+   * What OpenStreetMap has at the station, on the feed's floors; undefined
+   * until that is known.
+   */
   shapes(state: PageState): StationShapes | null | undefined {
     if (state.type === 'home') {
       return null;
     }
-    return this.station?.id === state.station ? this.station.shapes : undefined;
+    if (this.station?.id !== state.station) {
+      return undefined;
+    }
+    const { shapes, autoFloors, shifted } = this.station;
+    if (!shapes) {
+      return shapes;
+    }
+    const by = this.floors ?? autoFloors;
+    let moved = shifted.get(by);
+    if (!moved) {
+      shifted.set(by, (moved = shiftShapes(shapes, by)));
+    }
+    return moved;
   }
 
   get shapesShown(): boolean {
@@ -147,8 +170,21 @@ export class AppState extends FocusController<
   /** Changes how the station is looked at, so no history entry. */
   setShapesShown(shown: boolean): void {
     if (this.entries && this.focus.type !== 'home') {
-      const view = readView(this.shownParams());
-      this.replaceParams(viewParams(view, this.kind, shown));
+      this.replaceParams(this.lookWith({ shown }));
+    }
+  }
+
+  /** How far the reader moves OSM's floors; null to leave it to the data. */
+  get floors(): number | null {
+    return readFloors(this.shownParams());
+  }
+
+  /** Changes how the station is looked at, so no history entry. */
+  setFloors(floors: number | null): void {
+    if (this.entries && this.focus.type !== 'home') {
+      const within =
+        floors && Math.max(-MOST_FLOORS, Math.min(MOST_FLOORS, floors));
+      this.replaceParams(this.lookWith({ floors: within }));
     }
   }
 
@@ -160,15 +196,19 @@ export class AppState extends FocusController<
   /** Changes the drawing and nothing else, as its own history entry. */
   setKind(kind: ViewKind): void {
     if (this.entries && this.focus.type !== 'home' && kind !== this.kind) {
-      const view = readView(this.shownParams());
-      this.pages.setFeedParams(viewParams(view, kind, this.shapesShown));
+      this.pages.setFeedParams(this.lookWith({ kind }));
     }
   }
 
   /** Without the map view, so that a new tab frames what the link names. */
   linkTo(state: PageState): string {
     const params = new URLSearchParams(
-      state.type === 'home' ? {} : viewParams(null, this.kind, this.shapesShown)
+      state.type === 'home'
+        ? {}
+        : this.lookWith({
+            view: null,
+            floors: this.isElsewhere(state) ? null : this.floors,
+          })
     );
     for (const [name, value] of pageStateCodec.toParams(state)) {
       params.set(name, value);
@@ -179,6 +219,8 @@ export class AppState extends FocusController<
   override setFocus(state: PageState): void {
     if (state.type === 'home') {
       this.dropLook();
+    } else if (this.isElsewhere(state)) {
+      this.pages.setFeedParams(this.lookWith({ floors: null }), false);
     }
     this.navigating = true;
     super.setFocus(state);
@@ -189,7 +231,7 @@ export class AppState extends FocusController<
   setView(view: MapView): void {
     // Until the index is here the hash still holds the link that was opened.
     if (this.entries) {
-      this.replaceParams(viewParams(view, this.kind, this.shapesShown));
+      this.replaceParams(this.lookWith({ view }));
     }
   }
 
@@ -231,6 +273,31 @@ export class AppState extends FocusController<
     return new URLSearchParams(this.pages.getFeedParams());
   }
 
+  /** Whether a state is in another station than the focus. */
+  private isElsewhere(state: PageState): boolean {
+    const { focus } = this;
+    return (
+      state.type === 'home' ||
+      focus.type === 'home' ||
+      state.station !== focus.station
+    );
+  }
+
+  /** The parameters beside the focus, with some of them changed. */
+  private lookWith({
+    view = readView(this.shownParams()),
+    kind = this.kind,
+    shown = this.shapesShown,
+    floors = this.floors,
+  }: {
+    view?: MapView | null;
+    kind?: ViewKind;
+    shown?: boolean;
+    floors?: number | null;
+  }): Record<string, string> {
+    return viewParams(view, kind, shown, floors);
+  }
+
   /** On the history entry that is showing. */
   private replaceParams(params: Record<string, string>): void {
     this.pages.setFeedParams(params, false);
@@ -261,6 +328,8 @@ export class AppState extends FocusController<
       id: entry.id,
       data: LOADING,
       shapes: undefined,
+      autoFloors: 0,
+      shifted: new Map(),
       shapesFailed: false,
       abort,
     };
@@ -273,8 +342,9 @@ export class AppState extends FocusController<
     };
     this.loader.bundle(entry, abort.signal).then(
       (bundle) => {
-        finish({ status: 'loaded', graph: buildGraph(bundle) });
-        void this.loadShapes(entry, abort.signal);
+        const graph = buildGraph(bundle);
+        finish({ status: 'loaded', graph });
+        void this.loadShapes(entry, graph, abort.signal);
       },
       (error: unknown) => {
         if (!abort.signal.aborted) {
@@ -289,13 +359,16 @@ export class AppState extends FocusController<
   /** The station is complete without them, so a failure is only logged. */
   private async loadShapes(
     entry: StationEntry,
+    graph: StationGraph,
     signal: AbortSignal
   ): Promise<void> {
     let shapes: StationShapes | null = null;
+    let autoFloors = 0;
     let failed = false;
     try {
       const file = await this.loader.shapes(entry, signal);
       shapes = file && readShapes(file);
+      autoFloors = shapes ? bestShift(shiftVotes(graph, shapes)) : 0;
     } catch (error) {
       if (!signal.aborted) {
         console.warn('[stations] OSM shapes failed:', error);
@@ -306,6 +379,7 @@ export class AppState extends FocusController<
       return;
     }
     this.station.shapes = shapes?.shapes.length ? shapes : null;
+    this.station.autoFloors = autoFloors;
     this.station.shapesFailed = failed;
     if (this.focus.type === 'shape') {
       this.repaint();

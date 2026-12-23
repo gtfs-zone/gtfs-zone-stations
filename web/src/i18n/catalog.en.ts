@@ -151,14 +151,22 @@ export const en = {
   'shapes.withinUnknown':
     'OpenStreetMap gives no level, so it cannot be told which nodes are within it.',
   'shapes.noNodesWithin':
-    'No node has its published position here, on a level with the same number.',
+    'No node has its published position here, on a matching level.',
   'shapes.withinNote':
-    'Their published position is inside it or at most {metres} m from it, on a level with the same number. That does not make them the same thing.',
+    'Their published position is inside it or at most {metres} m from it, on a matching level. That does not make them the same thing.',
   'shapes.nodesWithin': 'GTFS nodes within it',
   'shapes.levelNote':
     'Matched by equal numbers only. The feed and OpenStreetMap number levels on their own, so the same number may be another floor.',
-  'shapes.levelUnmatched': 'The feed has no level with this number.',
+  'shapes.shifted':
+    "OSM's floors are moved by {shift} here to meet the feed's levels.",
+  'shapes.levelUnmatched': 'The feed has no level to match.',
   'shapes.osmLevel': 'OSM level {level}',
+  'floors.value': 'OSM floors: {shift}',
+  'floors.down': 'Move OSM floors down',
+  'floors.up': 'Move OSM floors up',
+  'floors.auto': 'Auto',
+  'floors.autoTitle': 'Move OSM floors by what matches most platforms',
+  'floors.label': "OSM floors against the feed's levels",
   'shape.building': 'Building',
   'shape.area': 'Floor or hall',
   'shape.corridor': 'Corridor or path',

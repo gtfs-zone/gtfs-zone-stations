@@ -5,6 +5,7 @@
  * what is selected.
  */
 
+import { sameLocation } from 'gtfs-zone-web-common/ui/page-state-manager';
 import { escapeHtml } from 'gtfs-zone-web-common/util/escape-html';
 import {
   farthestFirst,
@@ -21,6 +22,7 @@ import {
   isInView,
   Press,
   Twist,
+  heldLook,
   insideLook,
   startLook,
   wholeLook,
@@ -29,13 +31,14 @@ import {
 } from './diagram-look';
 import { orbitMark, type Palette, type Scene } from './diagram-svg';
 import { t } from './i18n/messages';
+import { floorShift } from './labels';
 import type { ViewKind } from './map-view';
 import { focusedShape, type PageState } from './page-state';
 import { shapesOnPlates, type PlateShapes } from './plate-shapes';
 import { OSM_CREDIT } from './shape-look';
 import { stopsWithin } from './shape-relations';
 import type { StationGraph } from './station-graph';
-import type { StationShapes } from './station-shapes';
+import type { ShapeKind, StationShapes } from './station-shapes';
 
 export interface DiagramOptions {
   onNode: (stopId: string) => void;
@@ -43,6 +46,8 @@ export interface DiagramOptions {
   onLevel: (levelId: string) => void;
   onShape: (shapeId: string) => void;
   onEmpty: () => void;
+  /** How far OSM's floors are to be moved; null to leave it to the data. */
+  onFloors: (floors: number | null) => void;
 }
 
 /** Theme variables, so that a change of theme needs no new drawing. */
@@ -90,16 +95,24 @@ function markup(): string {
       <p data-part="tip" class="absolute z-20 hidden w-max max-w-[min(24rem,calc(100%-1rem))] whitespace-pre-line rounded bg-neutral px-2 py-1 text-xs text-neutral-content shadow-lg wrap-anywhere pointer-events-none"></p>
     </div>
     <div class="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-base-300 bg-base-100 px-3 py-1.5 text-xs">
-      <div class="flex items-center">
-        ${button('out', t('diagram.zoomOut'), 'M5 12h14')}
-        ${button('in', t('diagram.zoomIn'), 'M12 5v14M5 12h14')}
-        ${button('fit', t('diagram.fit'), 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5')}
-        <span class="contents" data-only="layers">
-          ${button('left', t('diagram.turnLeft'), 'M4 4v6h6M4.5 10a8 8 0 1 1-.5 5')}
-          ${button('right', t('diagram.turnRight'), 'M20 4v6h-6M19.5 10a8 8 0 1 0 .5 5')}
-          ${button('reset', t('diagram.reset'), 'M3 12a9 9 0 1 0 3-6.7M3 4v5h5M12 9v3l2 2')}
-          <input type="range" class="range range-xs w-24 ml-2" min="0.4" max="2.4" step="0.1" value="1" title="${escapeHtml(t('diagram.gap'))}" aria-label="${escapeHtml(t('diagram.gap'))}" />
-        </span>
+      <div class="contents md:flex md:flex-col md:items-start md:gap-1">
+        <div class="flex items-center">
+          ${button('out', t('diagram.zoomOut'), 'M5 12h14')}
+          ${button('in', t('diagram.zoomIn'), 'M12 5v14M5 12h14')}
+          ${button('fit', t('diagram.fit'), 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5')}
+          <span class="contents" data-only="layers">
+            ${button('left', t('diagram.turnLeft'), 'M4 4v6h6M4.5 10a8 8 0 1 1-.5 5')}
+            ${button('right', t('diagram.turnRight'), 'M20 4v6h-6M19.5 10a8 8 0 1 0 .5 5')}
+            ${button('reset', t('diagram.reset'), 'M3 12a9 9 0 1 0 3-6.7M3 4v5h5M12 9v3l2 2')}
+            <input type="range" class="range range-xs w-24 ml-2" min="0.4" max="2.4" step="0.1" value="1" title="${escapeHtml(t('diagram.gap'))}" aria-label="${escapeHtml(t('diagram.gap'))}" />
+          </span>
+        </div>
+        <div data-part="floors" role="group" aria-label="${escapeHtml(t('floors.label'))}" class="hidden items-center">
+          ${button('floors-down', t('floors.down'), 'M5 12h14')}
+          <output class="min-w-32 whitespace-nowrap px-1 text-center tabular-nums"></output>
+          ${button('floors-up', t('floors.up'), 'M12 5v14M5 12h14')}
+          <button type="button" class="btn btn-sm ml-1 px-2" data-act="floors-auto" title="${escapeHtml(t('floors.autoTitle'))}">${escapeHtml(t('floors.auto'))}</button>
+        </div>
       </div>
       <button type="button" class="btn btn-sm btn-ghost order-1 ml-auto md:order-2" data-act="legend" aria-controls="diagram-key">${escapeHtml(t('diagram.legend'))}</button>
       <div id="diagram-key" class="order-2 max-h-[40vh] min-w-0 basis-full space-y-1.5 overflow-y-auto pb-1 md:order-1 md:flex-1 md:basis-0">
@@ -112,6 +125,7 @@ export class DiagramView {
   private readonly svg: SVGSVGElement;
   private readonly notice: HTMLElement;
   private readonly orbitControl: HTMLElement;
+  private readonly floors: HTMLElement;
   private readonly legend: HTMLElement;
   private readonly credit: HTMLElement;
   private readonly tip: HTMLElement;
@@ -121,6 +135,7 @@ export class DiagramView {
   private readonly onPlates = new WeakMap<StationShapes, PlateShapes>();
   private graph: StationGraph | null = null;
   private shapes: StationShapes | null = null;
+  private isAutoFloors = true;
   private state: PageState = { type: 'home' };
   private scene: Scene | null = null;
   /** Null for the side that shows most, which depends on the pane. */
@@ -163,6 +178,7 @@ export class DiagramView {
     this.svg = root.querySelector<SVGSVGElement>('svg[role="group"]')!;
     this.notice = root.querySelector<HTMLElement>('[data-part="notice"]')!;
     this.orbitControl = root.querySelector<HTMLElement>('[data-part="orbit"]')!;
+    this.floors = root.querySelector<HTMLElement>('[data-part="floors"]')!;
     this.legend = root.querySelector<HTMLElement>('[data-part="legend"]')!;
     this.credit = root.querySelector<HTMLElement>('[data-part="credit"]')!;
     this.tip = root.querySelector<HTMLElement>('[data-part="tip"]')!;
@@ -198,13 +214,15 @@ export class DiagramView {
   /**
    * @param notice what to say while there is no graph to draw
    * @param shapes what OpenStreetMap has there, while it is shown
+   * @param isAutoFloors whether how far they are moved is worked out
    */
   show(
     kind: ViewKind,
     graph: StationGraph | null,
     state: PageState,
     notice: string,
-    shapes: StationShapes | null
+    shapes: StationShapes | null,
+    isAutoFloors: boolean
   ): void {
     const shown = kind !== 'map';
     const isNew = kind !== this.kind || graph !== this.graph;
@@ -215,10 +233,18 @@ export class DiagramView {
       this.orbit = null;
       this.expanded.clear();
     }
+    const isShifted =
+      !isNew &&
+      sameLocation(state, this.state) &&
+      shapes !== null &&
+      this.shapes !== null &&
+      shapes.shift !== this.shapes.shift;
+    const held = isShifted ? this.scene?.pose : undefined;
     const isMoved = kind === 'graph' && state !== this.state;
     this.kind = kind;
     this.graph = graph;
     this.shapes = shapes;
+    this.isAutoFloors = isAutoFloors;
     this.state = state;
     this.notice.textContent = graph ? '' : notice;
     this.root.classList.toggle('hidden', !shown);
@@ -228,6 +254,17 @@ export class DiagramView {
     }
     this.draw();
     this.started = this.scene !== null;
+    if (held && this.isWhole) {
+      this.keepInside();
+      return;
+    }
+    if (held && this.scene?.pose) {
+      const orbit = this.orbit ?? held.rest;
+      const { pose } = this.scene;
+      this.look = heldLook(held, pose, orbit, this.look, this.pane());
+      this.moved();
+      return;
+    }
     // Without a focus the boxes fold, which moves all of the graph.
     if (isNew || this.isFocusOutside() || (isMoved && !this.scene?.focus)) {
       this.start();
@@ -259,6 +296,28 @@ export class DiagramView {
     return plates;
   }
 
+  /** Shows how far OSM's floors are moved, where any shape has one. */
+  private showFloors(): void {
+    const { shapes, floors, isAutoFloors } = this;
+    const hasLevels = shapes?.shapes.some(({ osmLevels }) => osmLevels.length);
+    const shown =
+      this.kind === 'layers' && this.graph !== null && Boolean(hasLevels);
+    floors.classList.toggle('hidden', !shown);
+    floors.classList.toggle('flex', shown);
+    if (!shapes || !shown) {
+      return;
+    }
+    const output = floors.querySelector('output')!;
+    const text = t('floors.value', { shift: floorShift(shapes.shift) });
+    // Setting the same text again could have it read out again.
+    if (output.textContent !== text) {
+      output.textContent = text;
+    }
+    const auto = floors.querySelector('[data-act="floors-auto"]')!;
+    auto.classList.toggle('btn-primary', isAutoFloors);
+    auto.setAttribute('aria-pressed', String(isAutoFloors));
+  }
+
   private pane(): Pane {
     const { clientWidth: width, clientHeight: height } = this.svg;
     return { width, height, top: Math.min(TOP, height / 3) };
@@ -274,6 +333,7 @@ export class DiagramView {
       'hidden',
       this.kind !== 'layers' || !this.graph
     );
+    this.showFloors();
     if (this.kind === 'map' || !this.graph || !width || !height) {
       this.scene = null;
       this.hover(null);
@@ -316,7 +376,9 @@ export class DiagramView {
     this.legend.innerHTML = legendMarkup(
       legendEntries(layout, this.kind),
       PALETTE,
-      shapes?.kinds
+      // Also of floors without a plate: moving the floors must not make the
+      // legend longer, which would leave the drawing another height.
+      shapes && this.shapes ? kindsWithLevels(this.shapes) : []
     );
     this.credit.classList.toggle('hidden', !shapes?.kinds.length);
     this.markHovered();
@@ -791,6 +853,15 @@ export class DiagramView {
       case 'reset':
         this.reset();
         break;
+      case 'floors-down':
+      case 'floors-up':
+        this.options.onFloors(
+          (this.shapes?.shift ?? 0) + (act === 'floors-up' ? 1 : -1)
+        );
+        break;
+      case 'floors-auto':
+        this.options.onFloors(null);
+        break;
     }
   }
 
@@ -813,6 +884,13 @@ export class DiagramView {
     }
   }
 }
+
+const kindsWithLevels = ({ shapes, kinds }: StationShapes): ShapeKind[] => {
+  const placed = new Set(
+    shapes.flatMap(({ kind, osmLevels }) => (osmLevels.length ? [kind] : []))
+  );
+  return kinds.filter((kind) => placed.has(kind));
+};
 
 /** Names what an element stands for, the same in the next drawing. */
 function keyOf(element: Element | null): string | null {

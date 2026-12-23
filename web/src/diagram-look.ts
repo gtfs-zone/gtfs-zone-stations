@@ -1,5 +1,6 @@
 /** How a drawing is looked at: where it starts, and what counts as a drag. */
 
+import type { Orbit, Pose } from './diagram-camera';
 import type { Rect, Scene } from './diagram-svg';
 
 export interface Look {
@@ -94,6 +95,37 @@ export function insideLook(box: Rect, pane: Pane): Look {
     x: inside(box.x, box.w, MARGIN, w),
     y: inside(box.y, box.h, top, h),
   };
+}
+
+/**
+ * The look that leaves the station where it is and as large as it is when the
+ * plates get another outline, which changes the scale and their heights. Those
+ * cannot all stay, so what stays is the plate that has its own middle nearest
+ * to the middle of the pane.
+ */
+export function heldLook(
+  before: Pose,
+  after: Pose,
+  orbit: Orbit,
+  look: Look,
+  { width, height }: Pane
+): Look {
+  const [from, to] = [before, after].map((pose) => pose.seenFrom(orbit, 1));
+  const middle = { x: width / 2, y: height / 2 };
+  const drawn = {
+    x: (middle.x - look.x) / look.zoom,
+    y: (middle.y - look.y) / look.zoom,
+  };
+  const spots = before.heights.map((z, row) => ({
+    ...from.spotAt(drawn, z),
+    z: after.heights[row],
+  }));
+  const held = spots.reduce((a, b) =>
+    Math.hypot(b.x, b.y) < Math.hypot(a.x, a.y) ? b : a
+  );
+  const at = to.project(held);
+  const zoom = (look.zoom * from.scale) / to.scale;
+  return { zoom, x: middle.x - at.x * zoom, y: middle.y - at.y * zoom };
 }
 
 export function isInView(at: Rect, look: Look, pane: Pane): boolean {

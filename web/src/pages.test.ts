@@ -12,6 +12,7 @@ import { stationPage, thingPage } from './pages';
 import type { PageState } from './page-state';
 import type { OsmShapes, StationBundle, StationEntry } from './station-catalog';
 import { buildGraph } from './station-graph';
+import { shiftShapes } from './floor-shift';
 import { readShapes } from './station-shapes';
 
 const entry = index.stations.find(({ id }) => id === deep.id) as StationEntry;
@@ -199,6 +200,34 @@ test('a station lists all its shapes, a level those with its number', () => {
   };
   // The room is there by its repeat_on.
   expect(count(markup(thingPage(central, href, level, shapes)))).toBe(4);
+});
+
+test('moved floors link other levels, while OSM keeps its own number', () => {
+  const station = central.bundle.id;
+  const published = readShapes(mapped);
+  const shape: PageState = { type: 'shape', station, shape_id: 'relation/201' };
+  const { osmLevels } = published.shapes.find(
+    ({ id }) => id === shape.shape_id
+  )!;
+  const show = (state: PageState, by: number) =>
+    markup(thingPage(central, href, state, shiftShapes(published, by)));
+  const [platforms, street] = ['central-platforms', 'central-street'].map(
+    (level_id) => central.levels.get(level_id)!
+  );
+  const by = Number(street.level_index) - Number(platforms.level_index);
+  const moved = show(shape, by);
+  expect(moved).toContain(`OSM level ${osmLevels[0]}`);
+  expect(moved).toContain('central-street');
+  expect(moved).not.toContain('central-platforms');
+  expect(moved).toContain(`moved by ${by}`);
+  expect(show(shape, 0)).not.toContain('moved by');
+  // What a shape says of its levels is what the levels say of the shape.
+  for (const { level_id } of [platforms, street]) {
+    const level: PageState = { type: 'level', station, level_id };
+    expect(show(level, by).includes('title="relation/201"')).toBe(
+      moved.includes(level_id)
+    );
+  }
 });
 
 test('the tags of a shape stay text', () => {

@@ -116,6 +116,8 @@ export interface Pose {
   /** Where the reader starts. */
   rest: Orbit;
   seenFrom(orbit: Orbit, zoom: number): Frame;
+  /** Of each plate, the highest first. */
+  heights: readonly number[];
   /** By the `data-mover` of the elements that carry the attribute. */
   movers: Mover[];
   /**

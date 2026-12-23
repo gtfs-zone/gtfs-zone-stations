@@ -155,14 +155,23 @@ export const de: Translation<typeof en> = {
   'shapes.withinUnknown':
     'OpenStreetMap nennt keine Ebene, daher ist nicht zu sagen, welche Knoten darin liegen.',
   'shapes.noNodesWithin':
-    'Kein Knoten hat seine veröffentlichte Lage hier, auf einer Ebene mit derselben Nummer.',
+    'Kein Knoten hat seine veröffentlichte Lage hier, auf einer passenden Ebene.',
   'shapes.withinNote':
-    'Ihre veröffentlichte Lage ist darin oder höchstens {metres} m davon entfernt, auf einer Ebene mit derselben Nummer. Das macht sie nicht zum selben Objekt.',
+    'Ihre veröffentlichte Lage ist darin oder höchstens {metres} m davon entfernt, auf einer passenden Ebene. Das macht sie nicht zum selben Objekt.',
   'shapes.nodesWithin': 'GTFS-Knoten darin',
   'shapes.levelNote':
     'Nur über gleiche Nummern zugeordnet. Feed und OpenStreetMap nummerieren ihre Ebenen selbst; dieselbe Nummer kann ein anderes Geschoss sein.',
-  'shapes.levelUnmatched': 'Der Feed hat keine Ebene mit dieser Nummer.',
+  'shapes.shifted':
+    'Die OSM-Ebenen sind hier um {shift} verschoben, damit sie zu denen des Feeds passen.',
+  'shapes.levelUnmatched': 'Der Feed hat keine passende Ebene.',
   'shapes.osmLevel': 'OSM-Ebene {level}',
+  'floors.value': 'OSM-Ebenen: {shift}',
+  'floors.down': 'OSM-Ebenen nach unten verschieben',
+  'floors.up': 'OSM-Ebenen nach oben verschieben',
+  'floors.auto': 'Auto',
+  'floors.autoTitle':
+    'OSM-Ebenen so verschieben, dass die meisten Bahnsteige passen',
+  'floors.label': 'OSM-Ebenen gegenüber den Ebenen des Feeds',
   'shape.building': 'Gebäude',
   'shape.area': 'Geschoss oder Halle',
   'shape.corridor': 'Gang oder Fußweg',

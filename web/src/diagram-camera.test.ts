@@ -20,7 +20,7 @@ import {
 import { flightPieces } from './diagram-flights';
 import { layersScene } from './diagram-layers';
 import { layoutStation } from './diagram-layout';
-import { insideLook, Twist } from './diagram-look';
+import { heldLook, insideLook, Twist } from './diagram-look';
 import type { PlateShapes } from './plate-shapes';
 import type { StationBundle } from './station-catalog';
 import { buildGraph } from './station-graph';
@@ -186,9 +186,13 @@ const palette = {
 const graph = buildGraph(deep as unknown as StationBundle);
 const layout = layoutStation(graph);
 
-function sceneOf(orbit: Orbit | null) {
+function sceneOf(orbit: Orbit | null, wide = -1) {
   const shapes: PlateShapes = {
-    plates: layout.rows.map(() => ({ paths: [], hits: [], reached: [] })),
+    plates: layout.rows.map((_, row) => ({
+      paths: [],
+      hits: [],
+      reached: row === wide ? [{ x: 900, y: 300 }] : [],
+    })),
     flights: [
       {
         id: 'way/1',
@@ -234,4 +238,29 @@ test('a drawing that is turned is where a new one would be', () => {
   expect(paths(still.movers).map((mover) => mover.at(frame))).toEqual(
     paths(pose!.movers).map((mover) => mover.at(pose!.frame))
   );
+});
+
+test('the station stays in place when a shape moves to another plate', () => {
+  const pane = { width: 800, height: 600, top: 0 };
+  const [before, after] = [0, 1].map((wide) => sceneOf(null, wide).pose!);
+  for (const [orbit, look] of [
+    [before.rest, { zoom: 1, x: 0, y: 0 }],
+    [orbitBy(before.rest, 2, 0.5), { zoom: 3, x: -900, y: -400 }],
+  ] as const) {
+    const held = heldLook(before, after, orbit, look, pane);
+    const [from, to] = [before, after].map((pose) => pose.seenFrom(orbit, 1));
+    // A metre takes as many pixels, and one of the plates has not moved.
+    expect(held.zoom * to.scale).toBeCloseTo(look.zoom * from.scale);
+    const moves = before.heights.map((z, row) => {
+      const was = from.project({ x: 5, y: 7, z });
+      const is = to.project({ x: 5, y: 7, z: after.heights[row] });
+      return Math.hypot(
+        is.x * held.zoom + held.x - was.x * look.zoom - look.x,
+        is.y * held.zoom + held.y - was.y * look.zoom - look.y
+      );
+    });
+    expect(Math.min(...moves)).toBeCloseTo(0);
+    const back = heldLook(after, before, orbit, held, pane);
+    expect(back.zoom).toBeCloseTo(look.zoom);
+  }
 });

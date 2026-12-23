@@ -155,14 +155,23 @@ export const fr: Translation<typeof en> = {
   'shapes.withinUnknown':
     "OpenStreetMap ne donne pas de niveau : impossible de dire quels nœuds sont à l'intérieur.",
   'shapes.noNodesWithin':
-    "Aucun nœud n'a sa position publiée ici, à un niveau de même numéro.",
+    "Aucun nœud n'a sa position publiée ici, à un niveau correspondant.",
   'shapes.withinNote':
-    "Leur position publiée est à l'intérieur ou à {metres} m au plus, à un niveau de même numéro. Cela n'en fait pas le même objet.",
+    "Leur position publiée est à l'intérieur ou à {metres} m au plus, à un niveau correspondant. Cela n'en fait pas le même objet.",
   'shapes.nodesWithin': "Nœuds GTFS à l'intérieur",
   'shapes.levelNote':
     'Associés seulement par numéro égal. Le flux et OpenStreetMap numérotent leurs niveaux chacun à sa façon : le même numéro peut être un autre étage.',
-  'shapes.levelUnmatched': "Le flux n'a pas de niveau avec ce numéro.",
+  'shapes.shifted':
+    'Les niveaux OSM sont décalés de {shift} ici pour rejoindre ceux du flux.',
+  'shapes.levelUnmatched': "Le flux n'a pas de niveau correspondant.",
   'shapes.osmLevel': 'Niveau OSM {level}',
+  'floors.value': 'Niveaux OSM : {shift}',
+  'floors.down': 'Descendre les niveaux OSM',
+  'floors.up': 'Monter les niveaux OSM',
+  'floors.auto': 'Auto',
+  'floors.autoTitle':
+    'Décaler les niveaux OSM pour faire correspondre le plus de quais',
+  'floors.label': 'Niveaux OSM par rapport à ceux du flux',
   'shape.building': 'Bâtiment',
   'shape.area': 'Étage ou hall',
   'shape.corridor': 'Couloir ou chemin',

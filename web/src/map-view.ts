@@ -1,7 +1,8 @@
 /**
  * How the focus is shown, in the URL hash: the drawing as `view`, which is
  * absent for the map, the OSM shapes as `shapes`, which is absent while they
- * are shown, and where the map is as `map`: zoom/lat/lon, with
+ * are shown, how many floors the reader moves them by as `floors`, which is
+ * absent while that is worked out, and where the map is as `map`: zoom/lat/lon, with
  * /bearing/pitch after it (MapLibre's own order) while it is in 3D.
  */
 
@@ -62,12 +63,24 @@ const SHAPES_OFF = 'off';
 export const readShapesShown = (params: URLSearchParams): boolean =>
   params.get(SHAPES_PARAM) !== SHAPES_OFF;
 
+const FLOORS_PARAM = 'floors';
+/** The furthest that OSM's floors can be moved, up or down. */
+export const MOST_FLOORS = 99;
+
+/** Null unless the link moves OSM's floors; 0 is a choice of its own. */
+export function readFloors(params: URLSearchParams): number | null {
+  const text = params.get(FLOORS_PARAM) ?? '';
+  // Adding 0 makes 0 of -0.
+  return /^-?\d{1,2}$/.test(text) ? Number(text) + 0 : null;
+}
+
 const tenths = (degrees: number) => String(Math.round(degrees * 10) / 10);
 
 export function viewParams(
   view: MapView | null,
   kind: ViewKind = 'map',
-  shapesShown = true
+  shapesShown = true,
+  floors: number | null = null
 ): Record<string, string> {
   const params: Record<string, string> = {};
   if (view) {
@@ -85,6 +98,9 @@ export function viewParams(
   }
   if (!shapesShown) {
     params[SHAPES_PARAM] = SHAPES_OFF;
+  }
+  if (floors !== null) {
+    params[FLOORS_PARAM] = String(floors);
   }
   return params;
 }

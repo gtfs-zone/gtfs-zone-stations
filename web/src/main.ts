@@ -186,6 +186,10 @@ const diagram = new DiagramView(byId('diagram'), {
     }
   },
   onEmpty: goUp,
+  onFloors: (floors) => {
+    app.setFloors(floors);
+    showKind();
+  },
 });
 const viewSwitch = byId('view-switch');
 viewSwitch.addEventListener('click', (event) => {
@@ -251,6 +255,15 @@ function href(state: PageState): string {
 function showKind(): void {
   const { focus, kind } = app;
   const isMap = kind === 'map';
+  const graph = app.graph(focus);
+  const shapes = app.shapes(focus) ?? null;
+  // What lies within a shape depends on how far its floors are moved.
+  map?.show(
+    app.entry(focus),
+    graph,
+    graph && spotlightOf(graph, focus, focusedShape(focus, shapes)),
+    graph && focusedLevel(graph, focus)
+  );
   // Keeps its size while it is covered, so that it can follow the focus.
   byId('map').classList.toggle('invisible', !isMap);
   byId('auto-zoom-mount').classList.toggle('hidden', !isMap);
@@ -263,7 +276,6 @@ function showKind(): void {
     button.classList.toggle('btn-primary', active);
     button.setAttribute('aria-pressed', String(active));
   }
-  const shapes = app.shapes(focus) ?? null;
   const { shapesShown } = app;
   // The graph has no places to draw a shape at.
   shapesSwitch.classList.toggle('hidden', !shapes || kind === 'graph');
@@ -274,12 +286,13 @@ function showKind(): void {
   const data = app.data(focus);
   diagram.show(
     kind,
-    app.graph(focus),
+    graph,
     focus,
     data.status === 'failed'
       ? t('load.stationFailed', { reason: data.reason })
       : t('load.station'),
-    drawn
+    drawn,
+    app.floors === null
   );
   // Its links carry the view.
   panel.queueRender();
@@ -318,7 +331,6 @@ function pageOf(state: PageState): TreePage {
 
 /** Everything on the page that depends on the focus. */
 function show(state: PageState): void {
-  const graph = app.graph(state);
   const { breadcrumbs } = app;
   document.title =
     state.type === 'home'
@@ -330,12 +342,6 @@ function show(state: PageState): void {
   } else {
     sheet.open('half');
   }
-  map?.show(
-    app.entry(state),
-    graph,
-    graph && spotlightOf(graph, state, focusedShape(state, app.shapes(state))),
-    graph && focusedLevel(graph, state)
-  );
   showKind();
   // After the sheet moves, so that the map knows how much of it is covered.
   if (app.cameraFollows) {

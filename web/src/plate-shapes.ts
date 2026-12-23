@@ -1,9 +1,9 @@
 /**
  * Which OSM shapes lie on which plate of the layers, and how they are drawn
- * there: a shape is on the plate whose `level_index` equals one of its OSM
- * levels, and on no other. Stairs whose two levels both have a plate, and of
+ * there: a shape is on the plate whose `level_index` equals one of its levels,
+ * which are OSM's as `floor-shift.ts` moves them, and on no other. Stairs whose two levels both have a plate, and of
  * which OSM says which way they rise, are a flight between the two instead.
- * Nothing is shifted or guessed. No DOM.
+ * No DOM.
  */
 
 import { escapeHtml } from 'gtfs-zone-web-common/util/escape-html';

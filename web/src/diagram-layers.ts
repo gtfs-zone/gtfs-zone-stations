@@ -875,6 +875,7 @@ export function layersScene(
       frame,
       rest,
       seenFrom,
+      heights,
       movers,
       gaps,
       boxIn(seen) {

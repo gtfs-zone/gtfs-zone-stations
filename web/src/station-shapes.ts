@@ -27,7 +27,9 @@ export interface StationShape {
   id: string;
   kind: ShapeKind;
   form: ShapeForm;
-  /** Every floor it is on, in OSM's numbers; empty when OSM gives none. */
+  /** Every floor it is on, as OSM numbers them; empty when it gives none. */
+  osmLevels: readonly number[];
+  /** The same floors in the feed's numbers, which all but the text goes by. */
   levels: number[];
   /**
    * The levels of its first and its last point, for stairs that OSM says join
@@ -45,6 +47,8 @@ export interface StationShapes {
   shapes: StationShape[];
   /** Those there are, in drawing order. */
   kinds: ShapeKind[];
+  /** What was added to OSM's floors to get `levels` and `ends`. */
+  shift: number;
   license: StationLicense;
 }
 
@@ -122,13 +126,15 @@ export function readShapes({ id, license, features }: OsmShapes) {
         kind === 'stairs' && !repeatOn.length
           ? endsOf(tags, levels, form)
           : undefined;
+      const floors = [...new Set([...levels, ...repeatOn])];
       return kind
         ? [
             {
               id,
               kind,
               form,
-              levels: [...new Set([...levels, ...repeatOn])],
+              osmLevels: floors,
+              levels: floors,
               ...(ends && { ends }),
               geometry,
               tags,
@@ -139,7 +145,7 @@ export function readShapes({ id, license, features }: OsmShapes) {
   );
   shapes.sort((a, b) => rankOf(a.kind) - rankOf(b.kind));
   const kinds = [...new Set(shapes.map(({ kind }) => kind))];
-  return { id, shapes, kinds, license } satisfies StationShapes;
+  return { id, shapes, kinds, shift: 0, license } satisfies StationShapes;
 }
 
 const alone = new WeakMap<StationShape, StationShapes>();

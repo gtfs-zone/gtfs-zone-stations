@@ -25,6 +25,7 @@ import {
   levelName,
   measures,
   modeName,
+  floorShift,
   shapeAbout,
   shapeName,
   sourceName,
@@ -464,6 +465,10 @@ function shapesCredit({ license }: StationShapes): string {
   return `<p class="text-xs">${OSM_CREDIT}, ${named}</p>`;
 }
 
+/** Says that OSM's floors are moved, where they are. */
+const shiftNote = ({ shift }: StationShapes): string =>
+  shift ? muted(t('shapes.shifted', { shift: floorShift(shift) })) : '';
+
 const byName = new Intl.Collator(undefined, { numeric: true });
 
 /** The small kinds first, which a reader looks for by name. */
@@ -514,6 +519,7 @@ function shapesSection(
   const body = [
     `<ul class="flex flex-wrap gap-x-4 gap-y-1 text-xs">${shapeLegendItems(shapes.kinds).join('')}</ul>`,
     muted(t('shapes.about')),
+    shiftNote(shapes),
     hasEstimates ? muted(t('shapes.estimated')) : '',
     shapesCredit(shapes),
   ].join('');
@@ -722,11 +728,11 @@ function shapePage(
   shapes: StationShapes
 ): TreePage {
   const station = graph.bundle.id;
-  const levels = [...shape.levels]
+  const levels = [...shape.osmLevels]
     .sort((a, b) => b - a)
     .flatMap((index) => {
       const label = t('shapes.osmLevel', { level: formatNumber(index) });
-      const same = levelsNumbered(graph, index);
+      const same = levelsNumbered(graph, index + shapes.shift);
       return same.length
         ? same.map((level) =>
             renderRow(href, {
@@ -752,7 +758,7 @@ function shapePage(
       {
         title: t('crumb.level'),
         body: levels.length
-          ? rowList(levels) + muted(t('shapes.levelNote'))
+          ? rowList(levels) + shiftNote(shapes) + muted(t('shapes.levelNote'))
           : muted(t('shape.noLevel')),
       },
       listSection(
@@ -832,7 +838,10 @@ function levelPage(
       ...(shapes && mapped.length
         ? [
             shapeListSection(graph.bundle.id, href, t('shapes.title'), mapped, {
-              body: muted(t('shapes.levelNote')) + shapesCredit(shapes),
+              body:
+                shiftNote(shapes) +
+                muted(t('shapes.levelNote')) +
+                shapesCredit(shapes),
             }),
           ]
         : []),

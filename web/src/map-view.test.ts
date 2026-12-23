@@ -2,6 +2,7 @@
 
 import { expect, test } from 'vitest';
 import {
+  readFloors,
   readKind,
   readShapesShown,
   readView,
@@ -62,5 +63,17 @@ test('shapes are a parameter only while they are hidden', () => {
     const params = new URLSearchParams(viewParams(null, 'layers', shown));
     expect(readShapesShown(params)).toBe(shown);
     expect(params.get('shapes')).toBe(shown ? null : 'off');
+  }
+});
+
+test('moved floors are a parameter, also when they are moved by 0', () => {
+  for (const floors of [null, 0, 1, -3, 99]) {
+    const params = new URLSearchParams(viewParams(null, 'map', true, floors));
+    expect(readFloors(params)).toBe(floors);
+    expect(params.get('floors')).toBe(floors === null ? null : String(floors));
+  }
+  expect(readFloors(new URLSearchParams('floors=-0'))).toBe(0);
+  for (const bad of ['', '1.5', 'up', '1e1', ' 1', '100', '--1']) {
+    expect(readFloors(new URLSearchParams({ floors: bad }))).toBeNull();
   }
 });
