@@ -62,8 +62,8 @@ code. They describe the design, part of which is not built.
   ways off a level) without DOM. A pathway published once per direction is one
   connection with two rows: one line on the map, both rows reachable.
 - `web/src/pages.ts` renders the panel per focus: relations first, values as
-  published, no scores and nothing to edit. Lists are web-common list boxes,
-  which draw long ones lazily.
+  published, no scores, and nothing to edit but which OSM floor is on a level.
+  Lists are web-common list boxes, which draw long ones lazily.
 - `web/src/spotlight.ts` picks what stays lit for a focus; `station-map.ts`
   passes it to the layers as feature state and dims the rest. Over 500
   pathways are drawn thin and see-through: the largest station has 11,925.
@@ -81,16 +81,19 @@ code. They describe the design, part of which is not built.
   the focus is a shape (`type=shape&shape=way%2F123`): that waits for them and
   falls back to the station. `shape-look.ts` has the colors and the credit,
   `shapes-map.ts` the map layers, under the station's, `plate-shapes.ts` which
-  plate a shape is on: equal numbers only, once the floors are moved. Stairs are a flight
-  between two plates only when OSM names two levels that both have a plate and
+  plate a shape is on: equal numbers only, once the floors have landed.
+  Stairs are a flight between two plates only when OSM names two levels that both have a plate and
   `incline` says which end is up; else they stay flat. `shapes=off` in the URL
   hides them, but for a focused one; its absence means shown.
-- `web/src/floor-shift.ts` finds the one whole number that moves a station's OSM
-  floors to the feed's (ADR 0006). `AppState.shapes` hands out the shapes already
-  moved, so compare `levels` with `level_index` and never move them again;
-  `osmLevels` is what OSM says, for text only. `floors` in the URL is the reader's
-  own number, set in the layers and dropped with the station; its absence means
-  that the rule decides. Moving the floors keeps the look of the layers.
+- `web/src/floor-match.ts` finds the feed's level for each OSM floor (ADR 0006):
+  where most of its platforms have a stop, else moved like the nearest floor that
+  was compared, with the street, 0, staying, and never in another order. It is
+  plain data in and out. `AppState.shapes` hands out the shapes already moved,
+  with the map as `floors`, so compare `levels` with `level_index` and never move
+  them again; `osmLevels` is what OSM says, for text only. `floors` in the URL has
+  only the reader's choices, made in the selects of `pages.ts` and dropped with
+  the station; its absence means that the rule decides. Another map of floors
+  keeps the look of the layers.
 - `web/src/shape-relations.ts` says which stops lie within a shape, which shapes
   touch and which of several is meant by a click: the smallest. The feed's nodes
   and pathways win over all of them. Say that a stop is within an OSM object,
@@ -162,6 +165,7 @@ code. They describe the design, part of which is not built.
   names stay literal.
 
 <!-- shared:start -->
+
 ## Shared conventions
 
 Synced from `docs/agents-shared.md` in
@@ -199,4 +203,5 @@ run `mani run sync-agents`; CI fails while this block differs from that copy.
   gtfs-zone-dev-stack (`mani run status`, `mani run sync-agents`). Sibling
   repos live under one parent directory and may be read and edited when a
   change spans repos.
+
 <!-- shared:end -->
