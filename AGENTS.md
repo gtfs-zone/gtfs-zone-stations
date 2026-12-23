@@ -81,10 +81,16 @@ code. They describe the design, part of which is not built.
   the focus is a shape (`type=shape&shape=way%2F123`): that waits for them and
   falls back to the station. `shape-look.ts` has the colors and the credit,
   `shapes-map.ts` the map layers, under the station's, `plate-shapes.ts` which
-  plate a shape is on: equal numbers only, never shifted. Stairs are a flight
+  plate a shape is on: equal numbers only, once the floors are moved. Stairs are a flight
   between two plates only when OSM names two levels that both have a plate and
   `incline` says which end is up; else they stay flat. `shapes=off` in the URL
   hides them, but for a focused one; its absence means shown.
+- `web/src/floor-shift.ts` finds the one whole number that moves a station's OSM
+  floors to the feed's (ADR 0006). `AppState.shapes` hands out the shapes already
+  moved, so compare `levels` with `level_index` and never move them again;
+  `osmLevels` is what OSM says, for text only. `floors` in the URL is the reader's
+  own number, set in the layers and dropped with the station; its absence means
+  that the rule decides. Moving the floors keeps the look of the layers.
 - `web/src/shape-relations.ts` says which stops lie within a shape, which shapes
   touch and which of several is meant by a click: the smallest. The feed's nodes
   and pathways win over all of them. Say that a stop is within an OSM object,

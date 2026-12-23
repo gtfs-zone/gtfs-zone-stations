@@ -74,12 +74,35 @@ street entrances of neighbouring buildings, and 10 m lost steps and walls.
 `;` between them, `-` for a range of whole floors. Any other value, such as
 `0,5` or `e`, gives an empty list. The raw tag is always there.
 
-The numbers are OSM's own. They are not matched to `level_index` or shifted.
-Where OSM gives a platform a level, the numbers were the same at Berlin
-Hauptbahnhof, Alexanderplatz, Park Street, South Station and Porter. At Neukölln
-the feed's -3 is OSM's -2 and its 2 is OSM's 1, which no single shift fixes.
-Many entrances and surface platforms have no level in OSM, and Universidad de
-Chile has none at all.
+The numbers in the file are OSM's own. They are not matched to `level_index`
+there: how the two relate is a guess, and the explorer makes it.
+
+### How OSM's floors meet the feed's
+
+The feed and OSM number floors on their own. In 349 of the 1,094 stations with
+shapes a platform can be compared, and in 134 of those some or all numbers
+differ. The explorer moves all of a station's OSM floors by one whole number:
+
+1. Compare: each OSM platform (`railway=platform` or `public_transport=platform`)
+   that has a level number, with the feed's stops (`location_type` empty, 0 or 4)
+   that have a position and a `level_index`, at most 8 m from it.
+2. Vote: each platform votes once for every whole number that puts it on a floor
+   with one of those stops. Most votes win.
+3. Ties: the smallest move wins, and of +n and -n the one down, -n. Without
+   anything to compare, the number is 0.
+
+- The browser works it out when the shapes are loaded. Nothing is written to the
+  data, so a better rule needs no new files.
+- It holds for every shape of the station and wherever levels are compared: the
+  plates, both ends of a flight, the stops within a shape, the links and lists
+  of levels, and what a level or a shape lights.
+- OSM's own number stays on show, and the panel says by how much it is moved.
+- The reader can move the floors in the layers. `floors=1` in the URL keeps that,
+  also as `floors=0`; without it the rule decides. It belongs to the station and
+  goes when the reader opens another.
+
+With it every compared platform is on a floor with its stops in 314 stations
+instead of 215, and in none fewer are than before.
 
 ### How the explorer shows them
 
@@ -89,15 +112,16 @@ Chile has none at all.
 - A shape can be selected, by its OSM id. The feed's nodes and pathways win over
   a shape in the same place, and a smaller shape over a larger one.
 - Its panel lists the feed's stops whose published position is within it, or at
-  most 1 m from it, on a level with the same number. It never says that a stop
+  most 1 m from it, on a level with the same number once OSM's
+  floors are moved. It never says that a stop
   and an OSM object are the same thing.
 - Only the kind, the levels and the outline are drawn. The panel shows the tags
   as published, and the tip the name or reference. A building
   part is not drawn; the 3D buildings show those.
 - On the map, a focused level fades the shapes of other levels. Shapes without a
   level stay.
-- In the layers a shape is on the plate whose `level_index` equals one of its OSM
-  levels, `repeat_on` included. Any other is on no plate.
+- In the layers a shape is on the plate whose `level_index` equals one of its
+  moved OSM levels, `repeat_on` included. Any other is on no plate.
 - Stairs mapped as a line are a flight from one plate to another when `level`
   names two levels that both have a plate, there is no `repeat_on`, and `incline`
   is `up`, `down` or a slope with a sign, which count along the way. The order in
@@ -111,8 +135,11 @@ Chile has none at all.
 
 - Good, because a feed's bundle keeps one license and does not change with OSM.
 - Good, because the rule needs no tuning by country or operator.
-- Bad, because at Neukölln the platforms are drawn one plate off from the feed's
-  platform nodes, with nothing to warn of it.
+- Bad, because one number does not fix every station: at Neukölln the feed's -3
+  is OSM's -2 and its 2 is OSM's 1, so that the underground platform is on its
+  floor and the railway's is two too low.
+- Bad, because in stations with one or two platforms to compare, one wrong level
+  or a stop above another platform is enough to move all floors.
 - Bad, because a shop beside an entrance is taken, and a platform far from the
   feed's points is not.
 - Bad, because a building with no corner within 500 m of a place is not found.
