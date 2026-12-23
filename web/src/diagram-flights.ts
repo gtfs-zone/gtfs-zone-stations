@@ -169,6 +169,30 @@ export function widthOnPath(
   return Math.min(width, Math.max(least, Math.min(...room)));
 }
 
+/** Metres: stairs that are mapped as a line are drawn at least this wide. */
+export const STAIR_WIDTH = 2.4;
+
+/**
+ * The way without a sideways end that is shorter than the stairs are wide. It
+ * joins the line to another way, and drawn as stairs it would twist them.
+ */
+export function withoutStubs(path: readonly Point[]): Point[] {
+  const line = [...path];
+  const endsInStub = (): boolean => {
+    const [a, b, c] = line.slice(-3);
+    const [dx, dy, ex, ey] = [b.x - a.x, b.y - a.y, c.x - b.x, c.y - b.y];
+    const turn = Math.atan2(dx * ey - dy * ex, dx * ex + dy * ey);
+    return Math.hypot(ex, ey) < STAIR_WIDTH && Math.abs(turn) > Math.PI / 4;
+  };
+  for (let end = 0; end < 2; end++) {
+    while (line.length > 2 && endsInStub()) {
+      line.pop();
+    }
+    line.reverse();
+  }
+  return line;
+}
+
 /** What is drawn of a run at a point; null beside it. */
 export function spotOnRun(
   { edges: [left, right] }: FlightRun,

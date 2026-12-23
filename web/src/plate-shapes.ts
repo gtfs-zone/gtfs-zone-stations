@@ -7,7 +7,12 @@
  */
 
 import { escapeHtml } from 'gtfs-zone-web-common/util/escape-html';
-import { flatSteps, widthOnPath } from './diagram-flights';
+import {
+  flatSteps,
+  STAIR_WIDTH,
+  widthOnPath,
+  withoutStubs,
+} from './diagram-flights';
 import type { Point, StationLayout } from './diagram-layout';
 import { f, tip } from './diagram-svg';
 import { floorsOn } from './floor-match';
@@ -139,7 +144,7 @@ export function shapesOnPlates(
       line.map(([lon, lat]) => toMetres(lon, lat))
     );
     if (ends && on.length === 2) {
-      const [line] = lines;
+      const line = withoutStubs(lines[0]);
       const [first, last] = ends.map((level) =>
         rows.findIndex(({ index }) => index === level)
       );
@@ -164,7 +169,8 @@ export function shapesOnPlates(
     for (const row of on) {
       const key = `${kind} ${form}`;
       const path = groups[row].get(key);
-      const ways = kind === 'stairs' && form === 'line' ? lines : [];
+      const ways =
+        kind === 'stairs' && form === 'line' ? lines.map(withoutStubs) : [];
       if (path) {
         path.d += d;
         path.ways.push(...ways);
@@ -218,7 +224,7 @@ export const treadAt = (scale: number): number =>
 
 /** Metres across stairs that are mapped as a line: a symbol, not a measure. */
 export const stairWidthAt = (scale: number, path: readonly Point[]): number =>
-  widthOnPath(path, Math.max(2.4, 4 / scale), 0.6);
+  widthOnPath(path, Math.max(STAIR_WIDTH, 4 / scale), 0.6);
 
 const metres = (value: number) => Math.round(value * 1e3) / 1e3;
 

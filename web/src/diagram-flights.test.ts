@@ -12,6 +12,7 @@ import {
   flightPieces,
   spotOnRun,
   widthOnPath,
+  withoutStubs,
 } from './diagram-flights';
 import type { Point } from './diagram-layout';
 
@@ -208,6 +209,15 @@ test('the runs of a flight are drawn from the lowest up, either way', () => {
     const [{ runs }] = flightPieces(HOOKED, ends, heights, 2, 0.5);
     const lows = runs.map(({ face }) => Math.min(...face.map(({ z }) => z)));
     expect(lows).toEqual([...lows].sort((a, b) => a - b));
+  }
+});
+
+test('a short sideways end is not drawn as stairs, a longer turn is', () => {
+  expect(withoutStubs(HOOKED)).toEqual(HOOKED.slice(0, -1));
+  const reversed = [...HOOKED].reverse();
+  expect(withoutStubs(reversed)).toEqual(reversed.slice(1));
+  for (const [, path] of PATHS.filter(([, each]) => each !== HOOKED)) {
+    expect(withoutStubs(path)).toEqual(path);
   }
 });
 
