@@ -58,13 +58,18 @@ code. They describe the design, part of which is not built.
   and URL are all derived from it in `show` in `main.ts`: add no second
   selection variable. The map view is the `map` parameter beside it, replaced
   in the history entry and never pushed.
-- `web/src/station-graph.ts` relates a bundle's rows (neighbours, directions,
-  ways off a level) without DOM. A pathway published once per direction is one
-  connection with two rows: one line on the map, both rows reachable.
+- What draws a station as layers or as a graph, relates its rows, and matches
+  OSM's floors and shapes to them is in web-common, `gtfs/station/`: its README
+  has the rules (Station diagram), and a change to them goes there. The app has
+  the bundle, the focus, the URL, the panel and the map. `published-station.ts`
+  adds to web-common's graph and shapes what only the dataset has: the bundle and
+  the license.
+- web-common names what is in focus as a `StationFocus`; `focusIn` and `stateOf`
+  in `page-state.ts` turn a page state into one and back, and nothing else does.
 - `web/src/pages.ts` renders the panel per focus: relations first, values as
   published, no scores, and nothing to edit but which OSM floor is on a level.
   Lists are web-common list boxes, which draw long ones lazily.
-- `web/src/spotlight.ts` picks what stays lit for a focus; `station-map.ts`
+- web-common's `spotlight.ts` picks what stays lit for a focus; `station-map.ts`
   passes it to the layers as feature state and dims the rest. Over 500
   pathways are drawn thin and see-through: the largest station has 11,925.
 - Every station is a point in one circle layer, not clustered.
@@ -73,71 +78,23 @@ code. They describe the design, part of which is not built.
   source added. A tile merges all buildings of one height into one feature, so
   a single building cannot be styled. 5 m is the tiles' default for an unknown
   height. 3D is on exactly while `map` has `/bearing/pitch` after zoom/lat/lon.
-- `web/src/station-catalog.ts` is the data client. It stays free of imports and
-  DOM, because it moves to web-common.
-- `web/src/station-shapes.ts` reduces the OSM shapes to a kind, levels and an
-  outline; tags go to the panel and the tips, never into the map's features.
-  `AppState` loads them after the bundle and a failure is only logged, unless
-  the focus is a shape (`type=shape&shape=way%2F123`): that waits for them and
-  falls back to the station. `shape-look.ts` has the colors and the credit,
-  `shapes-map.ts` the map layers, under the station's, `plate-shapes.ts` which
-  plate a shape is on: equal numbers only, once the floors have landed.
-  Stairs are a flight between two plates only when OSM names two levels that both have a plate and
-  `incline` says which end is up; else they stay flat. `shapes=off` in the URL
-  hides them, but for a focused one; its absence means shown.
-- `web/src/floor-match.ts` finds the feed's level for each OSM floor (ADR 0006):
-  where most of its platforms have a stop, else moved like the nearest floor that
-  was compared, with the street, 0, staying, and never in another order. It is
-  plain data in and out. `AppState.shapes` hands out the shapes already moved,
-  with the map as `floors`, so compare `levels` with `level_index` and never move
-  them again; `osmLevels` is what OSM says, for text only. `floors` in the URL has
-  only the reader's choices, made in the selects of `pages.ts` and dropped with
-  the station; its absence means that the rule decides. Another map of floors
-  keeps the look of the layers.
-- `web/src/shape-relations.ts` says which stops lie within a shape, which shapes
-  touch and which of several is meant by a click: the smallest. The feed's nodes
-  and pathways win over all of them. Say that a stop is within an OSM object,
-  never that the two are the same.
-- `web/src/diagram-layout.ts` places a station's nodes (metres, a row per
-  `level_index`, groups joined by walkways, which are our own construct) for
-  the two diagrams that can take the map's place: `diagram-layers.ts` and
-  `diagram-graph.ts` build SVG strings without a DOM, `diagram-view.ts` holds
-  the pane, zoom, orbit and clicks, `diagram-look.ts` where a drawing starts.
-  All but `diagram-view.ts` take plain data and touch no page, no URL and no
-  data file, so that another app can use them; of those only
-  `diagram-gestures.ts` listens to the DOM, and tells a `Steered` what to do. The
-  `view` parameter (`map-view.ts`, `AppState.kind`) says which one shows; the
-  selection stays the page state.
-- The layers are a parallel projection of metres (`diagram-camera.ts`), stacked
-  by `diagram-stack.ts`. The reader is always above, so drawing the plates from
-  the lowest up is right from any side; what stands between two plates is cut at
-  each plate it passes and sorted by nearness in its `data-gap` group. What moves
-  with the orbit is a `Mover`, set on the elements with its `data-mover`, so a
-  drag builds no new drawing; labels are placed again when it ends. What the
-  pointer finds of a shape or a flight shares the mover of its drawing, so that
-  it is where the shape is during a drag and costs no projection of its own.
-- `diagram-pivot.ts` picks what the layers turn around, once for each drag, and
-  that spot stays fixed on the screen: what is under the pointer, else the part
-  of a plate in sight nearest the pane's middle; for the compass and keys the
-  focus, else the station's middle, if in sight. Only buttons and keys move an
-  untouched view to keep all of the station in it, never a drag.
-- `diagram-zoom.ts` zooms both diagrams as MapLibre does the map: its numbers are
-  MapLibre's own, so check them against `scroll_zoom.ts` there after an update.
-  With `prefers-reduced-motion` each zoom is there in one frame, the wheel's too.
-- `diagram-flights.ts` draws all stairs that are mapped as a line. Steps are
-  square to the way and turn only around a bend, up to the line that halves its
-  angle, so that each is level and ends on the outline. The width is a symbol: a
-  bend without room for it makes all of the stairs narrower. No landing is drawn,
-  since none is published.
-- In the graph every node is named or counted. A box names the focus and what
-  connects to it and counts the rest in "+N more"; a click on a box lists all
-  of it. The opened boxes are `expanded` in `DiagramView`: how the drawing is
-  looked at, not a selection, and forgotten with the station.
-- Never cut the end of a name, which often tells it from the next one:
-  `diagram-text.ts` wraps, or drops the middle where there is no room. The
-  focus and its neighbours are always named and complete; in the layers any
-  other name that has no room, also of a node within a focused shape, is left
-  out until the reader zooms in.
+- `web/src/station-catalog.ts` is the data client. It stays free of DOM and
+  imports only types of web-common, because it moves there.
+- `AppState` loads the OSM shapes after the bundle and a failure is only logged,
+  unless the focus is a shape (`type=shape&shape=way%2F123`): that waits for them
+  and falls back to the station. Their tags go to the panel and the tips, never
+  into the map's features. `shapes-map.ts` has the map layers, under the
+  station's. `shapes=off` in the URL hides them, but for a focused one; its
+  absence means shown.
+- `AppState.shapes` hands out the shapes already moved to the feed's levels
+  (ADR 0006), with the map as `floors`, so compare `levels` with `level_index` and
+  never move them again; `osmLevels` is what OSM says, for text only. `floors` in
+  the URL has only the reader's choices, made in the selects of `pages.ts` and
+  dropped with the station; its absence means that the rule decides. Another map
+  of floors keeps the look of the layers.
+- `DiagramView` takes the map's place while the `view` parameter (`map-view.ts`,
+  `AppState.kind`) says so; the selection stays the page state. Its `key` is the
+  bundle id, since two feeds can have the same `stop_id`.
 - A click on empty space goes one step up in all three views (`stateAbove` in
   `page-state.ts`): from a thing to its station, from the station home.
 - `vite.config.ts` (`stationData`) serves the data folder at `data/`:
