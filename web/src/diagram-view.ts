@@ -30,9 +30,10 @@ import {
 import { orbitMark, type Palette, type Scene } from './diagram-svg';
 import { t } from './i18n/messages';
 import type { ViewKind } from './map-view';
-import type { PageState } from './page-state';
+import { focusedShape, type PageState } from './page-state';
 import { shapesOnPlates, type PlateShapes } from './plate-shapes';
 import { OSM_CREDIT } from './shape-look';
+import { stopsWithin } from './shape-relations';
 import type { StationGraph } from './station-graph';
 import type { StationShapes } from './station-shapes';
 
@@ -40,6 +41,7 @@ export interface DiagramOptions {
   onNode: (stopId: string) => void;
   onPathway: (pathwayId: string) => void;
   onLevel: (levelId: string) => void;
+  onShape: (shapeId: string) => void;
   onEmpty: () => void;
 }
 
@@ -71,7 +73,8 @@ const ARROWS: Record<string, [turn: number, tilt: number]> = {
   ArrowDown: [0, KEY_TILT],
 };
 
-const THINGS = '[data-node], [data-pathway], [data-level], [data-box]';
+const THINGS =
+  '[data-node], [data-pathway], [data-level], [data-box], [data-shape]';
 
 const button = (action: string, label: string, path: string, only = '') =>
   `<button type="button" class="btn btn-sm btn-square btn-ghost ${only}" data-act="${action}" title="${escapeHtml(label)}" aria-label="${escapeHtml(label)}">` +
@@ -277,6 +280,7 @@ export class DiagramView {
       this.notice.textContent = t('diagram.empty');
     }
     const shapes = this.plateShapes(layout);
+    const shape = focusedShape(this.state, this.shapes);
     this.scene =
       this.kind === 'layers'
         ? layersScene(this.graph, layout, this.state, {
@@ -286,11 +290,16 @@ export class DiagramView {
             gap: Number(this.slider.value),
             zoom: this.look.zoom,
             shapes,
+            shape,
           })
         : graphScene(this.graph, layout, this.state, {
             ...pane,
             palette: PALETTE,
             expanded: this.expanded,
+            // It is not in the graph itself, which without a node to light
+            // would only be dimmed.
+            shape:
+              shape && stopsWithin(this.graph, shape).length ? shape : null,
           });
     const focused = this.svg.contains(document.activeElement)
       ? keyOf(document.activeElement)
@@ -705,7 +714,7 @@ export class DiagramView {
 
   /** @param repeated the second click of a double click, or a later one */
   private choose(target: Element, repeated = false): void {
-    const { node, pathway, level, box } =
+    const { node, pathway, level, box, shape } =
       target.closest<SVGElement>(THINGS)?.dataset ?? {};
     if (node !== undefined) {
       this.options.onNode(node);
@@ -715,6 +724,8 @@ export class DiagramView {
       this.options.onLevel(level);
     } else if (box !== undefined) {
       this.toggleBox(box);
+    } else if (shape !== undefined) {
+      this.options.onShape(shape);
     } else if (!repeated) {
       this.options.onEmpty();
     }

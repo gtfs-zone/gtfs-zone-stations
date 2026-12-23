@@ -51,10 +51,16 @@ import {
   stationPage,
   thingPage,
 } from './pages';
-import { stateAbove, stopState, type PageState } from './page-state';
+import {
+  focusedShape,
+  stateAbove,
+  stopState,
+  type PageState,
+} from './page-state';
 import { focusedLevel, spotlightOf } from './spotlight';
 import { StationCatalog, type StationEntry } from './station-catalog';
 import { StationMap } from './station-map';
+import { drawnShapes } from './station-shapes';
 import { searchGroups, stationEntries } from './search-groups';
 
 /** A folded map. */
@@ -103,13 +109,25 @@ const app = new AppState(loader, {
   onShapes: () => showKind(),
   onFocusChange: (state) => show(state),
   onStateChange: () => {},
-  onMissing: (id, { type }) =>
+  onMissing: (id, { type }, failed) =>
     notify.warning(
-      t(type === 'home' ? 'load.unknownStation' : 'load.unknownThing', { id })
+      t(
+        type === 'home'
+          ? 'load.unknownStation'
+          : failed
+            ? 'load.shapesFailed'
+            : 'load.unknownThing',
+        { id }
+      )
     ),
 });
 app.pages.setBreadcrumbBuilder((state) =>
-  breadcrumbsOf(state, app.entry(state), app.graph(state))
+  breadcrumbsOf(
+    state,
+    app.entry(state),
+    app.graph(state),
+    focusedShape(state, app.shapes(state))
+  )
 );
 
 const openStop = (id: string) => {
@@ -125,6 +143,12 @@ const openPathway = (pathway_id: string) => {
     app.setFocus({ type: 'pathway', station: focus.station, pathway_id });
   }
 };
+const openShape = (shape_id: string) => {
+  const { focus } = app;
+  if (focus.type !== 'home') {
+    app.setFocus({ type: 'shape', station: focus.station, shape_id });
+  }
+};
 
 const goUp = () => app.setFocus(stateAbove(app.focus));
 
@@ -138,6 +162,7 @@ try {
     onStation: (station) => app.setFocus({ type: 'station', station }),
     onStop: openStop,
     onPathway: openPathway,
+    onShape: openShape,
     onEmpty: goUp,
     onView: (view) => {
       syncBuildings(Boolean(view.tilt));
@@ -153,6 +178,7 @@ try {
 const diagram = new DiagramView(byId('diagram'), {
   onNode: openStop,
   onPathway: openPathway,
+  onShape: openShape,
   onLevel: (level_id) => {
     const { focus } = app;
     if (focus.type !== 'home') {
@@ -237,13 +263,13 @@ function showKind(): void {
     button.classList.toggle('btn-primary', active);
     button.setAttribute('aria-pressed', String(active));
   }
-  const shapes = app.shapes(focus);
+  const shapes = app.shapes(focus) ?? null;
   const { shapesShown } = app;
   // The graph has no places to draw a shape at.
   shapesSwitch.classList.toggle('hidden', !shapes || kind === 'graph');
   shapesSwitch.classList.toggle('btn-primary', shapesShown);
   shapesSwitch.setAttribute('aria-pressed', String(shapesShown));
-  const drawn = shapesShown ? shapes : null;
+  const drawn = drawnShapes(shapes, shapesShown, focusedShape(focus, shapes));
   map?.setShapes(drawn);
   const data = app.data(focus);
   diagram.show(
@@ -266,7 +292,8 @@ function pageOf(state: PageState): TreePage {
   }
   const data = app.data(state);
   const graph = data.status === 'loaded' ? data.graph : null;
-  const thing = graph && thingPage(graph, href, state);
+  const shapes = app.shapes(state);
+  const thing = graph && thingPage(graph, href, state, shapes);
   if (thing) {
     return thing;
   }
@@ -280,8 +307,9 @@ function pageOf(state: PageState): TreePage {
         ]
       : data.status === 'loading'
         ? [noticeSection(t('load.station'))]
-        : [];
-  const shapes = app.shapes(state);
+        : state.type === 'shape'
+          ? [noticeSection(t('load.shape', { id: state.shape_id }))]
+          : [];
   return stationPage(entry, catalog.bundleUrl(entry), graph, href, {
     notice,
     shapes: shapes && { ...shapes, url: catalog.shapesUrl(entry) },
@@ -305,7 +333,7 @@ function show(state: PageState): void {
   map?.show(
     app.entry(state),
     graph,
-    graph && spotlightOf(graph, state),
+    graph && spotlightOf(graph, state, focusedShape(state, app.shapes(state))),
     graph && focusedLevel(graph, state)
   );
   showKind();

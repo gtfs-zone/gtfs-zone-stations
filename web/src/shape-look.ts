@@ -61,11 +61,14 @@ function sampleMarkup(kind: ShapeKind): string {
   }
 }
 
+export const shapeSample = (kind: ShapeKind): string =>
+  `<svg class="size-5 shrink-0" viewBox="-10 -10 20 20" aria-hidden="true">${sampleMarkup(kind)}</svg>`;
+
 /** Items of a legend for the kinds there are. */
 export function shapeLegendItems(kinds: readonly ShapeKind[]): string[] {
   return kinds.map(
     (kind) =>
-      `<li class="flex items-center gap-1.5"><svg class="size-5 shrink-0" viewBox="-10 -10 20 20" aria-hidden="true">${sampleMarkup(kind)}</svg>${escapeHtml(t(`shape.${kind}`))}</li>`
+      `<li class="flex items-center gap-1.5">${shapeSample(kind)}${escapeHtml(t(`shape.${kind}`))}</li>`
   );
 }
 

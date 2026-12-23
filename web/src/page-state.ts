@@ -10,6 +10,7 @@ import {
 } from 'gtfs-zone-web-common/ui/page-state-schema';
 import type { StopRow } from './station-catalog';
 import type { StationGraph } from './station-graph';
+import type { StationShape, StationShapes } from './station-shapes';
 
 type PageLocation =
   | { type: 'home' }
@@ -18,7 +19,9 @@ type PageLocation =
   /** A stop of any `location_type` inside the station. */
   | { type: 'node'; station: string; stop_id: string }
   | { type: 'pathway'; station: string; pathway_id: string }
-  | { type: 'level'; station: string; level_id: string };
+  | { type: 'level'; station: string; level_id: string }
+  /** An OSM element at the station, as way/123. */
+  | { type: 'shape'; station: string; shape_id: string };
 
 /** No modal lives in the hash. */
 export type PageState = WithModal<PageLocation, never>;
@@ -29,10 +32,11 @@ export const pageStateCodec = createPageStateCodec<PageLocation, never>({
     node: { station: 'station', stop_id: 'stop' },
     pathway: { station: 'station', pathway_id: 'pathway' },
     level: { station: 'station', level_id: 'level' },
+    shape: { station: 'station', shape_id: 'shape' },
   },
   modals: {},
   typeParam: 'type',
-  untypedPages: ['node', 'pathway', 'level', 'station'],
+  untypedPages: ['node', 'pathway', 'level', 'shape', 'station'],
 });
 
 /** The state that shows a stop: the station's own row is the station. */
@@ -41,6 +45,16 @@ export function stopState(graph: StationGraph, stop: StopRow): PageState {
   return stop.stop_id === graph.station.stop_id
     ? { type: 'station', station }
     : { type: 'node', station, stop_id: stop.stop_id };
+}
+
+/** The shape in focus; null while it is not loaded, and for other states. */
+export function focusedShape(
+  state: PageState,
+  shapes: StationShapes | null | undefined
+): StationShape | null {
+  return state.type === 'shape'
+    ? (shapes?.shapes.find(({ id }) => id === state.shape_id) ?? null)
+    : null;
 }
 
 /** Where a click on empty space leads: from a thing to its station, then home. */
@@ -58,12 +72,14 @@ interface Resolved {
 
 /**
  * The state itself, or its nearest parent that exists. Without a graph the
- * station's rows are not loaded, and what is in it is taken at its word.
+ * station's rows are not loaded, and what is in it is taken at its word; so is
+ * a shape while `shapes` is undefined. Null says that there are none.
  */
 export function resolveState(
   state: PageState,
   hasStation: (id: string) => boolean,
-  graph: StationGraph | null
+  graph: StationGraph | null,
+  shapes?: StationShapes | null
 ): Resolved {
   if (state.type === 'home') {
     return { state, missing: null };
@@ -91,5 +107,9 @@ export function resolveState(
       return graph.levels.has(state.level_id)
         ? { state, missing: null }
         : { state: parent, missing: state.level_id };
+    case 'shape':
+      return shapes === undefined || focusedShape(state, shapes)
+        ? { state, missing: null }
+        : { state: parent, missing: state.shape_id };
   }
 }

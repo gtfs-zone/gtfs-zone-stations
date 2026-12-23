@@ -188,7 +188,7 @@ const layout = layoutStation(graph);
 
 function sceneOf(orbit: Orbit | null) {
   const shapes: PlateShapes = {
-    plates: layout.rows.map(() => ({ paths: [], reached: [] })),
+    plates: layout.rows.map(() => ({ paths: [], hits: [], reached: [] })),
     flights: [
       {
         line: [

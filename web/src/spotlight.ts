@@ -8,15 +8,26 @@ import {
   type Connection,
   type StationGraph,
 } from './station-graph';
+import { stopsWithin } from './shape-relations';
+import type { StationShape } from './station-shapes';
 
 export interface Spotlight {
   /** The focused stop, the station's own included. */
   node: string | null;
   /** The focused pathway, by the id of the row that is drawn. */
   pathway: string | null;
+  /** The focused OSM shape. */
+  shape: string | null;
   /** The focus and its neighbours; null when nothing is dimmed. */
   lit: { nodes: ReadonlySet<string>; pathways: ReadonlySet<string> } | null;
 }
+
+export const NO_SPOTLIGHT: Spotlight = {
+  node: null,
+  pathway: null,
+  shape: null,
+  lit: null,
+};
 
 const drawnIds = (connections: readonly Connection[]) =>
   new Set(connections.map(({ row }) => row.pathway_id));
@@ -35,20 +46,25 @@ export function focusedLevel(
   return levelIndex(graph.levels.get(id ?? ''));
 }
 
-export function spotlightOf(graph: StationGraph, state: PageState): Spotlight {
+/** @param shape the shape in focus, once it is loaded */
+export function spotlightOf(
+  graph: StationGraph,
+  state: PageState,
+  shape: StationShape | null = null
+): Spotlight {
   switch (state.type) {
     case 'home':
-      return { node: null, pathway: null, lit: null };
+      return NO_SPOTLIGHT;
     case 'station':
-      return { node: graph.station.stop_id, pathway: null, lit: null };
+      return { ...NO_SPOTLIGHT, node: graph.station.stop_id };
     case 'node': {
       const { stop_id: id } = state;
       const links = linksOf(graph, id);
       const stop = graph.stops.get(id);
       const parent = stop && parentOf(graph, stop);
       return {
+        ...NO_SPOTLIGHT,
         node: id,
-        pathway: null,
         lit: {
           nodes: new Set([
             id,
@@ -64,7 +80,7 @@ export function spotlightOf(graph: StationGraph, state: PageState): Spotlight {
       const connection = graph.pathways.get(state.pathway_id);
       const row = connection?.row;
       return {
-        node: null,
+        ...NO_SPOTLIGHT,
         pathway: row?.pathway_id ?? null,
         lit: {
           nodes: new Set(row ? [row.from_stop_id, row.to_stop_id] : []),
@@ -79,8 +95,7 @@ export function spotlightOf(graph: StationGraph, state: PageState): Spotlight {
           .map(({ stop_id }) => stop_id)
       );
       return {
-        node: null,
-        pathway: null,
+        ...NO_SPOTLIGHT,
         lit: {
           nodes,
           // Either end is enough, so that the stairs off the level stay lit.
@@ -93,5 +108,18 @@ export function spotlightOf(graph: StationGraph, state: PageState): Spotlight {
         },
       };
     }
+    case 'shape':
+      return shape
+        ? {
+            ...NO_SPOTLIGHT,
+            shape: shape.id,
+            lit: {
+              nodes: new Set(
+                stopsWithin(graph, shape).map(({ stop_id }) => stop_id)
+              ),
+              pathways: new Set(),
+            },
+          }
+        : NO_SPOTLIGHT;
   }
 }

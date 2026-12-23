@@ -15,6 +15,40 @@
   cursor: pointer;
 }
 
+/* Unseen until the pointer is over it or it has the focus. */
+#diagram .shape-hit {
+  fill: var(--color-primary);
+  fill-opacity: 0;
+  fill-rule: evenodd;
+  stroke: var(--color-primary);
+  stroke-opacity: 0;
+  stroke-width: 2.5;
+  cursor: pointer;
+  pointer-events: all;
+}
+
+#diagram .shape-hit:is([data-form='line'], [data-form='point']) {
+  fill: none;
+  stroke-width: 11;
+  stroke-linecap: square;
+  pointer-events: stroke;
+}
+
+#diagram .shape-hit[data-form='point'] {
+  stroke-width: 17;
+}
+
+#diagram .shape-hit:hover {
+  fill-opacity: 0.25;
+  stroke-opacity: 0.6;
+}
+
+#diagram .shape-hit.is-focused {
+  pointer-events: none;
+  fill-opacity: 0.35;
+  stroke-opacity: 0.9;
+}
+
 #diagram svg [tabindex]:focus {
   outline: none;
 }

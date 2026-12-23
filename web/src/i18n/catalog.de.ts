@@ -14,9 +14,12 @@ export const de: Translation<typeof en> = {
   'load.indexFailed': 'Der Stationsindex konnte nicht geladen werden: {reason}',
   'load.stationFailed': 'Diese Station konnte nicht geladen werden: {reason}',
   'load.station': 'Station wird geladen',
+  'load.shape': '{id} wird aus OpenStreetMap geladen',
   'load.retry': 'Erneut versuchen',
   'load.unknownStation': 'Keine Station mit der ID {id}',
   'load.unknownThing': 'Diese Station enthält nichts mit der ID {id}',
+  'load.shapesFailed':
+    'Die Daten aus OpenStreetMap konnten nicht geladen werden, daher lässt sich {id} nicht zeigen',
   'load.downloadFailed':
     'Die Station konnte nicht heruntergeladen werden: {reason}',
 
@@ -27,6 +30,7 @@ export const de: Translation<typeof en> = {
   'crumb.allStations': 'Alle Stationen',
   'crumb.pathway': 'Weg',
   'crumb.level': 'Ebene',
+  'crumb.shape': 'OpenStreetMap-Objekt',
 
   'home.title': 'Stationen von innen',
   'home.intro':
@@ -140,10 +144,25 @@ export const de: Translation<typeof en> = {
   'shapes.toggleTitle': 'Zeigen, was OpenStreetMap hier kartiert hat',
   'shapes.title': 'Formen aus OpenStreetMap',
   'shapes.about':
-    'Gezeichnet, wo OpenStreetMap sie hat, auf der Karte und in den Ebenen. Sie sind Hintergrund: Auswählen lassen sich nur die Knoten und Wege der Quelle.',
+    'Gezeichnet, wo OpenStreetMap sie hat, auf der Karte und in den Ebenen. Eine Auswahl zeigt ihre Tags und die Knoten darin.',
   'shapes.estimated':
     'Formen liegen, wo OpenStreetMap sie kartiert; Knoten mit geschätzter Lage nicht, daher müssen beide nicht zusammenpassen.',
   'shapes.download': 'Formen herunterladen ({license})',
+  'shapes.openOsm': '{id} auf openstreetmap.org',
+  'shapes.noTouching':
+    'Es hat mit keiner anderen Form auf seiner Ebene einen Punkt gemeinsam.',
+  'shapes.touching': 'OSM-Formen, die es berührt',
+  'shapes.withinUnknown':
+    'OpenStreetMap nennt keine Ebene, daher ist nicht zu sagen, welche Knoten darin liegen.',
+  'shapes.noNodesWithin':
+    'Kein Knoten hat seine veröffentlichte Lage hier, auf einer Ebene mit derselben Nummer.',
+  'shapes.withinNote':
+    'Ihre veröffentlichte Lage ist darin oder höchstens {metres} m davon entfernt, auf einer Ebene mit derselben Nummer. Das macht sie nicht zum selben Objekt.',
+  'shapes.nodesWithin': 'GTFS-Knoten darin',
+  'shapes.levelNote':
+    'Nur über gleiche Nummern zugeordnet. Feed und OpenStreetMap nummerieren ihre Ebenen selbst; dieselbe Nummer kann ein anderes Geschoss sein.',
+  'shapes.levelUnmatched': 'Der Feed hat keine Ebene mit dieser Nummer.',
+  'shapes.osmLevel': 'OSM-Ebene {level}',
   'shape.building': 'Gebäude',
   'shape.area': 'Geschoss oder Halle',
   'shape.corridor': 'Gang oder Fußweg',
@@ -153,6 +172,8 @@ export const de: Translation<typeof en> = {
   'shape.stairs': 'Treppe oder Rolltreppe',
   'shape.elevator': 'Aufzug',
   'shape.entrance': 'Eingang oder Tür',
+  'shape.noLevel': 'Keine Ebene in OpenStreetMap',
+  'shape.levels': 'OSM-Ebene {levels}',
 
   'row.published': 'Wie veröffentlicht',
 };

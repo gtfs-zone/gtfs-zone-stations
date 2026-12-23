@@ -4,6 +4,7 @@
  */
 
 import { expect, test } from 'vitest';
+import centralFile from '../../fixtures/published/gtfs/f-0000000001/8cb6279a8e1b12a9677497cc5c71e903.json';
 import deep from '../../fixtures/published/gtfs/f-0000000001/74611c1d6455b534323a21f8133a6f43.json';
 import index from '../../fixtures/published/index.json';
 import shapesFile from '../../fixtures/published/osm-shapes/gtfs/f-0000000001/8cb6279a8e1b12a9677497cc5c71e903.json';
@@ -159,4 +160,67 @@ test('shapes come with their license, their credit and a download', () => {
   expect(html).toContain('https://www.openstreetmap.org/copyright');
   const without = markup(stationPage(entry, 'x.json', graph, href));
   expect(without).not.toMatch(/ODbL|openstreetmap/i);
+});
+
+const central = buildGraph(centralFile as unknown as StationBundle);
+const mapped = shapesFile as unknown as OsmShapes;
+
+test('a shape links the levels with its number and the nodes within it', () => {
+  const page = thingPage(
+    central,
+    href,
+    { type: 'shape', station: central.bundle.id, shape_id: 'relation/201' },
+    readShapes(mapped)
+  );
+  const html = markup(page);
+  expect(page?.title).toBe('Platform 1');
+  expect(html).toContain('central-platforms');
+  expect(html).not.toContain('central-street');
+  expect(html).toContain('title="central-1"');
+  expect(html).not.toContain('title="central-2"');
+  // Its edge is a line of its own, along the same corners.
+  expect(html).toContain('title="way/105"');
+  expect(html).toContain('href="https://www.openstreetmap.org/relation/201"');
+  expect(html).toContain('ODbL-1.0');
+  expect(html).toContain('That does not make them the same thing');
+});
+
+test('a station lists all its shapes, a level those with its number', () => {
+  const station = central.bundle.id;
+  const shapes = { ...readShapes(mapped), url: 'x.json' };
+  const count = (html: string) => html.match(/title="(way|node|rel)/g)?.length;
+  expect(
+    count(markup(stationPage(entry, 'x.json', central, href, { shapes })))
+  ).toBe(shapes.shapes.length);
+  const level: PageState = {
+    type: 'level',
+    station,
+    level_id: 'central-platforms',
+  };
+  // The room is there by its repeat_on.
+  expect(count(markup(thingPage(central, href, level, shapes)))).toBe(4);
+});
+
+test('the tags of a shape stay text', () => {
+  const [feature] = mapped.features;
+  const shapes = readShapes({
+    ...mapped,
+    features: [
+      {
+        ...feature,
+        id: `way/1${hostile}`,
+        properties: { levels: [], tags: { name: hostile, ref: hostile } },
+      },
+    ],
+  });
+  const html = markup(
+    thingPage(
+      central,
+      href,
+      { type: 'shape', station: '', shape_id: `way/1${hostile}` },
+      shapes
+    )
+  );
+  expect(html).toContain('&lt;img');
+  expect(html).not.toContain('<img');
 });

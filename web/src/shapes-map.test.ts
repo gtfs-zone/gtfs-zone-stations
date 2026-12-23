@@ -1,6 +1,6 @@
 /**
  * The OSM shapes are layers MapLibre accepts on any ground; a focused floor
- * fades the shapes of other floors and no others; and they lie over the 3D
+ * fades the shapes of other floors and no others, a focused shape all others; and they lie over the 3D
  * buildings and under names and the station (docs/adr/0006).
  */
 
@@ -36,10 +36,12 @@ test.each(grounds)('the layers are valid on %s ground', (ground) => {
       sources: {
         'osm-shapes': { type: 'geojson', data: shapeFeatures(shapes) },
       },
-      layers: shapeLayers(ground, level) as LayerSpecification[],
+      layers: shapeLayers(ground, level, '#3b82f6') as LayerSpecification[],
     };
     expect(validateStyleMin(style)).toEqual([]);
-    const used = JSON.stringify(style.layers).match(/osm-shapes-\w+-\w+/g)!;
+    const used = JSON.stringify(style.layers).match(
+      /osm-shapes-\w+-(light|dark|image)/g
+    )!;
     expect(new Set(used)).toEqual(new Set(names));
   }
   for (const [, { width, height, data }] of shapeImages(ground)) {
@@ -47,14 +49,20 @@ test.each(grounds)('the layers are valid on %s ground', (ground) => {
   }
 });
 
-function opacityAt(level: number | null, levels: number[]): number {
-  const [, , value] = shapeOpacities(level).find(
+function opacityAt(
+  level: number | null,
+  levels: number[],
+  focused: string | null = null
+): number {
+  const [, , value] = shapeOpacities(level, focused).find(
     ([layer]) => layer === SHAPES_FILL_LAYER
   )!;
   const { features } = shapeFeatures({
     ...shapes,
     shapes: [
       {
+        id: 'way/1',
+        tags: {},
         kind: 'platform',
         form: 'point',
         levels,
@@ -86,6 +94,13 @@ test('a focused floor fades the shapes of other floors only', () => {
   }
 });
 
+test('a focused shape fades every other, on any floor', () => {
+  const full = opacityAt(null, [-1]);
+  expect(opacityAt(null, [-1], 'way/1')).toBe(full);
+  expect(opacityAt(null, [-1], 'way/2')).toBeLessThan(full / 4);
+  expect(opacityAt(null, [], 'way/2')).toBeLessThan(full / 4);
+});
+
 test('no text of a tag reaches the map', () => {
   const [feature] = central.features;
   const evil = '<img src=x onerror=alert(1)>';
@@ -107,7 +122,7 @@ test('buildings that are turned on later go under the shapes', () => {
   const names = layer('names', 'symbol', { 'text-field': 'x' });
   const style = [
     layer('road', 'line'),
-    ...(shapeLayers('light', null) as LayerSpecification[]),
+    ...(shapeLayers('light', null, '#3b82f6') as LayerSpecification[]),
     names,
     layer('station-points', 'circle'),
   ];

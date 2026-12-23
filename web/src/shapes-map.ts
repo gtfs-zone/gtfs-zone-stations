@@ -1,6 +1,6 @@
 /**
  * The OSM shapes on the map, as quiet layers under the station's nodes and
- * pathways. No layer of theirs answers a click.
+ * pathways, with the hovered and the focused one marked in the accent color.
  */
 
 import type {
@@ -25,7 +25,7 @@ import {
   type StationShapes,
 } from './station-shapes';
 
-const SOURCE = 'osm-shapes';
+export const SHAPES_SOURCE = 'osm-shapes';
 /** The lowest of the layers. */
 export const SHAPES_FILL_LAYER = 'osm-shapes-fill';
 const HATCH_LAYER = 'osm-shapes-hatch';
@@ -33,6 +33,25 @@ const LINE_LAYER = 'osm-shapes-line';
 const PATH_LAYER = 'osm-shapes-path';
 const STAIRS_LAYER = 'osm-shapes-stairs';
 const MARK_LAYER = 'osm-shapes-mark';
+const HALO_FILL_LAYER = 'osm-shapes-halo-fill';
+const HALO_LINE_LAYER = 'osm-shapes-halo-line';
+const HALO_MARK_LAYER = 'osm-shapes-halo-mark';
+
+/** The layers that a pointer finds a shape in. */
+export const SHAPE_HIT_LAYERS = [
+  SHAPES_FILL_LAYER,
+  LINE_LAYER,
+  PATH_LAYER,
+  STAIRS_LAYER,
+  MARK_LAYER,
+];
+
+/** Every color that is the theme's accent. */
+const ACCENTS = [
+  [HALO_FILL_LAYER, 'fill-color'],
+  [HALO_LINE_LAYER, 'line-color'],
+  [HALO_MARK_LAYER, 'circle-color'],
+] as const;
 
 const FROM_ZOOM = 14;
 const MARKS_FROM_ZOOM = 16;
@@ -53,10 +72,10 @@ export function shapeFeatures({
 }: StationShapes): GeoJSON.FeatureCollection {
   return {
     type: 'FeatureCollection',
-    features: shapes.map(({ kind, form, levels, geometry }) => ({
+    features: shapes.map(({ id, kind, form, levels, geometry }) => ({
       type: 'Feature',
       geometry,
-      properties: { kind, form, floors: levels.map(floorKey).join('') },
+      properties: { id, kind, form, floors: levels.map(floorKey).join('') },
     })),
   };
 }
@@ -69,32 +88,37 @@ const byKind = (value: (kind: ShapeKind) => string | number) =>
     value('room'),
   ] as unknown as ExpressionSpecification;
 
-/** Shapes of the floor and those without any stay; the others fade. */
-function onFloor(
+/**
+ * Beside a focused shape every other fades; on a focused floor, those of other
+ * floors, while shapes without any stay.
+ */
+function unfaded(
   opacity: number | ExpressionSpecification,
-  level: number | null
+  level: number | null,
+  shape: string | null
 ): number | ExpressionSpecification {
-  return level === null
-    ? opacity
-    : ([
-        '*',
-        opacity,
-        [
-          'case',
-          [
-            'any',
-            ['==', ['get', 'floors'], ''],
-            ['in', floorKey(level), ['get', 'floors']],
-          ],
-          1,
-          FADED,
-        ],
-      ] as unknown as ExpressionSpecification);
+  if (level === null && shape === null) {
+    return opacity;
+  }
+  const stays =
+    shape === null
+      ? [
+          'any',
+          ['==', ['get', 'floors'], ''],
+          ['in', floorKey(level!), ['get', 'floors']],
+        ]
+      : ['==', ['get', 'id'], shape];
+  return [
+    '*',
+    opacity,
+    ['case', stays, 1, FADED],
+  ] as unknown as ExpressionSpecification;
 }
 
 /** The opacity of each layer, which is all that a focus changes. */
 export function shapeOpacities(
-  level: number | null
+  level: number | null,
+  shape: string | null = null
 ): Array<
   [
     layer: string,
@@ -103,29 +127,36 @@ export function shapeOpacities(
   ]
 > {
   const { line } = SHAPE_LOOKS.stairs;
+  const onFloor = (opacity: number | ExpressionSpecification) =>
+    unfaded(opacity, level, shape);
   return [
     [
       SHAPES_FILL_LAYER,
       'fill-opacity',
-      onFloor(
-        byKind((kind) => SHAPE_LOOKS[kind].fill),
-        level
-      ),
+      onFloor(byKind((kind) => SHAPE_LOOKS[kind].fill)),
     ],
-    [HATCH_LAYER, 'fill-opacity', onFloor(line, level)],
+    [HATCH_LAYER, 'fill-opacity', onFloor(line)],
     [
       LINE_LAYER,
       'line-opacity',
-      onFloor(
-        byKind((kind) => SHAPE_LOOKS[kind].line),
-        level
-      ),
+      onFloor(byKind((kind) => SHAPE_LOOKS[kind].line)),
     ],
-    [PATH_LAYER, 'line-opacity', onFloor(SHAPE_LOOKS.corridor.line, level)],
-    [STAIRS_LAYER, 'line-opacity', onFloor(line, level)],
-    [MARK_LAYER, 'icon-opacity', onFloor(1, level)],
+    [PATH_LAYER, 'line-opacity', onFloor(SHAPE_LOOKS.corridor.line)],
+    [STAIRS_LAYER, 'line-opacity', onFloor(line)],
+    [MARK_LAYER, 'icon-opacity', onFloor(1)],
   ];
 }
+
+/** The opacity of a mark around a shape, which most of the time is none. */
+const whenMarked = (focused: number, hovered: number) =>
+  [
+    'case',
+    ['boolean', ['feature-state', 'focused'], false],
+    focused,
+    ['boolean', ['feature-state', 'hovered'], false],
+    hovered,
+    0,
+  ] as unknown as ExpressionSpecification;
 
 const isForm = (form: ShapeForm) => ['==', ['get', 'form'], form];
 const isKind = (kind: ShapeKind) => ['==', ['get', 'kind'], kind];
@@ -137,7 +168,8 @@ const imageName = (what: string, ground: Ground) =>
 /** The lowest first. */
 export function shapeLayers(
   ground: Ground,
-  level: number | null
+  level: number | null,
+  accent: string
 ): LayerSpecification[] {
   const color = byKind((kind) => shapeColor(kind, ground === 'image'));
   // Metres on the ground, so that a stair is as wide at every zoom.
@@ -154,21 +186,21 @@ export function shapeLayers(
     {
       id: SHAPES_FILL_LAYER,
       type: 'fill',
-      source: SOURCE,
+      source: SHAPES_SOURCE,
       filter: all(isForm('area')),
       paint: { 'fill-color': color },
     },
     {
       id: HATCH_LAYER,
       type: 'fill',
-      source: SOURCE,
+      source: SHAPES_SOURCE,
       filter: all(isForm('area'), isKind('stairs')),
       paint: { 'fill-pattern': imageName('hatch', ground) },
     },
     {
       id: LINE_LAYER,
       type: 'line',
-      source: SOURCE,
+      source: SHAPES_SOURCE,
       filter: [
         'any',
         isForm('area'),
@@ -186,7 +218,7 @@ export function shapeLayers(
     {
       id: PATH_LAYER,
       type: 'line',
-      source: SOURCE,
+      source: SHAPES_SOURCE,
       filter: all(isForm('line'), isKind('corridor')),
       paint: {
         'line-color': color,
@@ -197,7 +229,7 @@ export function shapeLayers(
     {
       id: STAIRS_LAYER,
       type: 'line',
-      source: SOURCE,
+      source: SHAPES_SOURCE,
       filter: all(isForm('line'), isKind('stairs')),
       paint: {
         'line-color': color,
@@ -207,9 +239,45 @@ export function shapeLayers(
       },
     },
     {
+      id: HALO_FILL_LAYER,
+      type: 'fill',
+      source: SHAPES_SOURCE,
+      filter: all(isForm('area')),
+      paint: { 'fill-color': accent, 'fill-opacity': whenMarked(0.35, 0.25) },
+    },
+    {
+      id: HALO_LINE_LAYER,
+      type: 'line',
+      source: SHAPES_SOURCE,
+      filter: all(['!=', ['get', 'form'], 'point']),
+      paint: {
+        'line-color': accent,
+        'line-opacity': whenMarked(0.9, 0.6),
+        'line-width': [
+          'match',
+          ['get', 'form'],
+          'line',
+          5,
+          2.5,
+        ] as unknown as ExpressionSpecification,
+      },
+    },
+    {
+      id: HALO_MARK_LAYER,
+      type: 'circle',
+      source: SHAPES_SOURCE,
+      filter: all(isForm('point')),
+      minzoom: MARKS_FROM_ZOOM,
+      paint: {
+        'circle-color': accent,
+        'circle-radius': 10,
+        'circle-opacity': whenMarked(0.6, 0.4),
+      },
+    },
+    {
       id: MARK_LAYER,
       type: 'symbol',
-      source: SOURCE,
+      source: SHAPES_SOURCE,
       filter: all(isForm('point')),
       minzoom: MARKS_FROM_ZOOM,
       layout: {
@@ -294,20 +362,25 @@ export function shapeImages(ground: Ground): Array<[string, Picture]> {
   ];
 }
 
-const layerIds = shapeOpacities(null).map(([id]) => id);
+const layerIds = [
+  ...shapeOpacities(null).map(([id]) => id),
+  ...ACCENTS.map(([id]) => id),
+];
 
 /** Adds the layers to the style that is loaded, hidden without shapes. */
 export function addShapes(
   map: MapLibreMap,
   ownLayer: string,
-  ground: Ground
+  ground: Ground,
+  accent: string
 ): void {
-  if (map.getSource(SOURCE)) {
+  if (map.getSource(SHAPES_SOURCE)) {
     return;
   }
-  map.addSource(SOURCE, {
+  map.addSource(SHAPES_SOURCE, {
     type: 'geojson',
     data: { type: 'FeatureCollection', features: [] },
+    promoteId: 'id',
     attribution: OSM_CREDIT,
   });
   for (const [name, image] of shapeImages(ground)) {
@@ -316,7 +389,7 @@ export function addShapes(
     }
   }
   const before = buildingsBefore(map.getStyle(), ownLayer);
-  for (const layer of shapeLayers(ground, null)) {
+  for (const layer of shapeLayers(ground, null, accent)) {
     map.addLayer(
       { ...layer, layout: { ...layer.layout, visibility: 'none' } } as never,
       before
@@ -329,7 +402,7 @@ export function setShapes(
   map: MapLibreMap,
   shapes: StationShapes | null
 ): void {
-  const source = map.getSource(SOURCE) as GeoJSONSource | undefined;
+  const source = map.getSource(SHAPES_SOURCE) as GeoJSONSource | undefined;
   if (!source) {
     return;
   }
@@ -342,10 +415,23 @@ export function setShapes(
   }
 }
 
-export function setShapesFloor(map: MapLibreMap, level: number | null): void {
-  for (const [layer, property, value] of shapeOpacities(level)) {
+/** Fades what is neither on the focused floor nor the focused shape. */
+export function setShapesFocus(
+  map: MapLibreMap,
+  level: number | null,
+  shape: string | null
+): void {
+  for (const [layer, property, value] of shapeOpacities(level, shape)) {
     if (map.getLayer(layer)) {
       map.setPaintProperty(layer, property, value);
+    }
+  }
+}
+
+export function setShapesAccent(map: MapLibreMap, accent: string): void {
+  for (const [layer, property] of ACCENTS) {
+    if (map.getLayer(layer)) {
+      map.setPaintProperty(layer, property, accent);
     }
   }
 }

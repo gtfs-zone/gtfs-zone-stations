@@ -47,7 +47,9 @@ import { t } from './i18n/messages';
 import { levelName } from './labels';
 import type { PageState } from './page-state';
 import {
+  focusMarkup,
   hatchPattern,
+  hitMarkup,
   plateMarkup,
   stairWidthAt,
   treadAt,
@@ -57,6 +59,7 @@ import {
 import { SHAPE_LOOKS } from './shape-look';
 import { spotlightOf } from './spotlight';
 import type { StationGraph } from './station-graph';
+import type { StationShape } from './station-shapes';
 
 export interface LayersOptions {
   width: number;
@@ -71,6 +74,8 @@ export interface LayersOptions {
   zoom: number;
   /** What OpenStreetMap has on the plates; null while it is not shown. */
   shapes: PlateShapes | null;
+  /** The shape in focus. */
+  shape?: StationShape | null;
   palette: Palette;
 }
 
@@ -117,6 +122,12 @@ const between = (a: Spot, b: Spot, share: number): Spot => ({
   z: a.z + (b.z - a.z) * share,
 });
 
+const middleOf = (spots: readonly Spot[]): Spot => {
+  const mean = (key: keyof Spot) =>
+    spots.reduce((sum, spot) => sum + spot[key], 0) / spots.length;
+  return { x: mean('x'), y: mean('y'), z: mean('z') };
+};
+
 /** The part of a curve from one share of it to another. */
 function curveBetween(
   [a, middle, b]: [Point, Point, Point],
@@ -152,8 +163,9 @@ export function layersScene(
   const {
     node: focusId,
     pathway: focusPathway,
+    shape: focusShape,
     lit,
-  } = spotlightOf(graph, state);
+  } = spotlightOf(graph, state, options.shape);
   const focusNode = focusId ? (layout.nodes.get(focusId) ?? null) : null;
   const focusRow =
     state.type === 'level'
@@ -237,9 +249,23 @@ export function layersScene(
   const isLit = (node: PlacedNode) => !lit || lit.nodes.has(node.id);
   const linkLit = ({ connection: { row } }: LayoutLink) =>
     !lit || lit.pathways.has(row.pathway_id);
+  /** Of the focused shape: the plates it is on, and where. */
+  const shapeRows: number[] = [];
+  const shapeSpots: Spot[] = [];
+  shapes?.plates.forEach(({ hits }, row) => {
+    for (const { id, spots } of hits) {
+      if (id === focusShape) {
+        shapeRows.push(row);
+        shapeSpots.push(...spots.map((spot) => ({ ...spot, z: heights[row] })));
+      }
+    }
+  });
   const litRows = new Set(
     lit
-      ? [...lit.nodes].flatMap((id) => layout.nodes.get(id)?.row ?? [])
+      ? [
+          ...[...lit.nodes].flatMap((id) => layout.nodes.get(id)?.row ?? []),
+          ...shapeRows,
+        ]
       : rows.keys()
   );
   const isFaint = (row: number) =>
@@ -250,11 +276,13 @@ export function layersScene(
     standing[heights.filter((z) => z > piece.middle.z).length - 1].push(piece);
 
   const tread = treadAt(scale * zoom);
+  const focusMarks: string[] = [];
   const drawShapes = (row: number): string => {
     const plate = shapes?.plates[row];
     if (!plate?.paths.length) {
       return '';
     }
+    const plane = moving('transform', (seen) => seen.plane(heights[row]));
     const markup = plateMarkup(
       plate,
       {
@@ -263,9 +291,16 @@ export function layersScene(
         tread,
         surface: palette.surface,
       },
-      moving('transform', (seen) => seen.plane(heights[row]))
+      plane
     );
-    return isFaint(row) ? `<g opacity="0.35">${markup}</g>` : markup;
+    if (focusShape !== null) {
+      focusMarks.push(focusMarkup(plate, focusShape, plane));
+    }
+    const faint = focusShape !== null || isFaint(row);
+    return (
+      (faint ? `<g opacity="0.35">${markup}</g>` : markup) +
+      hitMarkup(plate, plane)
+    );
   };
 
   const standFlight = ({ line, rows: ends }: Flight): void => {
@@ -774,10 +809,21 @@ export function layersScene(
     );
   });
 
+  const shapeBox = around(shapeSpots.map(project));
   const litMarks = lit
-    ? [...layout.nodes.values()].filter(isLit).map((node) => marks.get(node)!)
+    ? [
+        ...shapeSpots.map(project),
+        ...[...layout.nodes.values()]
+          .filter(isLit)
+          .map((node) => marks.get(node)!),
+      ]
     : [];
-  const anchor = focusNode && lit ? marks.get(focusNode)! : litMarks[0];
+  const anchor =
+    focusNode && lit
+      ? marks.get(focusNode)!
+      : shapeBox
+        ? { x: shapeBox.x + shapeBox.w / 2, y: shapeBox.y + shapeBox.h / 2 }
+        : litMarks[0];
   const start = {
     x: Math.min(0, box.x - margin),
     y: Math.min(top, box.y),
@@ -796,6 +842,7 @@ export function layersScene(
       ...plates,
       drop,
       ...names,
+      ...focusMarks,
       ...strongLast,
       ...iconMarks,
       ...litNodes,
@@ -818,6 +865,9 @@ export function layersScene(
       pivotAt(point, seen) {
         if (focusNode && lit) {
           return spots.get(focusNode)!;
+        }
+        if (shapeSpots.length) {
+          return middleOf(shapeSpots);
         }
         const { x, y } = seen.spotAt(point, pivot.z);
         return {

@@ -39,6 +39,7 @@ import { levelName, stopName } from './labels';
 import type { PageState } from './page-state';
 import { spotlightOf } from './spotlight';
 import type { StationGraph } from './station-graph';
+import type { StationShape } from './station-shapes';
 
 export interface GraphOptions {
   width: number;
@@ -46,6 +47,8 @@ export interface GraphOptions {
   top: number;
   /** Boxes that name every node, by the id of the node that names the box. */
   expanded: ReadonlySet<string>;
+  /** The OSM shape in focus, of which only the nodes within it show. */
+  shape?: StationShape | null;
   palette: Palette;
 }
 
@@ -366,7 +369,7 @@ export function graphScene(
   graph: StationGraph,
   layout: StationLayout,
   state: PageState,
-  { width, height, top, expanded, palette }: GraphOptions
+  { width, height, top, expanded, shape, palette }: GraphOptions
 ): Scene {
   const { rows, groups, nodes, links } = layout;
   if (!rows.length) {
@@ -377,7 +380,7 @@ export function graphScene(
     node: focusId,
     pathway: focusPathway,
     lit,
-  } = spotlightOf(graph, state);
+  } = spotlightOf(graph, state, shape);
   const focusNode = focusId ? (nodes.get(focusId) ?? null) : null;
   // A level lights whole boxes; a node or a pathway opens them.
   const opens = Boolean(lit) && state.type !== 'level';

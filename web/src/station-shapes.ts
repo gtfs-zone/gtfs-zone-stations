@@ -1,6 +1,7 @@
 /**
- * What the OSM shapes at a station are drawn as (docs/adr/0006). Only the kind,
- * the floors and the outline go on to the drawings: tags are anyone's text.
+ * What the OSM shapes at a station are drawn as (docs/adr/0006). The drawings
+ * use the kind, the floors and the outline; tags are anyone's text, and only the
+ * panel and the tips show them.
  */
 
 import type { OsmShape, OsmShapes, StationLicense } from './station-catalog';
@@ -22,6 +23,8 @@ export type ShapeKind = (typeof SHAPE_KINDS)[number];
 export type ShapeForm = 'area' | 'line' | 'point';
 
 export interface StationShape {
+  /** The OSM element, as way/123. */
+  id: string;
   kind: ShapeKind;
   form: ShapeForm;
   /** Every floor it is on, in OSM's numbers; empty when OSM gives none. */
@@ -32,6 +35,8 @@ export interface StationShape {
    */
   ends?: [first: number, last: number];
   geometry: OsmShape['geometry'];
+  /** As published. */
+  tags: Record<string, string>;
 }
 
 export interface StationShapes {
@@ -108,7 +113,7 @@ export function endsOf(
 
 export function readShapes({ id, license, features }: OsmShapes) {
   const shapes = features.flatMap(
-    ({ geometry, properties }): StationShape[] => {
+    ({ id, geometry, properties }): StationShape[] => {
       const { tags, levels, repeatOn = [] } = properties;
       const form = FORMS[geometry.type];
       const kind = kindOf(tags, form);
@@ -120,11 +125,13 @@ export function readShapes({ id, license, features }: OsmShapes) {
       return kind
         ? [
             {
+              id,
               kind,
               form,
               levels: [...new Set([...levels, ...repeatOn])],
               ...(ends && { ends }),
               geometry,
+              tags,
             },
           ]
         : [];
@@ -133,6 +140,31 @@ export function readShapes({ id, license, features }: OsmShapes) {
   shapes.sort((a, b) => rankOf(a.kind) - rankOf(b.kind));
   const kinds = [...new Set(shapes.map(({ kind }) => kind))];
   return { id, shapes, kinds, license } satisfies StationShapes;
+}
+
+const alone = new WeakMap<StationShape, StationShapes>();
+
+/**
+ * What the drawings show: every shape, or while they are hidden only the one in
+ * focus. The same shape gives the same object, which the drawings compare.
+ */
+export function drawnShapes(
+  shapes: StationShapes | null,
+  areShown: boolean,
+  focused: StationShape | null
+): StationShapes | null {
+  if (!shapes || areShown) {
+    return shapes;
+  }
+  if (!focused) {
+    return null;
+  }
+  let only = alone.get(focused);
+  if (!only) {
+    only = { ...shapes, shapes: [focused], kinds: [focused.kind] };
+    alone.set(focused, only);
+  }
+  return only;
 }
 
 const rankOf = (kind: ShapeKind) => SHAPE_KINDS.indexOf(kind);

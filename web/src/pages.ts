@@ -25,14 +25,23 @@ import {
   levelName,
   measures,
   modeName,
+  shapeAbout,
+  shapeName,
   sourceName,
   stationName,
   stopLevel,
   stopName,
   stopType,
 } from './labels';
-import { stopState, type PageState } from './page-state';
-import { OSM_CREDIT, shapeLegendItems } from './shape-look';
+import { focusedShape, stopState, type PageState } from './page-state';
+import { OSM_CREDIT, shapeLegendItems, shapeSample } from './shape-look';
+import {
+  levelsNumbered,
+  ON_METRES,
+  shapesOnLevel,
+  shapesTouching,
+  stopsWithin,
+} from './shape-relations';
 import type {
   GtfsRow,
   PathwayRow,
@@ -61,7 +70,11 @@ import {
   type NodeLink,
   type StationGraph,
 } from './station-graph';
-import type { StationShapes } from './station-shapes';
+import {
+  SHAPE_KINDS,
+  type StationShape,
+  type StationShapes,
+} from './station-shapes';
 
 /** The hash of a state, so that rows are real links. */
 type Href = (state: PageState) => string;
@@ -444,22 +457,69 @@ export function downloadName(entry: StationEntry): string {
   return entry.path.replace(/\//g, '-');
 }
 
-function shapesSection(
-  { kinds, license }: StationShapes,
-  hasEstimates: boolean
-): TreeSection {
+function shapesCredit({ license }: StationShapes): string {
   const links = license.urls.flatMap((text) => webUrl(text) ?? []);
   const name = license.spdxIds.join(', ');
   const named = links.length ? webLink(links[0], name) : escapeHtml(name);
-  return {
-    title: t('shapes.title'),
-    body: [
-      `<ul class="flex flex-wrap gap-x-4 gap-y-1 text-xs">${shapeLegendItems(kinds).join('')}</ul>`,
-      muted(t('shapes.about')),
-      hasEstimates ? muted(t('shapes.estimated')) : '',
-      `<p class="text-xs">${OSM_CREDIT}, ${named}</p>`,
-    ].join(''),
-  };
+  return `<p class="text-xs">${OSM_CREDIT}, ${named}</p>`;
+}
+
+const byName = new Intl.Collator(undefined, { numeric: true });
+
+/** The small kinds first, which a reader looks for by name. */
+function inReadingOrder(shapes: readonly StationShape[]): StationShape[] {
+  return shapes
+    .map((shape) => ({
+      shape,
+      rank: SHAPE_KINDS.indexOf(shape.kind),
+      name: shapeName(shape),
+    }))
+    .sort((a, b) => b.rank - a.rank || byName.compare(a.name, b.name))
+    .map(({ shape }) => shape);
+}
+
+function shapeListSection(
+  station: string,
+  href: Href,
+  title: string,
+  shapes: readonly StationShape[],
+  { body, empty = '' }: { body?: string; empty?: string } = {}
+): TreeSection {
+  return listSection(
+    title,
+    {
+      name: 'shapes',
+      items: inReadingOrder(shapes),
+      row: (shape) =>
+        renderRow(href, {
+          state: { type: 'shape', station, shape_id: shape.id },
+          lead: shapeSample(shape.kind),
+          label: shapeName(shape),
+          sublabel: shapeAbout(shape),
+          title: shape.id,
+        }),
+      searchText: (shape) =>
+        `${shapeName(shape)} ${shapeAbout(shape)} ${shape.id}`,
+      empty,
+    },
+    { titleExtra: badge(shapes.length), body }
+  );
+}
+
+function shapesSection(
+  shapes: StationShapes,
+  hasEstimates: boolean,
+  href: Href
+): TreeSection {
+  const body = [
+    `<ul class="flex flex-wrap gap-x-4 gap-y-1 text-xs">${shapeLegendItems(shapes.kinds).join('')}</ul>`,
+    muted(t('shapes.about')),
+    hasEstimates ? muted(t('shapes.estimated')) : '',
+    shapesCredit(shapes),
+  ].join('');
+  return shapeListSection(shapes.id, href, t('shapes.title'), shapes.shapes, {
+    body,
+  });
 }
 
 interface StationExtras {
@@ -518,7 +578,8 @@ export function stationPage(
         ? [
             shapesSection(
               shapes,
-              bundle.stops.some((stop) => !hasValidCoords(stop))
+              bundle.stops.some((stop) => !hasValidCoords(stop)),
+              href
             ),
           ]
         : []),
@@ -654,10 +715,88 @@ function pathwayPage(
   };
 }
 
-function levelPage(graph: StationGraph, href: Href, levelId: string): TreePage {
+function shapePage(
+  graph: StationGraph,
+  href: Href,
+  shape: StationShape,
+  shapes: StationShapes
+): TreePage {
+  const station = graph.bundle.id;
+  const levels = [...shape.levels]
+    .sort((a, b) => b - a)
+    .flatMap((index) => {
+      const label = t('shapes.osmLevel', { level: formatNumber(index) });
+      const same = levelsNumbered(graph, index);
+      return same.length
+        ? same.map((level) =>
+            renderRow(href, {
+              state: { type: 'level', station, level_id: level.level_id },
+              label: levelName(level),
+              sublabel: label,
+              title: level.level_id,
+            })
+          )
+        : renderRow(href, {
+            state: null,
+            label,
+            sublabel: t('shapes.levelUnmatched'),
+          });
+    });
+  const stops = stopsWithin(graph, shape);
+  const touching = shapesTouching(shape, shapes.shapes);
+  return {
+    eyebrow: t(`shape.${shape.kind}`),
+    title: shapeName(shape),
+    id: shape.id,
+    sections: [
+      {
+        title: t('crumb.level'),
+        body: levels.length
+          ? rowList(levels) + muted(t('shapes.levelNote'))
+          : muted(t('shape.noLevel')),
+      },
+      listSection(
+        t('shapes.nodesWithin'),
+        {
+          name: 'within',
+          items: stops,
+          row: (stop) => stopRow(graph, href, stop),
+          searchText: (stop) => stopSearchText(graph, stop),
+          empty: t(
+            shape.levels.length
+              ? 'shapes.noNodesWithin'
+              : 'shapes.withinUnknown'
+          ),
+        },
+        {
+          titleExtra: badge(stops.length),
+          body: stops.length
+            ? muted(t('shapes.withinNote', { metres: ON_METRES }))
+            : '',
+        }
+      ),
+      shapeListSection(station, href, t('shapes.touching'), touching, {
+        empty: t('shapes.noTouching'),
+      }),
+      { title: t('row.published'), body: publishedFields(shape.tags) },
+      {
+        title: t('station.source'),
+        body: `<p class="text-xs">${webLink(`https://www.openstreetmap.org/${shape.id}`, t('shapes.openOsm', { id: shape.id }))}</p>${shapesCredit(shapes)}`,
+      },
+    ],
+  };
+}
+
+function levelPage(
+  graph: StationGraph,
+  href: Href,
+  levelId: string,
+  shapes: StationShapes | null
+): TreePage {
   const level = graph.levels.get(levelId)!;
   const stops = graph.bundle.stops.filter((stop) => stop.level_id === levelId);
   const exits = levelExits(graph, levelId);
+  const mapped = shapes ? shapesOnLevel(shapes.shapes, level) : [];
   return {
     eyebrow: t('crumb.level'),
     title: levelName(level),
@@ -690,6 +829,13 @@ function levelPage(graph: StationGraph, href: Href, levelId: string): TreePage {
         stops,
         t('level.noNodes')
       ),
+      ...(shapes && mapped.length
+        ? [
+            shapeListSection(graph.bundle.id, href, t('shapes.title'), mapped, {
+              body: muted(t('shapes.levelNote')) + shapesCredit(shapes),
+            }),
+          ]
+        : []),
       foldedFields(level),
     ],
   };
@@ -699,7 +845,8 @@ function levelPage(graph: StationGraph, href: Href, levelId: string): TreePage {
 export function thingPage(
   graph: StationGraph,
   href: Href,
-  state: PageState
+  state: PageState,
+  shapes: StationShapes | null = null
 ): TreePage | null {
   switch (state.type) {
     case 'home':
@@ -718,8 +865,12 @@ export function thingPage(
     }
     case 'level':
       return graph.levels.has(state.level_id)
-        ? levelPage(graph, href, state.level_id)
+        ? levelPage(graph, href, state.level_id, shapes)
         : null;
+    case 'shape': {
+      const shape = focusedShape(state, shapes);
+      return shape && shapes ? shapePage(graph, href, shape, shapes) : null;
+    }
   }
 }
 

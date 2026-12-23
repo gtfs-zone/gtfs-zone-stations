@@ -46,6 +46,7 @@ const entries = new Map(
 let page: FakeWindow;
 let shown: PageState[];
 let missing: string[];
+let missingFailed: boolean;
 let shapesCame: number;
 
 beforeEach(() => {
@@ -72,7 +73,10 @@ function open(
       onShapes: () => shapesCame++,
       onFocusChange: (state) => shown.push(state),
       onStateChange: () => {},
-      onMissing: (id) => missing.push(id),
+      onMissing: (id, _, failed) => {
+        missing.push(id);
+        missingFailed = failed;
+      },
     }
   );
   app.start(entries);
@@ -80,6 +84,11 @@ function open(
 }
 
 const settled = () => new Promise((resolve) => setTimeout(resolve));
+const platform: PageState = {
+  type: 'shape',
+  station,
+  shape_id: 'relation/201',
+};
 const linkTo = (params: Record<string, string>) =>
   `#${new URLSearchParams(params)}`;
 
@@ -264,6 +273,48 @@ test('a station without shapes, or whose shapes fail, is as it was', async () =>
     expect(warn).toHaveBeenCalledTimes(warnings);
   }
   expect(shapesCame).toBe(0);
+});
+
+test('a link to a shape waits for the shapes, then shows it', async () => {
+  let arrive = (_: OsmShapes) => {};
+  const hash = linkTo({ type: 'shape', station, shape: 'relation/201' });
+  expect(hash).toContain('shape=relation%2F201');
+  const app = open(
+    hash,
+    bundle,
+    () => new Promise((resolve) => (arrive = resolve))
+  );
+  await settled();
+  expect(app.focus).toEqual(platform);
+  expect(app.shapes(app.focus)).toBeUndefined();
+  const before = shown.length;
+  arrive(shapesFile as unknown as OsmShapes);
+  await settled();
+  expect(app.focus).toEqual(platform);
+  expect(shown).toHaveLength(before + 1);
+  expect(missing).toEqual([]);
+  expect(page.location.hash).toBe(hash);
+});
+
+test('a shape that is not there opens the station', async () => {
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+  const failing = async () => {
+    throw new Error('HTTP 503');
+  };
+  for (const [shapes, shape, failed] of [
+    [someShapes, 'way/9', false],
+    [noShapes, 'relation/201', false],
+    [failing, 'relation/201', true],
+  ] as const) {
+    missing = [];
+    const app = open(linkTo({ type: 'shape', station, shape }), bundle, shapes);
+    await settled();
+    expect(app.focus).toEqual({ type: 'station', station });
+    expect(missing).toEqual([shape]);
+    expect(missingFailed).toBe(failed);
+    expect(page.location.hash).toBe(linkTo({ type: 'station', station }));
+    expect(page.entries).toHaveLength(1);
+  }
 });
 
 test('hidden shapes are in the URL, shown ones are not', async () => {

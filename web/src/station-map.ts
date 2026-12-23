@@ -9,7 +9,9 @@ import {
   type ExpressionSpecification,
   type FilterSpecification,
   type GeoJSONSource,
+  type LngLat,
   type MapGeoJSONFeature,
+  type MapMouseEvent,
 } from 'maplibre-gl';
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import {
@@ -70,18 +72,28 @@ import {
   buildingsOpacity,
   removeBuildings,
 } from './buildings';
+import { shapeTip } from './labels';
+import { MapTip } from './map-tip';
 import type { MapView, Tilt } from './map-view';
+import { pickShape } from './shape-relations';
 import {
   addShapes,
   setShapes,
-  setShapesFloor,
+  setShapesAccent,
+  setShapesFocus,
+  SHAPE_HIT_LAYERS,
   SHAPES_FILL_LAYER,
+  SHAPES_SOURCE,
   type Ground,
 } from './shapes-map';
 import type { StationEntry } from './station-catalog';
 import type { StationGraph } from './station-graph';
-import type { StationShapes } from './station-shapes';
-import type { Spotlight } from './spotlight';
+import {
+  linesOf,
+  type StationShape,
+  type StationShapes,
+} from './station-shapes';
+import { NO_SPOTLIGHT, type Spotlight } from './spotlight';
 
 const APPEARANCE_KEY = 'stations.map.appearance';
 
@@ -110,7 +122,15 @@ const STOP_BACKGROUND = '#ffffff';
 const LIT = ['boolean', ['feature-state', 'lit'], false];
 const FOCUSED = ['boolean', ['feature-state', 'focused'], false];
 
-const NO_SPOTLIGHT: Spotlight = { node: null, pathway: null, lit: null };
+/** What answers a click; whatever is not a shape wins over the shapes. */
+const HIT_LAYERS = [
+  STOPS_LAYER,
+  PATHWAYS_CLICKAREA_LAYER,
+  POINTS_LAYER,
+  ...SHAPE_HIT_LAYERS,
+];
+/** Half the width of the box around the pointer that is searched. */
+const HIT_PX = 4;
 
 const EMPTY: GeoJSON.FeatureCollection = {
   type: 'FeatureCollection',
@@ -126,6 +146,8 @@ export interface StationMapOptions {
   onStop: (stopId: string) => void;
   /** A drawn pathway of the station shown. */
   onPathway: (pathwayId: string) => void;
+  /** A drawn OSM shape. */
+  onShape: (shapeId: string) => void;
   onEmpty: () => void;
   /** The map came to rest somewhere else. */
   onView: (view: MapView) => void;
@@ -171,6 +193,8 @@ export class StationMap {
   private graph: StationGraph | null = null;
   private spotlight = NO_SPOTLIGHT;
   private shapes: StationShapes | null = null;
+  private hovered: string | null = null;
+  private readonly tip: MapTip;
   /** The `level_index` whose shapes stay while the others fade. */
   private level: number | null = null;
   private bottomPadding = 0;
@@ -227,10 +251,12 @@ export class StationMap {
         ...(this.buildings ? { tilt: this.tilt() } : {}),
       });
     });
+    this.tip = new MapTip(this.map.getContainer());
+    this.listenToHover();
     onMapClick(this.map, {
-      layers: [STOPS_LAYER, PATHWAYS_CLICKAREA_LAYER, POINTS_LAYER],
-      radiusPx: 4,
-      onFeature: ([feature]) => this.onFeature(feature),
+      layers: HIT_LAYERS,
+      radiusPx: HIT_PX,
+      onFeature: (features, { lngLat }) => this.onFeatures(features, lngLat),
       onEmpty: ({ originalEvent }) => {
         this.place.clear();
         // A double click zooms in; only its first click counts.
@@ -280,6 +306,7 @@ export class StationMap {
   setShapes(shapes: StationShapes | null): void {
     if (shapes !== this.shapes) {
       this.shapes = shapes;
+      this.hover(null);
       setShapes(this.map, shapes);
     }
   }
@@ -366,6 +393,7 @@ export class StationMap {
     clearThemeColorCache();
     if (this.ready) {
       const accent = this.accent();
+      setShapesAccent(this.map, accent);
       if (this.map.getLayer(POINTS_LAYER)) {
         this.map.setPaintProperty(POINTS_LAYER, 'circle-color', accent);
         this.map.setPaintProperty(
@@ -429,6 +457,84 @@ export class StationMap {
     return this.map.getSource(id) as GeoJSONSource | undefined;
   }
 
+  /** The shape that is meant, unless something of the source is there too. */
+  private shapeAt(
+    features: readonly MapGeoJSONFeature[],
+    { lng, lat }: LngLat
+  ): StationShape | null {
+    if (features.some(({ source }) => source !== SHAPES_SOURCE)) {
+      return null;
+    }
+    const ids = new Set(features.map(({ properties }) => properties.id));
+    const near = this.shapes?.shapes.filter(({ id }) => ids.has(id)) ?? [];
+    return pickShape(near, { lon: lng, lat }, this.level);
+  }
+
+  private listenToHover(): void {
+    const { map } = this;
+    // A tap also moves the mouse, and would leave its tip behind.
+    if (!window.matchMedia('(hover: hover)').matches) {
+      return;
+    }
+    map.on('mousemove', (event: MapMouseEvent) => {
+      const { point, lngLat, originalEvent } = event;
+      const layers = HIT_LAYERS.filter((id) => map.getLayer(id));
+      if (
+        !this.shapes ||
+        originalEvent.buttons ||
+        originalEvent.target !== map.getCanvas() ||
+        !layers.length
+      ) {
+        this.hover(null);
+        return;
+      }
+      const found = map.queryRenderedFeatures(
+        [
+          [point.x - HIT_PX, point.y - HIT_PX],
+          [point.x + HIT_PX, point.y + HIT_PX],
+        ],
+        { layers }
+      );
+      this.hover(this.shapeAt(found, lngLat), point);
+    });
+    map.on('mouseout', () => this.hover(null));
+    map.on('movestart', () => this.hover(null));
+  }
+
+  private hover(shape: StationShape | null, at = { x: 0, y: 0 }): void {
+    const id = shape?.id ?? null;
+    if (id !== this.hovered) {
+      const { map, hovered: before } = this;
+      const source = SHAPES_SOURCE;
+      this.hovered = id;
+      if (map.getSource(source)) {
+        if (before !== null) {
+          map.removeFeatureState({ source, id: before }, 'hovered');
+        }
+        if (id !== null) {
+          map.setFeatureState({ source, id }, { hovered: true });
+        }
+      }
+    }
+    if (shape) {
+      this.tip.show(shapeTip(shape).join('\n'), at);
+    } else {
+      this.tip.hide();
+    }
+  }
+
+  private onFeatures(features: MapGeoJSONFeature[], at: LngLat): void {
+    const shape = this.shapeAt(features, at);
+    if (shape) {
+      this.options.onShape(shape.id);
+      return;
+    }
+    const own = features.find(({ source }) => source !== SHAPES_SOURCE);
+    if (own) {
+      this.onFeature(own);
+    }
+  }
+
   private onFeature({ layer, properties }: MapGeoJSONFeature): void {
     if (layer.id === STOPS_LAYER) {
       this.options.onStop(properties.stop_id);
@@ -446,6 +552,11 @@ export class StationMap {
     for (const id of nodes) {
       const at = this.places.get(id);
       box = at ? extendBBox(box, at[0], at[1]) : box;
+    }
+    const { shape: id } = this.spotlight;
+    const shape = this.shapes?.shapes.find((each) => each.id === id);
+    for (const [lon, lat] of shape ? linesOf(shape.geometry).flat() : []) {
+      box = extendBBox(box, lon, lat);
     }
     return box;
   }
@@ -504,10 +615,11 @@ export class StationMap {
   /** Marks the lit and the focused rows, which every paint below reads. */
   private mark(): void {
     const { map } = this;
-    const { node, pathway, lit } = this.spotlight;
+    const { node, pathway, shape, lit } = this.spotlight;
     const marks = [
       { source: STOPS_SOURCE, ids: lit?.nodes, focused: node },
       { source: PATHWAYS_SOURCE, ids: lit?.pathways, focused: pathway },
+      { source: SHAPES_SOURCE, ids: undefined, focused: shape },
     ];
     for (const { source, ids, focused } of marks) {
       map.removeFeatureState({ source });
@@ -517,6 +629,12 @@ export class StationMap {
       if (focused !== null) {
         map.setFeatureState({ source, id: focused }, { focused: true });
       }
+    }
+    if (this.hovered !== null) {
+      map.setFeatureState(
+        { source: SHAPES_SOURCE, id: this.hovered },
+        { hovered: true }
+      );
     }
   }
 
@@ -533,7 +651,7 @@ export class StationMap {
         buildingsOpacity(this.entry !== null)
       );
     }
-    setShapesFloor(map, this.level);
+    setShapesFocus(map, this.level, this.spotlight.shape);
     const { lit } = this.spotlight;
     const crowded = (this.graph?.connections.length ?? 0) > CROWDED;
     const litCrowded = lit ? lit.pathways.size > CROWDED : crowded;
@@ -613,7 +731,7 @@ export class StationMap {
         'circle-stroke-width': byZoom([2, 0.3], [6, 0.8], [10, 1.5]),
       },
     });
-    addShapes(map, POINTS_LAYER, this.ground());
+    addShapes(map, POINTS_LAYER, this.ground(), accent);
     setShapes(map, this.shapes);
     const shown = ['literal', 1] as unknown as ExpressionSpecification;
     const style: StopStyleOptions = {

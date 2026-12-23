@@ -4,6 +4,7 @@
  */
 
 import { expect, test } from 'vitest';
+import shapesFile from '../../fixtures/published/osm-shapes/gtfs/f-0000000001/8cb6279a8e1b12a9677497cc5c71e903.json';
 import deep from '../../fixtures/published/gtfs/f-0000000001/74611c1d6455b534323a21f8133a6f43.json';
 import {
   stateAbove,
@@ -11,8 +12,9 @@ import {
   resolveState,
   type PageState,
 } from './page-state';
-import type { StationBundle } from './station-catalog';
+import type { OsmShapes, StationBundle } from './station-catalog';
 import { buildGraph } from './station-graph';
+import { readShapes, type StationShapes } from './station-shapes';
 
 const station = deep.id;
 const graph = buildGraph(deep as unknown as StationBundle);
@@ -23,6 +25,7 @@ const awkward = 'gtfs:f-0000000001:Market/Süd 1.0&level=x#+%2F';
 
 test.each<PageState>([
   { type: 'home' },
+  { type: 'shape', station: awkward, shape_id: 'way/123' },
   { type: 'station', station: awkward },
   { type: 'node', station: awkward, stop_id: 'a&stop=b/ü' },
   { type: 'pathway', station: awkward, pathway_id: 'p+1' },
@@ -72,6 +75,31 @@ test.each<PageState>([
   expect(resolve(state, false)).toEqual({ state, missing: null });
 });
 
+test('a shape is taken at its word until the shapes are known', () => {
+  const read = readShapes(shapesFile as unknown as OsmShapes);
+  const at = (shape_id: string, shapes?: StationShapes | null) =>
+    resolveState(
+      { type: 'shape', station, shape_id },
+      () => true,
+      graph,
+      shapes
+    );
+  const kept = (shape_id: string) => ({
+    state: { type: 'shape', station, shape_id },
+    missing: null,
+  });
+  const fallen = (missing: string) => ({
+    state: { type: 'station', station },
+    missing,
+  });
+  expect(at('way/9')).toEqual(kept('way/9'));
+  expect(at('relation/201', read)).toEqual(kept('relation/201'));
+  expect(at('way/9', read)).toEqual(fallen('way/9'));
+  expect(at('relation/201', null)).toEqual(fallen('relation/201'));
+  // A building part is in the file and is not drawn.
+  expect(at('way/102', read)).toEqual(fallen('way/102'));
+});
+
 test('anything in a station that is gone falls back to home', () => {
   expect(
     resolve({ type: 'node', station: 'gone', stop_id: 'deep-hall' })
@@ -92,6 +120,9 @@ test('a click on empty space goes up one step, from anything', () => {
   expect(stateAbove({ type: 'node', station, stop_id: 'a' })).toEqual(whole);
   expect(stateAbove({ type: 'level', station, level_id: 'a' })).toEqual(whole);
   expect(stateAbove({ type: 'pathway', station, pathway_id: 'a' })).toEqual(
+    whole
+  );
+  expect(stateAbove({ type: 'shape', station, shape_id: 'way/1' })).toEqual(
     whole
   );
   expect(stateAbove(whole)).toEqual(home);

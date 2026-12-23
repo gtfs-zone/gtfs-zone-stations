@@ -6,6 +6,7 @@
 
 import { expect, test } from 'vitest';
 import deep from '../../fixtures/published/gtfs/f-0000000001/74611c1d6455b534323a21f8133a6f43.json';
+import { layersScene } from './diagram-layers';
 import { layoutStation } from './diagram-layout';
 import { shapesOnPlates } from './plate-shapes';
 import type {
@@ -19,6 +20,7 @@ import {
   kindOf,
   readShapes,
   type ShapeKind,
+  type StationShape,
   type StationShapes,
 } from './station-shapes';
 
@@ -71,6 +73,8 @@ function platform(
     [-half, -3],
   ].map(([x, y]) => [LON + x * EAST, LAT + y * NORTH]);
   return {
+    id: `way/${half}`,
+    tags: {},
     kind,
     form: 'area',
     levels,
@@ -165,6 +169,58 @@ test.each([
   const result = shapesOnPlates(layout, shapes);
   expect(result.flights).toEqual([]);
   expect(filled(result)).toEqual(plates);
+});
+
+test('the smaller shape is over the larger one it is in', () => {
+  const { hits } = on(
+    platform([0], 5, 'stairs'),
+    platform([0], 40),
+    platform([0], 9, 'building')
+  ).plates[0];
+  expect(hits.map(({ id }) => id)).toEqual(['way/40', 'way/9', 'way/5']);
+});
+
+const draw = (
+  shapes: ReturnType<typeof on> | null,
+  shape: StationShape | null = null
+) =>
+  layersScene(
+    graph,
+    layout,
+    shape
+      ? { type: 'shape', station: 'S', shape_id: shape.id }
+      : { type: 'station', station: 'S' },
+    {
+      width: 800,
+      height: 600,
+      top: 0,
+      orbit: null,
+      gap: 1,
+      zoom: 1,
+      shapes,
+      shape,
+      palette: {
+        surface: '#fff',
+        ground: '#eee',
+        text: '#000',
+        accent: '#00f',
+        onAccent: '#fff',
+      },
+    }
+  );
+
+test('a focused shape is marked on its plates and in what the pane moves to', () => {
+  const hostile = '<img src=x>';
+  const shape = { ...platform([-1, 0], 9), tags: { name: hostile } };
+  const { markup, focus, anchor } = draw(on(platform([0]), shape), shape);
+  expect(markup.match(/is-focused/g)).toHaveLength(2);
+  expect(markup).not.toMatch(/NaN|Infinity|undefined/);
+  expect(markup).toContain('data-shape="way/9"');
+  expect(markup).not.toContain('<img');
+  // Without a node within it the shape alone is the focus.
+  expect(focus).not.toBeNull();
+  expect(anchor).not.toBeNull();
+  expect(draw(on(platform([0]))).markup).not.toContain('is-focused');
 });
 
 test.each([

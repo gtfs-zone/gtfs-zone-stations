@@ -34,7 +34,8 @@ export type StationData =
   | { status: 'loaded'; graph: StationGraph };
 
 export interface AppStateHooks extends FocusHooks<PageState> {
-  onMissing: (id: string, fallback: PageState) => void;
+  /** `failed` when the id may exist, but what would tell did not load. */
+  onMissing: (id: string, fallback: PageState, failed: boolean) => void;
   /** The shapes of the focused station came, after the station itself. */
   onShapes: () => void;
 }
@@ -92,7 +93,9 @@ export class AppState extends FocusController<
   private station: {
     id: string;
     data: StationData;
-    shapes: StationShapes | null;
+    /** Undefined until it is known whether there are any. */
+    shapes: StationShapes | null | undefined;
+    shapesFailed: boolean;
     abort: AbortController;
   } | null = null;
   private navigating = false;
@@ -129,11 +132,12 @@ export class AppState extends FocusController<
     return data.status === 'loaded' ? data.graph : null;
   }
 
-  /** What OpenStreetMap has at the station, once it is here. */
-  shapes(state: PageState): StationShapes | null {
-    return state.type !== 'home' && this.station?.id === state.station
-      ? this.station.shapes
-      : null;
+  /** What OpenStreetMap has at the station; undefined until that is known. */
+  shapes(state: PageState): StationShapes | null | undefined {
+    if (state.type === 'home') {
+      return null;
+    }
+    return this.station?.id === state.station ? this.station.shapes : undefined;
   }
 
   get shapesShown(): boolean {
@@ -203,7 +207,8 @@ export class AppState extends FocusController<
     const { state, missing } = resolveState(
       to,
       (id) => entries.has(id),
-      this.graph(to)
+      this.graph(to),
+      this.shapes(to)
     );
     if (state.type === 'home') {
       this.dropLook();
@@ -212,7 +217,8 @@ export class AppState extends FocusController<
       this.pages.rewrite(() => state);
     }
     if (missing !== null) {
-      this.appHooks.onMissing(missing, state);
+      const failed = to.type === 'shape' && Boolean(this.station?.shapesFailed);
+      this.appHooks.onMissing(missing, state, failed);
     }
     if (from && !sameLocation(from, state)) {
       this.cameraFollows = this.navigating || !linkedView();
@@ -251,7 +257,13 @@ export class AppState extends FocusController<
     }
     this.station?.abort.abort();
     const abort = new AbortController();
-    const station = { id: entry.id, data: LOADING, shapes: null, abort };
+    const station = {
+      id: entry.id,
+      data: LOADING,
+      shapes: undefined,
+      shapesFailed: false,
+      abort,
+    };
     this.station = station;
     const finish = (data: StationData) => {
       if (this.station === station) {
@@ -279,17 +291,26 @@ export class AppState extends FocusController<
     entry: StationEntry,
     signal: AbortSignal
   ): Promise<void> {
+    let shapes: StationShapes | null = null;
+    let failed = false;
     try {
       const file = await this.loader.shapes(entry, signal);
-      const shapes = file && readShapes(file);
-      if (shapes?.shapes.length && this.station?.id === entry.id) {
-        this.station.shapes = shapes;
-        this.appHooks.onShapes();
-      }
+      shapes = file && readShapes(file);
     } catch (error) {
       if (!signal.aborted) {
         console.warn('[stations] OSM shapes failed:', error);
       }
+      failed = true;
+    }
+    if (signal.aborted || !this.station) {
+      return;
+    }
+    this.station.shapes = shapes?.shapes.length ? shapes : null;
+    this.station.shapesFailed = failed;
+    if (this.focus.type === 'shape') {
+      this.repaint();
+    } else if (this.station.shapes) {
+      this.appHooks.onShapes();
     }
   }
 }

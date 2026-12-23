@@ -15,6 +15,7 @@ import type {
   StopRow,
 } from './station-catalog';
 import { pathwayRow, type Direction, type StationGraph } from './station-graph';
+import type { StationShape } from './station-shapes';
 
 let regions: Intl.DisplayNames | undefined;
 
@@ -129,11 +130,44 @@ export function measures(row: PathwayRow, reversed: boolean): string[] {
   return parts;
 }
 
+/** An OSM shape's name, else its kind with its reference, else its kind. */
+export function shapeName({ kind, tags }: StationShape): string {
+  const { name, ref, local_ref } = tags;
+  const type = t(`shape.${kind}`);
+  const reference = ref || local_ref;
+  return name || (reference ? `${type} ${reference}` : type);
+}
+
+/** The levels in OSM's own numbers. */
+export function shapeLevels({ levels }: StationShape): string {
+  return levels.length
+    ? t('shape.levels', {
+        levels: [...levels]
+          .sort((a, b) => a - b)
+          .map((level) => formatNumber(level))
+          .join(', '),
+      })
+    : t('shape.noLevel');
+}
+
+/** What it is besides its name. */
+export function shapeAbout(shape: StationShape): string {
+  const type = shape.tags.name ? t(`shape.${shape.kind}`) : '';
+  return [type, shapeLevels(shape)].filter(Boolean).join(' · ');
+}
+
+/** Lines of text beside the pointer. */
+export const shapeTip = (shape: StationShape): string[] => [
+  shapeName(shape),
+  shapeAbout(shape),
+];
+
 /** The trail to a state; ids stand in for names until the bundle is loaded. */
 export function breadcrumbsOf(
   state: PageState,
   entry: StationEntry | null,
-  graph: StationGraph | null
+  graph: StationGraph | null,
+  shape: StationShape | null = null
 ): BreadcrumbItem<PageState>[] {
   if (state.type === 'home' || !entry) {
     return [];
@@ -180,6 +214,13 @@ export function breadcrumbsOf(
       });
       break;
     }
+    case 'shape':
+      trail.push({
+        typeLabel: shape ? t(`shape.${shape.kind}`) : t('crumb.shape'),
+        label: shape ? shapeName(shape) : state.shape_id,
+        pageState: state,
+      });
+      break;
   }
   return trail;
 }

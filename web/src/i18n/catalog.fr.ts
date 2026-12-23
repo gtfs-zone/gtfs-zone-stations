@@ -15,9 +15,12 @@ export const fr: Translation<typeof en> = {
   'load.indexFailed': "Impossible de charger l'index des stations : {reason}",
   'load.stationFailed': 'Impossible de charger cette station : {reason}',
   'load.station': 'Chargement de la station',
+  'load.shape': 'Chargement de {id} depuis OpenStreetMap',
   'load.retry': 'Réessayer',
   'load.unknownStation': "Aucune station avec l'identifiant {id}",
   'load.unknownThing': "Cette station n'a rien avec l'identifiant {id}",
+  'load.shapesFailed':
+    "Impossible de charger les données d'OpenStreetMap, {id} ne peut donc pas être affiché",
   'load.downloadFailed': 'Impossible de télécharger la station : {reason}',
 
   'search.stations': 'Stations',
@@ -27,6 +30,7 @@ export const fr: Translation<typeof en> = {
   'crumb.allStations': 'Toutes les stations',
   'crumb.pathway': 'Cheminement',
   'crumb.level': 'Niveau',
+  'crumb.shape': 'Objet OpenStreetMap',
 
   'home.title': "L'intérieur des stations",
   'home.intro':
@@ -140,10 +144,25 @@ export const fr: Translation<typeof en> = {
   'shapes.toggleTitle': "Afficher ce qu'OpenStreetMap a cartographié ici",
   'shapes.title': "Formes d'OpenStreetMap",
   'shapes.about':
-    'Dessinées là où OpenStreetMap les place, sur la carte et dans les niveaux. Elles servent de fond : seuls les nœuds et les cheminements de la source peuvent être sélectionnés.',
+    "Dessinées là où OpenStreetMap les place, sur la carte et dans les niveaux. Sélectionnez-en une pour voir ses tags et les nœuds à l'intérieur.",
   'shapes.estimated':
     'Les formes sont là où OpenStreetMap les cartographie ; les nœuds dont la position est estimée ne le sont pas, les deux peuvent donc ne pas coïncider.',
   'shapes.download': 'Télécharger les formes ({license})',
+  'shapes.openOsm': '{id} sur openstreetmap.org',
+  'shapes.noTouching':
+    'Il ne partage aucun point avec une autre forme de son niveau.',
+  'shapes.touching': "Formes OSM qu'il touche",
+  'shapes.withinUnknown':
+    "OpenStreetMap ne donne pas de niveau : impossible de dire quels nœuds sont à l'intérieur.",
+  'shapes.noNodesWithin':
+    "Aucun nœud n'a sa position publiée ici, à un niveau de même numéro.",
+  'shapes.withinNote':
+    "Leur position publiée est à l'intérieur ou à {metres} m au plus, à un niveau de même numéro. Cela n'en fait pas le même objet.",
+  'shapes.nodesWithin': "Nœuds GTFS à l'intérieur",
+  'shapes.levelNote':
+    'Associés seulement par numéro égal. Le flux et OpenStreetMap numérotent leurs niveaux chacun à sa façon : le même numéro peut être un autre étage.',
+  'shapes.levelUnmatched': "Le flux n'a pas de niveau avec ce numéro.",
+  'shapes.osmLevel': 'Niveau OSM {level}',
   'shape.building': 'Bâtiment',
   'shape.area': 'Étage ou hall',
   'shape.corridor': 'Couloir ou chemin',
@@ -153,6 +172,8 @@ export const fr: Translation<typeof en> = {
   'shape.stairs': 'Escalier ou escalator',
   'shape.elevator': 'Ascenseur',
   'shape.entrance': 'Entrée ou porte',
+  'shape.noLevel': 'Pas de niveau dans OpenStreetMap',
+  'shape.levels': 'Niveau OSM {levels}',
 
   'row.published': 'Tel que publié',
 };

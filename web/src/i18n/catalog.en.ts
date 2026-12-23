@@ -12,9 +12,12 @@ export const en = {
   'load.indexFailed': 'Could not load the station index: {reason}',
   'load.stationFailed': 'Could not load this station: {reason}',
   'load.station': 'Loading the station',
+  'load.shape': 'Loading {id} from OpenStreetMap',
   'load.retry': 'Try again',
   'load.unknownStation': 'No station with the id {id}',
   'load.unknownThing': 'This station has nothing with the id {id}',
+  'load.shapesFailed':
+    'Could not load what OpenStreetMap has here, so {id} cannot be shown',
   'load.downloadFailed': 'Could not download the station: {reason}',
 
   'search.stations': 'Stations',
@@ -24,6 +27,7 @@ export const en = {
   'crumb.allStations': 'All stations',
   'crumb.pathway': 'Pathway',
   'crumb.level': 'Level',
+  'crumb.shape': 'OpenStreetMap object',
 
   'home.title': 'Inside stations',
   'home.intro':
@@ -137,10 +141,24 @@ export const en = {
   'shapes.toggleTitle': 'Show what OpenStreetMap has mapped here',
   'shapes.title': 'Shapes from OpenStreetMap',
   'shapes.about':
-    'Drawn where OpenStreetMap has them, on the map and in Layers. They are background: only the nodes and pathways of the source can be selected.',
+    'Drawn where OpenStreetMap has them, on the map and in Layers. Select one to see its tags and the nodes within it.',
   'shapes.estimated':
     'Shapes are where OpenStreetMap maps them; nodes whose position is estimated are not, so the two need not line up.',
   'shapes.download': 'Download shapes ({license})',
+  'shapes.openOsm': '{id} on openstreetmap.org',
+  'shapes.noTouching': 'It shares no point with another shape on its level.',
+  'shapes.touching': 'OSM shapes it touches',
+  'shapes.withinUnknown':
+    'OpenStreetMap gives no level, so it cannot be told which nodes are within it.',
+  'shapes.noNodesWithin':
+    'No node has its published position here, on a level with the same number.',
+  'shapes.withinNote':
+    'Their published position is inside it or at most {metres} m from it, on a level with the same number. That does not make them the same thing.',
+  'shapes.nodesWithin': 'GTFS nodes within it',
+  'shapes.levelNote':
+    'Matched by equal numbers only. The feed and OpenStreetMap number levels on their own, so the same number may be another floor.',
+  'shapes.levelUnmatched': 'The feed has no level with this number.',
+  'shapes.osmLevel': 'OSM level {level}',
   'shape.building': 'Building',
   'shape.area': 'Floor or hall',
   'shape.corridor': 'Corridor or path',
@@ -150,6 +168,8 @@ export const en = {
   'shape.stairs': 'Stairs or escalator',
   'shape.elevator': 'Elevator',
   'shape.entrance': 'Entrance or door',
+  'shape.noLevel': 'No level in OpenStreetMap',
+  'shape.levels': 'OSM level {levels}',
 
   'row.published': 'As published',
 } as const;

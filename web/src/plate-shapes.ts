@@ -6,9 +6,12 @@
  * Nothing is shifted or guessed. No DOM.
  */
 
+import { escapeHtml } from 'gtfs-zone-web-common/util/escape-html';
 import type { Point, StationLayout } from './diagram-layout';
-import { f } from './diagram-svg';
+import { f, tip } from './diagram-svg';
+import { shapeTip } from './labels';
 import { CORRIDOR_DASH, MARK_PX, SHAPE_LOOKS } from './shape-look';
+import { bySize } from './shape-relations';
 import {
   linesOf,
   type ShapeForm,
@@ -25,8 +28,19 @@ interface PlatePath {
   d: string;
 }
 
+/** One shape on one plate, for the pointer and the focus. */
+interface PlateHit {
+  id: string;
+  /** The attributes of its path, which no look changes. */
+  attributes: string;
+  /** Where it is, without what goes on past the edge of the plate. */
+  spots: Point[];
+}
+
 export interface Plate {
   paths: PlatePath[];
+  /** The largest first, so that a stair is over its hall. */
+  hits: PlateHit[];
   /** What the plate grows to hold, in metres. */
   reached: Point[];
 }
@@ -68,6 +82,10 @@ function pathOf(lines: Point[][], form: ShapeForm): string {
     .join('');
 }
 
+/** What the pointer reads of a shape. */
+const thingAttributes = (shape: StationShape): string =>
+  `data-shape="${escapeHtml(shape.id)}"${tip(...shapeTip(shape))}`;
+
 export function shapesOnPlates(
   { rows, nodes, extent, toMetres }: StationLayout,
   { shapes }: StationShapes
@@ -82,7 +100,11 @@ export function shapesOnPlates(
     x >= west && x <= east && y >= south && y <= north;
 
   const groups = rows.map(() => new Map<string, PlatePath>());
-  const plates: Plate[] = rows.map(() => ({ paths: [], reached: [] }));
+  const plates: Plate[] = rows.map(() => ({
+    paths: [],
+    hits: [],
+    reached: [],
+  }));
   const result: PlateShapes = {
     plates,
     flights: [],
@@ -92,7 +114,8 @@ export function shapesOnPlates(
     return result;
   }
   const kinds = new Set<ShapeKind>();
-  const put = ({ kind, form, levels, ends, geometry }: StationShape): void => {
+  const put = (shape: StationShape): void => {
+    const { id, kind, form, levels, ends, geometry } = shape;
     const on = rows.flatMap(({ index }, row) =>
       index !== null && levels.includes(index) ? [row] : []
     );
@@ -116,6 +139,11 @@ export function shapesOnPlates(
     const d = pathOf(lines, form);
     const points = lines.flat();
     const near = kind === 'platform' ? points : points.filter(isNear);
+    const hit: PlateHit = {
+      id,
+      attributes: `${thingAttributes(shape)} data-form="${form}" d="${d}"`,
+      spots: near.length ? near : points,
+    };
     for (const row of on) {
       const key = `${kind} ${form}`;
       const path = groups[row].get(key);
@@ -124,6 +152,7 @@ export function shapesOnPlates(
       } else {
         groups[row].set(key, { kind, form, d });
       }
+      plates[row].hits.push(hit);
       for (const point of near) {
         plates[row].reached.push(point);
       }
@@ -131,7 +160,12 @@ export function shapesOnPlates(
   };
   shapes.forEach(put);
   // Shapes come in drawing order, and the groups with them.
-  plates.forEach((plate, row) => (plate.paths = [...groups[row].values()]));
+  const largestFirst = [...shapes].sort((a, b) => bySize(b, a));
+  const order = new Map(largestFirst.map(({ id }, i) => [id, i]));
+  plates.forEach((plate, row) => {
+    plate.paths = [...groups[row].values()];
+    plate.hits.sort((a, b) => order.get(a.id)! - order.get(b.id)!);
+  });
   result.kinds = [...kinds];
   return result;
 }
@@ -198,4 +232,27 @@ export function plateMarkup(
 ): string {
   const drawn = paths.map((path) => drawPath(path, look));
   return `<g fill="none" pointer-events="none" ${plane}>${drawn.join('')}</g>`;
+}
+
+/** What the pointer finds of the shapes; main.css has the look. */
+export function hitMarkup({ hits }: Plate, plane: string): string {
+  const paths = hits.map(
+    ({ attributes }) => `<path class="shape-hit" ${attributes} ${FIXED}/>`
+  );
+  return `<g ${plane}>${paths.join('')}</g>`;
+}
+
+/** Marks the focused shape, over whatever is above its plate. */
+export function focusMarkup(
+  { hits }: Plate,
+  focused: string,
+  plane: string
+): string {
+  const paths = hits
+    .filter(({ id }) => id === focused)
+    .map(
+      ({ attributes }) =>
+        `<path class="shape-hit is-focused" ${attributes} ${FIXED}/>`
+    );
+  return paths.length ? `<g ${plane}>${paths.join('')}</g>` : '';
 }
