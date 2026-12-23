@@ -103,7 +103,9 @@ code. They describe the design, part of which is not built.
   the lowest up is right from any side; what stands between two plates is cut at
   each plate it passes and sorted by nearness in its `data-gap` group. What moves
   with the orbit is a `Mover`, set on the elements with its `data-mover`, so a
-  drag builds no new drawing; labels are placed again when it ends.
+  drag builds no new drawing; labels are placed again when it ends. What the
+  pointer finds of a shape or a flight shares the mover of its drawing, so that
+  it is where the shape is during a drag and costs no projection of its own.
 - In the graph every node is named or counted. A box names the focus and what
   connects to it and counts the rest in "+N more"; a click on a box lists all
   of it. The opened boxes are `expanded` in `DiagramView`: how the drawing is
@@ -111,7 +113,8 @@ code. They describe the design, part of which is not built.
 - Never cut the end of a name, which often tells it from the next one:
   `diagram-text.ts` wraps, or drops the middle where there is no room. The
   focus and its neighbours are always named and complete; in the layers any
-  other name that has no room is left out until the reader zooms in.
+  other name that has no room, also of a node within a focused shape, is left
+  out until the reader zooms in.
 - A click on empty space goes one step up in all three views (`stateAbove` in
   `page-state.ts`): from a thing to its station, from the station home.
 - `vite.config.ts` (`stationData`) serves the data folder at `data/`:
