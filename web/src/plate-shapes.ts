@@ -7,6 +7,7 @@
  */
 
 import { escapeHtml } from 'gtfs-zone-web-common/util/escape-html';
+import { flatSteps, widthOnPath } from './diagram-flights';
 import type { Point, StationLayout } from './diagram-layout';
 import { f, tip } from './diagram-svg';
 import { shapeTip } from './labels';
@@ -26,6 +27,8 @@ interface PlatePath {
   form: ShapeForm;
   /** Path data in metres, y to the north. */
   d: string;
+  /** Stairs that are mapped as a line, which are drawn step by step. */
+  ways: Point[][];
 }
 
 /** One shape on one plate, for the pointer and the focus. */
@@ -155,10 +158,12 @@ export function shapesOnPlates(
     for (const row of on) {
       const key = `${kind} ${form}`;
       const path = groups[row].get(key);
+      const ways = kind === 'stairs' && form === 'line' ? lines : [];
       if (path) {
         path.d += d;
+        path.ways.push(...ways);
       } else {
-        groups[row].set(key, { kind, form, d });
+        groups[row].set(key, { kind, form, d, ways: [...ways] });
       }
       plates[row].hits.push(hit);
       for (const point of near) {
@@ -198,12 +203,15 @@ export const treadAt = (scale: number): number =>
   Math.round(Math.max(0.4, 1.3 / scale) * 100) / 100;
 
 /** Metres across stairs that are mapped as a line: a symbol, not a measure. */
-export const stairWidthAt = (scale: number): number => Math.max(2.4, 4 / scale);
+export const stairWidthAt = (scale: number, path: readonly Point[]): number =>
+  widthOnPath(path, Math.max(2.4, 4 / scale), 0.6);
+
+const metres = (value: number) => Math.round(value * 1e3) / 1e3;
 
 const FIXED = 'vector-effect="non-scaling-stroke"';
 
 function drawPath(
-  { kind, form, d }: PlatePath,
+  { kind, form, d, ways }: PlatePath,
   { scale, hatch, tread, surface }: PlateLook
 ): string {
   const { color, fill, line, width } = SHAPE_LOOKS[kind];
@@ -223,8 +231,14 @@ function drawPath(
     return `${path} fill="${color}" fill-opacity="${fill}" stroke="${color}" stroke-opacity="${line}" stroke-width="${width}" ${FIXED}/>${over}`;
   }
   if (kind === 'stairs') {
+    const steps = ways
+      .flatMap((way) => flatSteps(way, stairWidthAt(scale, way), tread))
+      .map(
+        ([a, b]) =>
+          `M${metres(a.x)} ${metres(a.y)}L${metres(b.x)} ${metres(b.y)}`
+      );
     // In metres, so that the treads lie on the plate.
-    return `${path} stroke="${color}" stroke-opacity="${line}" stroke-width="${f(stairWidthAt(scale))}" stroke-dasharray="${tread} ${tread}"/>`;
+    return `<path d="${steps.join('')}" stroke="${color}" stroke-opacity="${line}" stroke-width="${tread}"/>`;
   }
   const thick = kind === 'platform' ? 2 : 1;
   const dash =

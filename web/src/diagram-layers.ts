@@ -12,7 +12,7 @@ import {
   type Orbit,
   type Spot,
 } from './diagram-camera';
-import { flightPieces } from './diagram-flights';
+import { flightPieces, type FlightRun } from './diagram-flights';
 import {
   WALKWAY,
   type LayoutLink,
@@ -115,6 +115,15 @@ const HATCH = 'osm-stairs';
 
 const pathOf = (points: Point[], closed = false): string =>
   `M${points.map(({ x, y }) => `${f(x)} ${f(y)}`).join('L')}${closed ? 'Z' : ''}`;
+
+/** Faces that lie over each other fill together only when they turn alike. */
+function sameWay(ring: Point[]): Point[] {
+  const area = ring.reduce((sum, a, i) => {
+    const b = ring[(i + 1) % ring.length];
+    return sum + a.x * b.y - b.x * a.y;
+  }, 0);
+  return area < 0 ? ring.reverse() : ring;
+}
 
 const between = (a: Spot, b: Spot, share: number): Spot => ({
   x: a.x + (b.x - a.x) * share,
@@ -323,22 +332,31 @@ export function layersScene(
       line,
       [first, last],
       heights,
-      stairWidthAt(scale * zoom),
+      stairWidthAt(scale * zoom, line),
       tread
     );
-    for (const { middle, ramp, steps } of pieces) {
-      const outline = moving('d', ({ project }) =>
-        pathOf(ramp.map(project), true)
+    const facesOf = (runs: readonly FlightRun[]) =>
+      moving('d', ({ project }) =>
+        runs
+          .map(({ face }) => pathOf(sameWay(face.map(project)), true))
+          .join('')
       );
-      const edges = moving('d', ({ project }) =>
-        steps.map((step) => pathOf(step.map(project))).join('')
+    const linesOf = (lines: Spot[][]) =>
+      moving('d', ({ project }) =>
+        lines.map((each) => pathOf(each.map(project))).join('')
+      );
+    for (const { middle, runs } of pieces) {
+      const drawn = runs.map(
+        (run) =>
+          `<path class="ramp" ${facesOf([run])} fill="${palette.surface}" fill-opacity="0.85"/>` +
+          `<path class="rim" ${linesOf(run.edges)} stroke="${color}" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" ${fixed}/>` +
+          `<path ${linesOf(run.steps)} stroke="${color}" stroke-width="1.2" ${fixed}/>`
       );
       const markup =
         `<g class="shape-flight${focused ? ' is-focused' : ''}" ${attributes} fill="none"${faint ? ' opacity="0.35"' : ''}>` +
-        `<path class="ramp" ${outline} fill="${palette.surface}" fill-opacity="0.85" stroke="${color}" stroke-width="1.2" stroke-linejoin="round" ${fixed}/>` +
-        `<path ${edges} stroke="${color}" stroke-width="1.2" ${fixed}/>` +
+        drawn.join('') +
         // Seen from its side a flight is too thin to point at.
-        `<path ${outline} stroke="#000" stroke-opacity="0" stroke-width="9" ${fixed}/></g>`;
+        `<path ${facesOf(runs)} fill="#000" fill-opacity="0" stroke="#000" stroke-opacity="0" stroke-width="9" ${fixed}/></g>`;
       if (focused) {
         focusMarks.push(markup);
       } else {

@@ -55,12 +55,18 @@
 
 #diagram .shape-flight:is(.is-hovered, .is-focused) .ramp {
   fill: color-mix(in oklab, var(--color-primary) 25%, var(--color-base-100));
+}
+
+#diagram .shape-flight:is(.is-hovered, .is-focused) .rim {
   stroke: var(--color-primary);
 }
 
 #diagram .shape-flight.is-focused .ramp {
   fill: color-mix(in oklab, var(--color-primary) 40%, var(--color-base-100));
   fill-opacity: 1;
+}
+
+#diagram .shape-flight.is-focused .rim {
   stroke-width: 2.5;
 }
 

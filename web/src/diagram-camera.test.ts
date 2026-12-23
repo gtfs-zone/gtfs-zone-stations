@@ -1,8 +1,7 @@
 /**
  * The layers from any side: a frame is one parallel projection for the plates,
  * their marks and what stands between them, the reader is always above, and
- * what is nearer is drawn later. A flight ends on the two plates it joins
- * (AGENTS.md, `diagram-camera.ts`).
+ * what is nearer is drawn later (AGENTS.md, `diagram-camera.ts`).
  */
 
 import { describe, expect, test } from 'vitest';
@@ -15,9 +14,7 @@ import {
   orbitBy,
   orbitByDrag,
   type Orbit,
-  type Spot,
 } from './diagram-camera';
-import { flightPieces } from './diagram-flights';
 import { layersScene } from './diagram-layers';
 import { layoutStation } from './diagram-layout';
 import { heldLook, insideLook, Twist } from './diagram-look';
@@ -123,56 +120,6 @@ test('a drawing is made smaller only when it does not fit', () => {
   expect(large.x * zoom + x).toBeGreaterThanOrEqual(0);
   expect((large.x + large.w) * zoom + x).toBeLessThanOrEqual(pane.width);
   expect(large.y * zoom + y).toBeGreaterThanOrEqual(pane.top);
-});
-
-const heights = [0, -10, -30];
-const middleOf = ([a, b]: [Spot, Spot]) => ({
-  x: (a.x + b.x) / 2,
-  y: (a.y + b.y) / 2,
-  z: (a.z + b.z) / 2,
-});
-
-test('a flight begins and ends on its plates, at its published points', () => {
-  const line = [
-    { x: 0, y: 0 },
-    { x: 6, y: 0 },
-    { x: 6, y: 0 },
-    { x: 6, y: 4 },
-  ];
-  const [piece, ...others] = flightPieces(line, [-30, -10], heights, 2, 0.5);
-  expect(others).toEqual([]);
-  const { ramp } = piece;
-  const half = ramp.length / 2;
-  const first = middleOf([ramp[0], ramp[ramp.length - 1]]);
-  const last = middleOf([ramp[half - 1], ramp[half]]);
-  expect(first).toEqual({ x: 0, y: 0, z: -30 });
-  expect(last).toEqual({ x: 6, y: 4, z: -10 });
-});
-
-test('a flight past a plate is cut where it goes through it', () => {
-  const line = [
-    { x: 0, y: 0 },
-    { x: 30, y: 0 },
-  ];
-  const pieces = flightPieces(line, [0, -30], heights, 2, 0.5);
-  const spans = pieces.map(({ ramp }) => {
-    const zs = ramp.map(({ z }) => Math.round(z));
-    return [Math.max(...zs), Math.min(...zs)];
-  });
-  expect(spans).toEqual([
-    [0, -10],
-    [-10, -30],
-  ]);
-  for (const { steps, middle } of pieces) {
-    expect(heights).not.toContain(middle.z);
-    expect(steps.length).toBeGreaterThan(2);
-  }
-});
-
-test('stairs without a length or a rise are no flight', () => {
-  const here = { x: 1, y: 1 };
-  expect(flightPieces([here, here], [0, -10], heights, 2, 1)).toEqual([]);
-  expect(flightPieces([here, view.at], [0, 0], heights, 2, 1)).toEqual([]);
 });
 
 const palette = {

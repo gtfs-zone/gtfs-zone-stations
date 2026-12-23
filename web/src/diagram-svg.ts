@@ -43,7 +43,8 @@ export interface Scene {
   pose?: Pose;
 }
 
-export const f = (value: number): string => String(Math.round(value * 10) / 10);
+export const f = (value: number): string =>
+  String(Math.round(value * 100) / 100);
 
 /** Icons in a 30 by 30 box, the drawings of web-common's `map/icons.ts`. */
 const GLYPHS: Record<string, { stroke?: string; fill?: string }> = {
