@@ -16,14 +16,16 @@ import {
 } from 'gtfs-zone-web-common/ui/page-state-manager';
 import {
   readKind,
+  readShapesShown,
   readView,
   viewParams,
   type MapView,
   type ViewKind,
 } from './map-view';
 import { pageStateCodec, resolveState, type PageState } from './page-state';
-import type { StationBundle, StationEntry } from './station-catalog';
+import type { OsmShapes, StationBundle, StationEntry } from './station-catalog';
 import { buildGraph, type StationGraph } from './station-graph';
+import { readShapes, type StationShapes } from './station-shapes';
 
 /** What is known of the focused station beyond its row in the index. */
 export type StationData =
@@ -33,6 +35,17 @@ export type StationData =
 
 export interface AppStateHooks extends FocusHooks<PageState> {
   onMissing: (id: string, fallback: PageState) => void;
+  /** The shapes of the focused station came, after the station itself. */
+  onShapes: () => void;
+}
+
+export interface StationLoader {
+  bundle: LoadBundle;
+  /** Null when there are none. */
+  shapes: (
+    entry: StationEntry,
+    signal: AbortSignal
+  ) => Promise<OsmShapes | null>;
 }
 
 type LoadBundle = (
@@ -46,7 +59,14 @@ const LOADING: StationData = { status: 'loading' };
 
 const hashParams = () => new URLSearchParams(window.location.hash.slice(1));
 const linkedView = () => readView(hashParams());
-const linkedParams = () => viewParams(linkedView(), readKind(hashParams()));
+const linkedParams = () => {
+  const params = hashParams();
+  return viewParams(
+    readView(params),
+    readKind(params),
+    readShapesShown(params)
+  );
+};
 
 function createPages(): Pages {
   // Registered before the manager's own listener, so that the view is the
@@ -72,12 +92,13 @@ export class AppState extends FocusController<
   private station: {
     id: string;
     data: StationData;
+    shapes: StationShapes | null;
     abort: AbortController;
   } | null = null;
   private navigating = false;
 
   constructor(
-    private readonly loadBundle: LoadBundle,
+    private readonly loader: StationLoader,
     private readonly appHooks: AppStateHooks
   ) {
     super(createPages(), appHooks);
@@ -108,6 +129,25 @@ export class AppState extends FocusController<
     return data.status === 'loaded' ? data.graph : null;
   }
 
+  /** What OpenStreetMap has at the station, once it is here. */
+  shapes(state: PageState): StationShapes | null {
+    return state.type !== 'home' && this.station?.id === state.station
+      ? this.station.shapes
+      : null;
+  }
+
+  get shapesShown(): boolean {
+    return readShapesShown(this.shownParams());
+  }
+
+  /** Changes how the station is looked at, so no history entry. */
+  setShapesShown(shown: boolean): void {
+    if (this.entries && this.focus.type !== 'home') {
+      const view = readView(this.shownParams());
+      this.replaceParams(viewParams(view, this.kind, shown));
+    }
+  }
+
   /** The drawing that shows the focus; home has the map only. */
   get kind(): ViewKind {
     return this.focus.type === 'home' ? 'map' : readKind(this.shownParams());
@@ -116,14 +156,15 @@ export class AppState extends FocusController<
   /** Changes the drawing and nothing else, as its own history entry. */
   setKind(kind: ViewKind): void {
     if (this.entries && this.focus.type !== 'home' && kind !== this.kind) {
-      this.pages.setFeedParams(viewParams(readView(this.shownParams()), kind));
+      const view = readView(this.shownParams());
+      this.pages.setFeedParams(viewParams(view, kind, this.shapesShown));
     }
   }
 
   /** Without the map view, so that a new tab frames what the link names. */
   linkTo(state: PageState): string {
     const params = new URLSearchParams(
-      viewParams(null, state.type === 'home' ? 'map' : this.kind)
+      state.type === 'home' ? {} : viewParams(null, this.kind, this.shapesShown)
     );
     for (const [name, value] of pageStateCodec.toParams(state)) {
       params.set(name, value);
@@ -133,7 +174,7 @@ export class AppState extends FocusController<
 
   override setFocus(state: PageState): void {
     if (state.type === 'home') {
-      this.dropKind();
+      this.dropLook();
     }
     this.navigating = true;
     super.setFocus(state);
@@ -144,8 +185,7 @@ export class AppState extends FocusController<
   setView(view: MapView): void {
     // Until the index is here the hash still holds the link that was opened.
     if (this.entries) {
-      this.pages.setFeedParams(viewParams(view, this.kind), false);
-      this.pages.rewrite((state) => state);
+      this.replaceParams(viewParams(view, this.kind, this.shapesShown));
     }
   }
 
@@ -166,7 +206,7 @@ export class AppState extends FocusController<
       this.graph(to)
     );
     if (state.type === 'home') {
-      this.dropKind();
+      this.dropLook();
     }
     if (state !== to) {
       this.pages.rewrite(() => state);
@@ -185,7 +225,14 @@ export class AppState extends FocusController<
     return new URLSearchParams(this.pages.getFeedParams());
   }
 
-  private dropKind(): void {
+  /** On the history entry that is showing. */
+  private replaceParams(params: Record<string, string>): void {
+    this.pages.setFeedParams(params, false);
+    this.pages.rewrite((state) => state);
+  }
+
+  /** Home has the map only, and nothing on it. */
+  private dropLook(): void {
     this.pages.setFeedParams(viewParams(readView(this.shownParams())), false);
   }
 
@@ -204,7 +251,7 @@ export class AppState extends FocusController<
     }
     this.station?.abort.abort();
     const abort = new AbortController();
-    const station = { id: entry.id, data: LOADING, abort };
+    const station = { id: entry.id, data: LOADING, shapes: null, abort };
     this.station = station;
     const finish = (data: StationData) => {
       if (this.station === station) {
@@ -212,8 +259,11 @@ export class AppState extends FocusController<
         this.repaint();
       }
     };
-    this.loadBundle(entry, abort.signal).then(
-      (bundle) => finish({ status: 'loaded', graph: buildGraph(bundle) }),
+    this.loader.bundle(entry, abort.signal).then(
+      (bundle) => {
+        finish({ status: 'loaded', graph: buildGraph(bundle) });
+        void this.loadShapes(entry, abort.signal);
+      },
       (error: unknown) => {
         if (!abort.signal.aborted) {
           console.error('[stations] bundle failed:', error);
@@ -222,5 +272,24 @@ export class AppState extends FocusController<
         }
       }
     );
+  }
+
+  /** The station is complete without them, so a failure is only logged. */
+  private async loadShapes(
+    entry: StationEntry,
+    signal: AbortSignal
+  ): Promise<void> {
+    try {
+      const file = await this.loader.shapes(entry, signal);
+      const shapes = file && readShapes(file);
+      if (shapes?.shapes.length && this.station?.id === entry.id) {
+        this.station.shapes = shapes;
+        this.appHooks.onShapes();
+      }
+    } catch (error) {
+      if (!signal.aborted) {
+        console.warn('[stations] OSM shapes failed:', error);
+      }
+    }
   }
 }

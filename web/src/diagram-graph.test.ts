@@ -134,6 +134,7 @@ test('a long name is complete in both drawings', () => {
       turns: 0,
       gap: 1,
       zoom: 1,
+      shapes: null,
     }),
   ];
   for (const { markup } of scenes) {

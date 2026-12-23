@@ -3,6 +3,7 @@
  * all, what it is next to; every row focuses what it names.
  */
 
+import { hasValidCoords } from 'gtfs-zone-web-common/gtfs/stop-coords';
 import { formatNumber } from 'gtfs-zone-web-common/i18n/fmt';
 import type {
   TreePage,
@@ -31,6 +32,7 @@ import {
   stopType,
 } from './labels';
 import { stopState, type PageState } from './page-state';
+import { OSM_CREDIT, shapeLegendItems } from './shape-look';
 import type {
   GtfsRow,
   PathwayRow,
@@ -59,6 +61,7 @@ import {
   type NodeLink,
   type StationGraph,
 } from './station-graph';
+import type { StationShapes } from './station-shapes';
 
 /** The hash of a state, so that rows are real links. */
 type Href = (state: PageState) => string;
@@ -431,11 +434,38 @@ export function homePage(stations: Iterable<StationEntry>): TreePage {
   };
 }
 
+/** Names the file of shapes in a download. */
+export const SHAPES_FILE = 'osm-shapes';
+
 export const ACTIONS = { download: 'download', retry: 'retry' } as const;
 
 /** The name a station's bundle is saved under. */
 export function downloadName(entry: StationEntry): string {
   return entry.path.replace(/\//g, '-');
+}
+
+function shapesSection(
+  { kinds, license }: StationShapes,
+  hasEstimates: boolean
+): TreeSection {
+  const links = license.urls.flatMap((text) => webUrl(text) ?? []);
+  const name = license.spdxIds.join(', ');
+  const named = links.length ? webLink(links[0], name) : escapeHtml(name);
+  return {
+    title: t('shapes.title'),
+    body: [
+      `<ul class="flex flex-wrap gap-x-4 gap-y-1 text-xs">${shapeLegendItems(kinds).join('')}</ul>`,
+      muted(t('shapes.about')),
+      hasEstimates ? muted(t('shapes.estimated')) : '',
+      `<p class="text-xs">${OSM_CREDIT}, ${named}</p>`,
+    ].join(''),
+  };
+}
+
+interface StationExtras {
+  notice?: TreeSection[];
+  /** With the address of their file. */
+  shapes?: (StationShapes & { url: string }) | null;
 }
 
 /** `graph` is null while the bundle is not here; `notice` then says why. */
@@ -444,9 +474,12 @@ export function stationPage(
   bundleUrl: string,
   graph: StationGraph | null,
   href: Href,
-  notice: TreeSection[] = []
+  { notice = [], shapes = null }: StationExtras = {}
 ): TreePage {
   const { counts } = entry;
+  const shapesDownload = shapes
+    ? `<a class="btn btn-sm" data-action="${ACTIONS.download}" data-arg="${SHAPES_FILE}" href="${escapeHtml(shapes.url)}">${escapeHtml(t('shapes.download', { license: shapes.license.spdxIds.join(', ') }))}</a>`
+    : '';
   const download = `<a class="btn btn-sm" data-action="${ACTIONS.download}" href="${escapeHtml(bundleUrl)}">${escapeHtml(t('station.download'))}</a>`;
   const page: TreePage = {
     eyebrow: stopTypeLabel(1),
@@ -454,7 +487,7 @@ export function stationPage(
     id: entry.id,
     sections: [
       {
-        body: `<div class="flex items-center justify-between gap-2"><p class="text-sm opacity-70">${escapeHtml(join([countryName(entry.country), sourceName(entry)]))}</p>${download}</div>`,
+        body: `<div class="flex items-center justify-between gap-2"><p class="text-sm opacity-70">${escapeHtml(join([countryName(entry.country), sourceName(entry)]))}</p><div class="flex flex-wrap justify-end gap-1">${download}${shapesDownload}</div></div>`,
       },
       {
         title: t('station.contents'),
@@ -481,6 +514,14 @@ export function stationPage(
         stopSection(graph, href, KIND_TITLES[kind], kind, kinds[kind], '')
       ),
       modesSection(bundle),
+      ...(shapes
+        ? [
+            shapesSection(
+              shapes,
+              bundle.stops.some((stop) => !hasValidCoords(stop))
+            ),
+          ]
+        : []),
       sourceSection(bundle),
       foldedFields(graph.station)
     );

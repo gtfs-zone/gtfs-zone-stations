@@ -6,10 +6,12 @@
 import { expect, test } from 'vitest';
 import deep from '../../fixtures/published/gtfs/f-0000000001/74611c1d6455b534323a21f8133a6f43.json';
 import index from '../../fixtures/published/index.json';
+import shapesFile from '../../fixtures/published/osm-shapes/gtfs/f-0000000001/8cb6279a8e1b12a9677497cc5c71e903.json';
 import { stationPage, thingPage } from './pages';
 import type { PageState } from './page-state';
-import type { StationBundle, StationEntry } from './station-catalog';
+import type { OsmShapes, StationBundle, StationEntry } from './station-catalog';
 import { buildGraph } from './station-graph';
+import { readShapes } from './station-shapes';
 
 const entry = index.stations.find(({ id }) => id === deep.id) as StationEntry;
 const bundle = deep as unknown as StationBundle;
@@ -142,4 +144,19 @@ test('a pathway shows its published values and leaves empty ones out', () => {
   expect(html).toContain('stair_count</code></dt>');
   expect(html).toContain('>-32<');
   expect(html).not.toContain('example_surface');
+});
+
+test('shapes come with their license, their credit and a download', () => {
+  const read = readShapes(shapesFile as unknown as OsmShapes);
+  const shapes = { ...read, url: 'osm-shapes/x.json' };
+  const graph = buildGraph(bundle);
+  const html = markup(stationPage(entry, 'x.json', graph, href, { shapes }));
+  expect(html).toContain('href="osm-shapes/x.json"');
+  expect(html).toContain(
+    'href="https://opendatacommons.org/licenses/odbl/1-0/"'
+  );
+  expect(html).toContain('ODbL-1.0');
+  expect(html).toContain('https://www.openstreetmap.org/copyright');
+  const without = markup(stationPage(entry, 'x.json', graph, href));
+  expect(without).not.toMatch(/ODbL|openstreetmap/i);
 });

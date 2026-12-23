@@ -6,9 +6,10 @@
 import { beforeEach, expect, test, vi } from 'vitest';
 import deep from '../../fixtures/published/gtfs/f-0000000001/74611c1d6455b534323a21f8133a6f43.json';
 import index from '../../fixtures/published/index.json';
+import shapesFile from '../../fixtures/published/osm-shapes/gtfs/f-0000000001/8cb6279a8e1b12a9677497cc5c71e903.json';
 import { AppState } from './app-state';
 import type { PageState } from './page-state';
-import type { StationBundle, StationEntry } from './station-catalog';
+import type { OsmShapes, StationBundle, StationEntry } from './station-catalog';
 
 /** As much of a window as the page state manager uses. */
 class FakeWindow extends EventTarget {
@@ -45,23 +46,35 @@ const entries = new Map(
 let page: FakeWindow;
 let shown: PageState[];
 let missing: string[];
+let shapesCame: number;
 
 beforeEach(() => {
   page = new FakeWindow();
   vi.stubGlobal('window', page);
   shown = [];
   missing = [];
+  shapesCame = 0;
 });
 
 const bundle = async () => deep as unknown as StationBundle;
+const noShapes = async (): Promise<OsmShapes | null> => null;
+const someShapes = async () => shapesFile as unknown as OsmShapes;
 
-function open(hash: string, load: () => Promise<StationBundle> = bundle) {
+function open(
+  hash: string,
+  load: () => Promise<StationBundle> = bundle,
+  shapes: () => Promise<OsmShapes | null> = noShapes
+) {
   page.open(hash);
-  const app = new AppState(load, {
-    onFocusChange: (state) => shown.push(state),
-    onStateChange: () => {},
-    onMissing: (id) => missing.push(id),
-  });
+  const app = new AppState(
+    { bundle: load, shapes },
+    {
+      onShapes: () => shapesCame++,
+      onFocusChange: (state) => shown.push(state),
+      onStateChange: () => {},
+      onMissing: (id) => missing.push(id),
+    }
+  );
   app.start(entries);
   return app;
 }
@@ -209,5 +222,74 @@ test('home has the map, and Back from it returns to the diagram', async () => {
 test('a diagram of a missing station leaves no view behind', () => {
   const app = open(linkTo({ view: 'graph', type: 'station', station: 'gone' }));
   expect(app.kind).toBe('map');
+  expect(page.location.hash).toBe('');
+});
+
+test('shapes are asked for after the station is shown, and once', async () => {
+  let arrive = (_: StationBundle) => {};
+  const shapes = vi.fn(someShapes);
+  const app = open(
+    linkTo({ type: 'station', station }),
+    () => new Promise((resolve) => (arrive = resolve)),
+    shapes
+  );
+  await settled();
+  expect(shapes).not.toHaveBeenCalled();
+  arrive(deep as unknown as StationBundle);
+  await settled();
+  expect(app.shapes(app.focus)?.kinds).toContain('platform');
+  expect(shapesCame).toBe(1);
+  app.setFocus(hall);
+  await settled();
+  expect(shapes).toHaveBeenCalledTimes(1);
+  expect(app.shapes(app.focus)).not.toBeNull();
+  expect(app.shapes({ type: 'home' })).toBeNull();
+});
+
+test('a station without shapes, or whose shapes fail, is as it was', async () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  const broken = async () => ({}) as OsmShapes;
+  const failing = async () => {
+    throw new Error('HTTP 503');
+  };
+  for (const [shapes, warnings] of [
+    [noShapes, 0],
+    [failing, 1],
+    [broken, 2],
+  ] as const) {
+    const app = open(linkTo({ type: 'station', station }), bundle, shapes);
+    await settled();
+    expect(app.data(app.focus).status).toBe('loaded');
+    expect(app.shapes(app.focus)).toBeNull();
+    expect(warn).toHaveBeenCalledTimes(warnings);
+  }
+  expect(shapesCame).toBe(0);
+});
+
+test('hidden shapes are in the URL, shown ones are not', async () => {
+  const app = open(
+    linkTo({ view: 'layers', type: 'station', station }),
+    bundle,
+    someShapes
+  );
+  await settled();
+  expect(app.shapesShown).toBe(true);
+  app.setShapesShown(false);
+  const hidden = { view: 'layers', shapes: 'off', type: 'station', station };
+  expect(page.location.hash).toBe(linkTo(hidden));
+  expect(page.entries).toHaveLength(1);
+  app.setView({ zoom: 17, lat: 46.946, lon: 7.434 });
+  app.setKind('map');
+  app.setFocus(hall);
+  expect(app.shapesShown).toBe(false);
+  expect(app.linkTo({ type: 'station', station })).toContain('shapes=off');
+  app.setShapesShown(true);
+  expect(page.location.hash).not.toContain('shapes');
+  page.go(-1);
+  expect(app.shapesShown).toBe(false);
+
+  const linked = open(linkTo({ shapes: 'off', type: 'station', station }));
+  expect(linked.shapesShown).toBe(false);
+  linked.clearFocus();
   expect(page.location.hash).toBe('');
 });

@@ -154,5 +154,35 @@ export const fr: Translation<typeof en> = {
   'diagram.fit': 'Tout afficher',
   'diagram.empty': 'La source ne donne aucun nœud à dessiner.',
 
+  'shapes.toggle': 'Formes OSM',
+  'shapes.toggleTitle': "Afficher ce qu'OpenStreetMap a cartographié ici",
+  'shapes.title': "Formes d'OpenStreetMap",
+  'shapes.about':
+    'Dessinées là où OpenStreetMap les place, sur la carte et dans les niveaux. Elles servent de fond : seuls les nœuds et les cheminements de la source peuvent être sélectionnés.',
+  'shapes.estimated':
+    'Les formes sont là où OpenStreetMap les cartographie ; les nœuds dont la position est estimée ne le sont pas, les deux peuvent donc ne pas coïncider.',
+  'shapes.download': 'Télécharger les formes ({license})',
+  'shapes.onPlates':
+    "Les formes viennent d'OpenStreetMap et sont sur la plaque dont le level_index égale leur niveau OSM. Chaque source numérote ses niveaux à sa façon : les numéros peuvent différer et une forme peut être sur la mauvaise plaque.",
+  'shapes.overhang':
+    'Une forme qui va bien au-delà des nœuds dépasse le bord de sa plaque.',
+  'shapes.withoutLevel_one':
+    "{count} forme n'a pas de niveau dans OpenStreetMap et n'est sur aucune plaque.",
+  'shapes.withoutLevel_other':
+    "{count} formes n'ont pas de niveau dans OpenStreetMap et ne sont sur aucune plaque.",
+  'shapes.onOtherLevel_one':
+    "{count} forme est à un niveau OSM sans plaque et n'est pas dessinée.",
+  'shapes.onOtherLevel_other':
+    '{count} formes sont à des niveaux OSM sans plaque et ne sont pas dessinées.',
+  'shape.building': 'Bâtiment',
+  'shape.area': 'Étage ou hall',
+  'shape.corridor': 'Couloir ou chemin',
+  'shape.room': 'Salle',
+  'shape.platform': 'Quai',
+  'shape.wall': 'Mur',
+  'shape.stairs': 'Escalier ou escalator',
+  'shape.elevator': 'Ascenseur',
+  'shape.entrance': 'Entrée ou porte',
+
   'row.published': 'Tel que publié',
 };

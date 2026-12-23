@@ -35,7 +35,7 @@ import { SearchController } from 'gtfs-zone-web-common/ui/search-controller';
 import { ThemeController } from 'gtfs-zone-web-common/ui/theme-controller';
 import { escapeHtml } from 'gtfs-zone-web-common/util/escape-html';
 import { initFieldTooltipPortal } from 'gtfs-zone-web-common/util/tooltip-position';
-import { AppState } from './app-state';
+import { AppState, type StationLoader } from './app-state';
 import { mountBuildingsControl } from './buildings-control';
 import { DiagramView } from './diagram-view';
 import { t } from './i18n/messages';
@@ -46,12 +46,13 @@ import {
   downloadName,
   homePage,
   noticeSection,
+  SHAPES_FILE,
   retryButton,
   stationPage,
   thingPage,
 } from './pages';
 import { stateAbove, stopState, type PageState } from './page-state';
-import { spotlightOf } from './spotlight';
+import { focusedLevel, spotlightOf } from './spotlight';
 import { StationCatalog, type StationEntry } from './station-catalog';
 import { StationMap } from './station-map';
 import { searchGroups, stationEntries } from './search-groups';
@@ -94,7 +95,12 @@ const catalog = new StationCatalog(
 );
 let stations: ReadonlyMap<string, StationEntry> = new Map();
 
-const app = new AppState((entry, signal) => catalog.loadBundle(entry, signal), {
+const loader: StationLoader = {
+  bundle: (entry, signal) => catalog.loadBundle(entry, signal),
+  shapes: (entry, signal) => catalog.loadShapes(entry, signal),
+};
+const app = new AppState(loader, {
+  onShapes: () => showKind(),
   onFocusChange: (state) => show(state),
   onStateChange: () => {},
   onMissing: (id, { type }) =>
@@ -167,6 +173,12 @@ viewSwitch.addEventListener('click', (event) => {
   }
 });
 
+const shapesSwitch = byId('shapes-switch');
+shapesSwitch.addEventListener('click', () => {
+  app.setShapesShown(!app.shapesShown);
+  showKind();
+});
+
 theme.onThemeChange(() => map?.refreshTheme());
 
 if (map) {
@@ -192,11 +204,11 @@ const panel = new TreePageHost<PageState>(byId('panel-content'), {
   navigate: (state) => app.setFocus(state),
   href,
   page: pageOf,
-  action: (action) => {
+  action: (action, arg) => {
     if (action === ACTIONS.retry) {
       app.retry();
     } else if (action === ACTIONS.download) {
-      void download();
+      void download(arg === SHAPES_FILE);
     }
   },
 });
@@ -206,7 +218,10 @@ function href(state: PageState): string {
   return app.linkTo(state);
 }
 
-/** The map or a diagram, whichever the URL names, on the current focus. */
+/**
+ * The map or a diagram, whichever the URL names, on the current focus, with
+ * or without the OSM shapes.
+ */
 function showKind(): void {
   const { focus, kind } = app;
   const isMap = kind === 'map';
@@ -222,6 +237,14 @@ function showKind(): void {
     button.classList.toggle('btn-primary', active);
     button.setAttribute('aria-pressed', String(active));
   }
+  const shapes = app.shapes(focus);
+  const { shapesShown } = app;
+  // The graph has no places to draw a shape at.
+  shapesSwitch.classList.toggle('hidden', !shapes || kind === 'graph');
+  shapesSwitch.classList.toggle('btn-primary', shapesShown);
+  shapesSwitch.setAttribute('aria-pressed', String(shapesShown));
+  const drawn = shapesShown ? shapes : null;
+  map?.setShapes(drawn);
   const data = app.data(focus);
   diagram.show(
     kind,
@@ -229,7 +252,8 @@ function showKind(): void {
     focus,
     data.status === 'failed'
       ? t('load.stationFailed', { reason: data.reason })
-      : t('load.station')
+      : t('load.station'),
+    drawn
   );
   // Its links carry the view.
   panel.queueRender();
@@ -257,7 +281,11 @@ function pageOf(state: PageState): TreePage {
       : data.status === 'loading'
         ? [noticeSection(t('load.station'))]
         : [];
-  return stationPage(entry, catalog.bundleUrl(entry), graph, href, notice);
+  const shapes = app.shapes(state);
+  return stationPage(entry, catalog.bundleUrl(entry), graph, href, {
+    notice,
+    shapes: shapes && { ...shapes, url: catalog.shapesUrl(entry) },
+  });
 }
 
 /** Everything on the page that depends on the focus. */
@@ -274,7 +302,12 @@ function show(state: PageState): void {
   } else {
     sheet.open('half');
   }
-  map?.show(app.entry(state), graph, graph && spotlightOf(graph, state));
+  map?.show(
+    app.entry(state),
+    graph,
+    graph && spotlightOf(graph, state),
+    graph && focusedLevel(graph, state)
+  );
   showKind();
   // After the sheet moves, so that the map knows how much of it is covered.
   if (app.cameraFollows) {
@@ -282,21 +315,23 @@ function show(state: PageState): void {
   }
 }
 
-async function download(): Promise<void> {
+async function download(ofShapes: boolean): Promise<void> {
   const entry = app.entry(app.focus);
   if (!entry) {
     return;
   }
   // Browsers ignore `download` on a link to another host.
   try {
-    const response = await fetch(catalog.bundleUrl(entry));
+    const response = await fetch(
+      ofShapes ? catalog.shapesUrl(entry) : catalog.bundleUrl(entry)
+    );
     if (!response.ok) {
       throw new Error(`HTTP ${response.status}`);
     }
     const url = URL.createObjectURL(await response.blob());
     const saved = document.createElement('a');
     saved.href = url;
-    saved.download = downloadName(entry);
+    saved.download = (ofShapes ? `${SHAPES_FILE}-` : '') + downloadName(entry);
     saved.click();
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
   } catch (error) {

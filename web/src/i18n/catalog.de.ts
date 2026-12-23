@@ -154,5 +154,35 @@ export const de: Translation<typeof en> = {
   'diagram.fit': 'Alles zeigen',
   'diagram.empty': 'Die Quelle nennt keine Knoten zum Zeichnen.',
 
+  'shapes.toggle': 'OSM-Formen',
+  'shapes.toggleTitle': 'Zeigen, was OpenStreetMap hier kartiert hat',
+  'shapes.title': 'Formen aus OpenStreetMap',
+  'shapes.about':
+    'Gezeichnet, wo OpenStreetMap sie hat, auf der Karte und in den Ebenen. Sie sind Hintergrund: Auswählen lassen sich nur die Knoten und Wege der Quelle.',
+  'shapes.estimated':
+    'Formen liegen, wo OpenStreetMap sie kartiert; Knoten mit geschätzter Lage nicht, daher müssen beide nicht zusammenpassen.',
+  'shapes.download': 'Formen herunterladen ({license})',
+  'shapes.onPlates':
+    'Die Formen stammen aus OpenStreetMap und liegen auf der Platte, deren level_index ihrer OSM-Ebene gleicht. Beide Quellen nummerieren ihre Ebenen selbst; die Nummern können sich unterscheiden, und eine Form kann auf der falschen Platte liegen.',
+  'shapes.overhang':
+    'Eine Form, die weit über die Knoten hinausreicht, geht über den Rand ihrer Platte hinaus.',
+  'shapes.withoutLevel_one':
+    '{count} Form hat in OpenStreetMap keine Ebene und liegt auf keiner Platte.',
+  'shapes.withoutLevel_other':
+    '{count} Formen haben in OpenStreetMap keine Ebene und liegen auf keiner Platte.',
+  'shapes.onOtherLevel_one':
+    '{count} Form liegt auf einer OSM-Ebene ohne Platte und ist nicht gezeichnet.',
+  'shapes.onOtherLevel_other':
+    '{count} Formen liegen auf OSM-Ebenen ohne Platte und sind nicht gezeichnet.',
+  'shape.building': 'Gebäude',
+  'shape.area': 'Geschoss oder Halle',
+  'shape.corridor': 'Gang oder Fußweg',
+  'shape.room': 'Raum',
+  'shape.platform': 'Bahnsteig',
+  'shape.wall': 'Wand',
+  'shape.stairs': 'Treppe oder Rolltreppe',
+  'shape.elevator': 'Aufzug',
+  'shape.entrance': 'Eingang oder Tür',
+
   'row.published': 'Wie veröffentlicht',
 };

@@ -151,5 +151,35 @@ export const en = {
   'diagram.fit': 'Show all of it',
   'diagram.empty': 'The source gives no nodes to draw.',
 
+  'shapes.toggle': 'OSM shapes',
+  'shapes.toggleTitle': 'Show what OpenStreetMap has mapped here',
+  'shapes.title': 'Shapes from OpenStreetMap',
+  'shapes.about':
+    'Drawn where OpenStreetMap has them, on the map and in Layers. They are background: only the nodes and pathways of the source can be selected.',
+  'shapes.estimated':
+    'Shapes are where OpenStreetMap maps them; nodes whose position is estimated are not, so the two need not line up.',
+  'shapes.download': 'Download shapes ({license})',
+  'shapes.onPlates':
+    'Shapes are from OpenStreetMap, on the plate whose level_index equals their OSM level. The two sources number levels on their own, so the numbers may differ and a shape may be on the wrong plate.',
+  'shapes.overhang':
+    'A shape that reaches far beyond the nodes goes on past the edge of its plate.',
+  'shapes.withoutLevel_one':
+    '{count} shape has no level in OpenStreetMap and is on no plate.',
+  'shapes.withoutLevel_other':
+    '{count} shapes have no level in OpenStreetMap and are on no plate.',
+  'shapes.onOtherLevel_one':
+    '{count} shape is on an OSM level that no plate has, and is not drawn.',
+  'shapes.onOtherLevel_other':
+    '{count} shapes are on OSM levels that no plate has, and are not drawn.',
+  'shape.building': 'Building',
+  'shape.area': 'Floor or hall',
+  'shape.corridor': 'Corridor or path',
+  'shape.room': 'Room',
+  'shape.platform': 'Platform',
+  'shape.wall': 'Wall',
+  'shape.stairs': 'Stairs or escalator',
+  'shape.elevator': 'Elevator',
+  'shape.entrance': 'Entrance or door',
+
   'row.published': 'As published',
 } as const;

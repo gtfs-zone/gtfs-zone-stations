@@ -22,7 +22,10 @@ import type { Palette, Scene } from './diagram-svg';
 import { t } from './i18n/messages';
 import type { ViewKind } from './map-view';
 import type { PageState } from './page-state';
+import { shapesOnPlates, type PlateShapes } from './plate-shapes';
+import { OSM_CREDIT } from './shape-look';
 import type { StationGraph } from './station-graph';
+import type { StationShapes } from './station-shapes';
 
 export interface DiagramOptions {
   onNode: (stopId: string) => void;
@@ -57,6 +60,7 @@ function markup(): string {
     <div class="relative flex-1 min-h-0">
       <svg class="absolute inset-0 h-full w-full touch-none select-none cursor-grab active:cursor-grabbing" role="group"></svg>
       <p data-part="notice" class="absolute inset-0 flex items-center justify-center p-6 text-center text-sm opacity-70 pointer-events-none"></p>
+      <p data-part="credit" class="absolute bottom-1 left-2 hidden rounded bg-base-100/80 px-1 text-[11px]">${OSM_CREDIT}</p>
       <p data-part="tip" class="absolute z-20 hidden w-max max-w-[min(24rem,calc(100%-1rem))] whitespace-pre-line rounded bg-neutral px-2 py-1 text-xs text-neutral-content shadow-lg wrap-anywhere pointer-events-none"></p>
     </div>
     <div class="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-base-300 bg-base-100 px-3 py-1.5 text-xs">
@@ -83,11 +87,14 @@ export class DiagramView {
   private readonly notice: HTMLElement;
   private readonly notes: HTMLElement;
   private readonly legend: HTMLElement;
+  private readonly credit: HTMLElement;
   private readonly tip: HTMLElement;
   private readonly slider: HTMLInputElement;
   private readonly layouts = new WeakMap<StationGraph, StationLayout>();
   private kind: ViewKind = 'map';
+  private readonly onPlates = new WeakMap<StationShapes, PlateShapes>();
   private graph: StationGraph | null = null;
+  private shapes: StationShapes | null = null;
   private state: PageState = { type: 'home' };
   private scene: Scene | null = null;
   private turns = 0;
@@ -111,6 +118,7 @@ export class DiagramView {
     this.notice = root.querySelector<HTMLElement>('[data-part="notice"]')!;
     this.notes = root.querySelector<HTMLElement>('[data-part="notes"]')!;
     this.legend = root.querySelector<HTMLElement>('[data-part="legend"]')!;
+    this.credit = root.querySelector<HTMLElement>('[data-part="credit"]')!;
     this.tip = root.querySelector<HTMLElement>('[data-part="tip"]')!;
     this.slider = root.querySelector<HTMLInputElement>('input[type="range"]')!;
     this.slider.addEventListener('input', () => this.draw());
@@ -133,12 +141,16 @@ export class DiagramView {
     }).observe(this.svg);
   }
 
-  /** @param notice what to say while there is no graph to draw */
+  /**
+   * @param notice what to say while there is no graph to draw
+   * @param shapes what OpenStreetMap has there, while it is shown
+   */
   show(
     kind: ViewKind,
     graph: StationGraph | null,
     state: PageState,
-    notice: string
+    notice: string,
+    shapes: StationShapes | null
   ): void {
     const shown = kind !== 'map';
     const isNew = kind !== this.kind || graph !== this.graph;
@@ -152,6 +164,7 @@ export class DiagramView {
     const isMoved = kind === 'graph' && state !== this.state;
     this.kind = kind;
     this.graph = graph;
+    this.shapes = shapes;
     this.state = state;
     this.notice.textContent = graph ? '' : notice;
     this.root.classList.toggle('hidden', !shown);
@@ -180,6 +193,18 @@ export class DiagramView {
     return layout;
   }
 
+  private plateShapes(layout: StationLayout): PlateShapes | null {
+    const { shapes } = this;
+    if (this.kind !== 'layers' || !shapes) {
+      return null;
+    }
+    let plates = this.onPlates.get(shapes);
+    if (!plates) {
+      this.onPlates.set(shapes, (plates = shapesOnPlates(layout, shapes)));
+    }
+    return plates;
+  }
+
   private pane(): Pane {
     const { clientWidth: width, clientHeight: height } = this.svg;
     return { width, height, top: Math.min(TOP, height / 3) };
@@ -194,12 +219,14 @@ export class DiagramView {
       this.scene = null;
       this.svg.replaceChildren();
       this.notes.textContent = '';
+      this.credit.classList.add('hidden');
       return;
     }
     const layout = this.layout(this.graph);
     if (!layout.nodes.size) {
       this.notice.textContent = t('diagram.empty');
     }
+    const shapes = this.plateShapes(layout);
     this.scene =
       this.kind === 'layers'
         ? layersScene(this.graph, layout, this.state, {
@@ -208,6 +235,7 @@ export class DiagramView {
             turns: this.turns,
             gap: Number(this.slider.value),
             zoom: this.look.zoom,
+            shapes,
           })
         : graphScene(this.graph, layout, this.state, {
             ...pane,
@@ -222,8 +250,10 @@ export class DiagramView {
     this.notes.textContent = this.scene.notes.join(' ');
     this.legend.innerHTML = legendMarkup(
       legendEntries(layout, this.kind),
-      PALETTE
+      PALETTE,
+      shapes?.kinds
     );
+    this.credit.classList.toggle('hidden', !shapes?.kinds.length);
     this.place();
     if (focused) {
       [...this.svg.querySelectorAll<SVGElement>('[tabindex]')]

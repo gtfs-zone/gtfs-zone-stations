@@ -1,7 +1,13 @@
 /** The map view survives the URL, and a bad one in a link is left out. */
 
 import { expect, test } from 'vitest';
-import { readKind, readView, viewParams, VIEW_KINDS } from './map-view';
+import {
+  readKind,
+  readShapesShown,
+  readView,
+  viewParams,
+  VIEW_KINDS,
+} from './map-view';
 
 const read = (map: string) => readView(new URLSearchParams({ map }));
 
@@ -49,4 +55,12 @@ test('the kind of view survives the round trip, the map without a parameter', ()
     expect(params.has('view')).toBe(kind !== 'map');
   }
   expect(readKind(new URLSearchParams('view=globe'))).toBe('map');
+});
+
+test('shapes are a parameter only while they are hidden', () => {
+  for (const shown of [true, false]) {
+    const params = new URLSearchParams(viewParams(null, 'layers', shown));
+    expect(readShapesShown(params)).toBe(shown);
+    expect(params.get('shapes')).toBe(shown ? null : 'off');
+  }
 });

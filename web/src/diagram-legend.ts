@@ -18,6 +18,8 @@ import {
 import { t } from './i18n/messages';
 import { modeName } from './labels';
 import type { ViewKind } from './map-view';
+import { shapeLegendItems } from './shape-look';
+import type { ShapeKind } from './station-shapes';
 
 export interface LegendEntries {
   /** The `location_type`s of the nodes. */
@@ -56,7 +58,8 @@ export function legendEntries(
 
 export function legendMarkup(
   { types, estimated, modes }: LegendEntries,
-  palette: Palette
+  palette: Palette,
+  shapes: readonly ShapeKind[] = []
 ): string {
   const mark = (content: string) =>
     `<svg class="size-5 shrink-0" viewBox="-10 -10 20 20" aria-hidden="true">${content}</svg>`;
@@ -83,7 +86,7 @@ export function legendMarkup(
       modeName(mode)
     )
   );
-  return [nodes, lines]
+  return [nodes, lines, shapeLegendItems(shapes)]
     .filter((items) => items.length)
     .map(
       (items) =>

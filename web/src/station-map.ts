@@ -71,8 +71,16 @@ import {
   removeBuildings,
 } from './buildings';
 import type { MapView, Tilt } from './map-view';
+import {
+  addShapes,
+  setShapes,
+  setShapesFloor,
+  SHAPES_FILL_LAYER,
+  type Ground,
+} from './shapes-map';
 import type { StationEntry } from './station-catalog';
 import type { StationGraph } from './station-graph';
+import type { StationShapes } from './station-shapes';
 import type { Spotlight } from './spotlight';
 
 const APPEARANCE_KEY = 'stations.map.appearance';
@@ -162,6 +170,9 @@ export class StationMap {
   private entry: StationEntry | null = null;
   private graph: StationGraph | null = null;
   private spotlight = NO_SPOTLIGHT;
+  private shapes: StationShapes | null = null;
+  /** The `level_index` whose shapes stay while the others fade. */
+  private level: number | null = null;
   private bottomPadding = 0;
   private buildings: boolean;
   /** Where the camera is turning to, for a move that interrupts it. */
@@ -252,15 +263,25 @@ export class StationMap {
   show(
     entry: StationEntry | null,
     graph: StationGraph | null,
-    spotlight: Spotlight | null
+    spotlight: Spotlight | null,
+    level: number | null
   ): void {
     this.entry = entry;
+    this.level = level;
     this.spotlight = spotlight ?? NO_SPOTLIGHT;
     if (graph !== this.graph) {
       this.graph = graph;
       this.draw();
     }
     this.paint();
+  }
+
+  /** Draws what OpenStreetMap has at the station, or nothing of it. */
+  setShapes(shapes: StationShapes | null): void {
+    if (shapes !== this.shapes) {
+      this.shapes = shapes;
+      setShapes(this.map, shapes);
+    }
   }
 
   /** Moves to the focus, unless it can be read where the map is. */
@@ -369,17 +390,25 @@ export class StationMap {
     return { bearing: this.map.getBearing(), pitch: this.map.getPitch() };
   }
 
+  private ground(): Ground {
+    const { basemap } = this.basemaps.getAppearance();
+    if (basemap === 'satellite') {
+      return 'image';
+    }
+    const dark =
+      basemap === 'dark' ||
+      (basemap === DEFAULT_BASEMAP &&
+        document.documentElement.dataset.theme === 'dark');
+    return dark ? 'dark' : 'light';
+  }
+
   private showBuildings(on: boolean): void {
     this.buildings = on;
     if (!on) {
       removeBuildings(this.map);
     } else if (this.ready && this.map.getLayer(POINTS_LAYER)) {
-      const { basemap } = this.basemaps.getAppearance();
-      const dark =
-        basemap === 'dark' ||
-        (basemap === DEFAULT_BASEMAP &&
-          document.documentElement.dataset.theme === 'dark');
-      addBuildings(this.map, POINTS_LAYER, dark, this.entry !== null);
+      const dark = this.ground() === 'dark';
+      addBuildings(this.map, SHAPES_FILL_LAYER, dark, this.entry !== null);
     }
   }
 
@@ -504,6 +533,7 @@ export class StationMap {
         buildingsOpacity(this.entry !== null)
       );
     }
+    setShapesFloor(map, this.level);
     const { lit } = this.spotlight;
     const crowded = (this.graph?.connections.length ?? 0) > CROWDED;
     const litCrowded = lit ? lit.pathways.size > CROWDED : crowded;
@@ -583,6 +613,8 @@ export class StationMap {
         'circle-stroke-width': byZoom([2, 0.3], [6, 0.8], [10, 1.5]),
       },
     });
+    addShapes(map, POINTS_LAYER, this.ground());
+    setShapes(map, this.shapes);
     const shown = ['literal', 1] as unknown as ExpressionSpecification;
     const style: StopStyleOptions = {
       accent,

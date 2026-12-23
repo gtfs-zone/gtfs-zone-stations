@@ -24,8 +24,11 @@ mountAppShell({
 document.getElementById('map')!.insertAdjacentHTML(
   'afterend',
   `<div id="diagram" class="absolute inset-0 z-10 hidden flex-col bg-base-200"></div>
-  <div id="view-switch" role="group" aria-label="${escapeHtml(t('view.label'))}" class="join absolute left-2 top-[4.25rem] z-30 hidden shadow-lg">${VIEW_KINDS.map(
+  <div class="pointer-events-none absolute left-2 top-[4.25rem] z-30 flex flex-wrap gap-2 *:pointer-events-auto">
+  <div id="view-switch" role="group" aria-label="${escapeHtml(t('view.label'))}" class="join hidden shadow-lg">${VIEW_KINDS.map(
     (kind) =>
       `<button type="button" class="btn btn-sm join-item" data-kind="${kind}">${escapeHtml(t(`view.${kind}`))}</button>`
-  ).join('')}</div>`
+  ).join('')}</div>
+  <button type="button" id="shapes-switch" class="btn btn-sm hidden shadow-lg" title="${escapeHtml(t('shapes.toggleTitle'))}">${escapeHtml(t('shapes.toggle'))}</button>
+  </div>`
 );

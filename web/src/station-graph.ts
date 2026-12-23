@@ -53,6 +53,14 @@ export interface StationGraph {
   children: ReadonlyMap<string, readonly StopRow[]>;
 }
 
+/** The `level_index` of a level as a number; null when it has no usable one. */
+export function levelIndex(level: LevelRow | undefined): number | null {
+  const text = level?.level_index?.trim() ?? '';
+  const value = Number(text);
+  // -0 and 0 are the same level.
+  return text !== '' && Number.isFinite(value) ? value + 0 : null;
+}
+
 const isTwoWay = (row: GtfsRow): boolean => row.is_bidirectional === '1';
 
 function push<K, V>(map: Map<K, V[]>, key: K, value: V): void {

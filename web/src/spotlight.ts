@@ -2,6 +2,7 @@
 
 import type { PageState } from './page-state';
 import {
+  levelIndex,
   linksOf,
   parentOf,
   type Connection,
@@ -19,6 +20,20 @@ export interface Spotlight {
 
 const drawnIds = (connections: readonly Connection[]) =>
   new Set(connections.map(({ row }) => row.pathway_id));
+
+/** The `level_index` of the focused level or of the focused node's level. */
+export function focusedLevel(
+  graph: StationGraph,
+  state: PageState
+): number | null {
+  const id =
+    state.type === 'level'
+      ? state.level_id
+      : state.type === 'node'
+        ? graph.stops.get(state.stop_id)?.level_id
+        : undefined;
+  return levelIndex(graph.levels.get(id ?? ''));
+}
 
 export function spotlightOf(graph: StationGraph, state: PageState): Spotlight {
   switch (state.type) {

@@ -40,3 +40,35 @@ test('a missing file and another version are errors', async () => {
   );
   await expect(newer.loadIndex()).rejects.toThrow('schemaVersion 2');
 });
+
+test('reads the list of shapes once, and only files that are there', async () => {
+  const asked: string[] = [];
+  const catalog = new StationCatalog(BASE, (input) => {
+    asked.push(String(input).slice(BASE.length));
+    return serve(input);
+  });
+  const found = [];
+  for (const entry of index.stations) {
+    const shapes = await catalog.loadShapes(entry);
+    if (shapes) {
+      expect(shapes.id).toBe(entry.id);
+      expect(catalog.shapesUrl(entry)).toBe(`${BASE}osm-shapes/${entry.path}`);
+      found.push(`osm-shapes/${entry.path}`);
+    }
+  }
+  expect(found).toHaveLength(1);
+  expect(asked).toEqual(['osm-shapes/index.json', ...found]);
+});
+
+test('a dataset without the list has no shapes; a failed list is read again', async () => {
+  const [entry] = index.stations;
+  const statuses = [503, 404, 200];
+  const catalog = new StationCatalog(
+    BASE,
+    async () => new Response('', { status: statuses.shift() })
+  );
+  await expect(catalog.loadShapes(entry)).rejects.toThrow('HTTP 503');
+  expect(await catalog.loadShapes(entry)).toBeNull();
+  expect(await catalog.loadShapes(entry)).toBeNull();
+  expect(statuses).toEqual([200]);
+});

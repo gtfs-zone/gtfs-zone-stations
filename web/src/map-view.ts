@@ -1,6 +1,7 @@
 /**
  * How the focus is shown, in the URL hash: the drawing as `view`, which is
- * absent for the map, and where the map is as `map`: zoom/lat/lon, with
+ * absent for the map, the OSM shapes as `shapes`, which is absent while they
+ * are shown, and where the map is as `map`: zoom/lat/lon, with
  * /bearing/pitch after it (MapLibre's own order) while it is in 3D.
  */
 
@@ -54,11 +55,19 @@ export function readView(params: URLSearchParams): MapView | null {
     : null;
 }
 
+const SHAPES_PARAM = 'shapes';
+const SHAPES_OFF = 'off';
+
+/** Shown unless the link says otherwise. */
+export const readShapesShown = (params: URLSearchParams): boolean =>
+  params.get(SHAPES_PARAM) !== SHAPES_OFF;
+
 const tenths = (degrees: number) => String(Math.round(degrees * 10) / 10);
 
 export function viewParams(
   view: MapView | null,
-  kind: ViewKind = 'map'
+  kind: ViewKind = 'map',
+  shapesShown = true
 ): Record<string, string> {
   const params: Record<string, string> = {};
   if (view) {
@@ -73,6 +82,9 @@ export function viewParams(
   }
   if (kind !== 'map') {
     params[KIND_PARAM] = kind;
+  }
+  if (!shapesShown) {
+    params[SHAPES_PARAM] = SHAPES_OFF;
   }
   return params;
 }

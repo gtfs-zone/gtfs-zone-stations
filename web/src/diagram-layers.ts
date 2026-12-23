@@ -9,6 +9,7 @@ import {
   WALKWAY,
   type LayoutLink,
   type PlacedNode,
+  type Point,
   type StationLayout,
 } from './diagram-layout';
 import {
@@ -36,6 +37,12 @@ import { shortenMiddle, widest, wrapText } from './diagram-text';
 import { t } from './i18n/messages';
 import { levelName } from './labels';
 import type { PageState } from './page-state';
+import {
+  hatchPattern,
+  plateMarkup,
+  treadAt,
+  type PlateShapes,
+} from './plate-shapes';
 import { spotlightOf } from './spotlight';
 import type { StationGraph } from './station-graph';
 
@@ -50,6 +57,8 @@ export interface LayersOptions {
   gap: number;
   /** How far the reader is zoomed in: marks and text keep their size. */
   zoom: number;
+  /** What OpenStreetMap has on the plates; null while it is not shown. */
+  shapes: PlateShapes | null;
   palette: Palette;
 }
 
@@ -88,12 +97,7 @@ const NAME_WIDTHS = [175, 240, 120];
 /** Letters that are left of a name without room. */
 const SHORT_NAME = 26;
 
-interface Point {
-  x: number;
-  y: number;
-}
-
-function hullOf(nodes: PlacedNode[], margin: number): Point[] {
+function hullOf(nodes: Point[], margin: number): Point[] {
   // Around 0, 0 a degree is as long both ways, so metres survive the trip.
   const [lon, lat] = [111_320, 110_540];
   const ring = roundedHull(
@@ -101,6 +105,31 @@ function hullOf(nodes: PlacedNode[], margin: number): Point[] {
     margin
   );
   return (ring ?? []).map(([x, y]) => ({ x: x * lon, y: y * lat }));
+}
+
+const HATCH = 'osm-stairs';
+/** Room between a shape and the edge of its plate, in metres. */
+const SHAPE_RIM = 2;
+
+const hullCache = new WeakMap<StationLayout | PlateShapes, Point[][]>();
+
+/** Around the nodes of each row, and around its shapes where it has any. */
+function hullsOf(
+  layout: StationLayout,
+  shapes: PlateShapes | null,
+  rim: number
+): Point[][] {
+  const key = shapes ?? layout;
+  let hulls = hullCache.get(key);
+  if (!hulls) {
+    hulls = layout.rows.map(({ nodes }, row) => {
+      const hull = hullOf(nodes, rim);
+      const reached = shapes?.plates[row].reached ?? [];
+      return reached.length ? hullOf([...hull, ...reached], SHAPE_RIM) : hull;
+    });
+    hullCache.set(key, hulls);
+  }
+  return hulls;
 }
 
 /** Where a convex ring crosses the upright line at `x`; null beside it. */
@@ -172,6 +201,28 @@ const views = new WeakMap<
   { key: string; angle: number; share: number }
 >();
 
+/** What the drawing does with the shapes, and what it leaves out. */
+function shapeNotes(layout: StationLayout, shapes: PlateShapes): string[] {
+  const { kinds, withoutLevel, onOtherLevel, overhangs } = shapes;
+  const notes: string[] = [];
+  if (kinds.length) {
+    notes.push(t('shapes.onPlates'));
+    if ([...layout.nodes.values()].some(({ estimated }) => estimated)) {
+      notes.push(t('shapes.estimated'));
+    }
+    if (overhangs) {
+      notes.push(t('shapes.overhang'));
+    }
+  }
+  if (withoutLevel) {
+    notes.push(t('shapes.withoutLevel', { count: withoutLevel }));
+  }
+  if (onOtherLevel) {
+    notes.push(t('shapes.onOtherLevel', { count: onOtherLevel }));
+  }
+  return notes;
+}
+
 export function layersScene(
   graph: StationGraph,
   layout: StationLayout,
@@ -179,7 +230,7 @@ export function layersScene(
   options: LayersOptions
 ): Scene {
   const { rows, links } = layout;
-  const { width, height, zoom, palette } = options;
+  const { width, height, zoom, shapes, palette } = options;
   const wide = width >= 640;
   const top = options.top + (wide ? 0 : NAME_ABOVE);
   const {
@@ -200,7 +251,7 @@ export function layersScene(
   }
 
   const rim = Math.max(4, layout.extent * 0.05);
-  const hulls = rows.map(({ nodes }) => hullOf(nodes, rim));
+  const hulls = hullsOf(layout, shapes, rim);
 
   const turned = (angle: number) => {
     const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
@@ -269,7 +320,7 @@ export function layersScene(
     const angle = first + (options.turns * Math.PI) / 2;
     return { angle, share: bestGap(seenFrom(angle)).share };
   };
-  const paneKey = `${room.w} ${room.h} ${options.turns}`;
+  const paneKey = `${room.w} ${room.h} ${options.turns} ${Boolean(shapes)}`;
   let view = views.get(layout);
   if (view?.key !== paneKey) {
     view = { key: paneKey, ...chooseView() };
@@ -291,6 +342,34 @@ export function layersScene(
     };
   };
 
+  const tread = treadAt(scale * zoom);
+  const drawShapes = (row: number): string => {
+    const plate = shapes?.plates[row];
+    if (!plate?.paths.length) {
+      return '';
+    }
+    const [at, east, north] = [
+      { x: 0, y: 0 },
+      { x: 1, y: 0 },
+      { x: 0, y: 1 },
+    ].map((point) => project(point, row));
+    const markup = plateMarkup(plate, {
+      matrix: [
+        east.x - at.x,
+        east.y - at.y,
+        north.x - at.x,
+        north.y - at.y,
+        at.x,
+        at.y,
+      ],
+      scale: scale * zoom,
+      hatch: HATCH,
+      tread,
+      surface: palette.surface,
+    });
+    return isFaint(row) ? `<g opacity="0.35">${markup}</g>` : markup;
+  };
+
   const spots = new Map<PlacedNode, Point>();
   for (const node of layout.nodes.values()) {
     spots.set(node, project(node, node.row));
@@ -303,6 +382,9 @@ export function layersScene(
       ? [...lit.nodes].flatMap((id) => layout.nodes.get(id)?.row ?? [])
       : rows.keys()
   );
+
+  const isFaint = (row: number) =>
+    focusRow >= 0 ? row !== focusRow : Boolean(lit) && !litRows.has(row);
 
   const pin = (at: Point, content: string, attributes = '') =>
     `<g class="pin" data-x="${f(at.x)}" data-y="${f(at.y)}" transform="translate(${f(at.x)} ${f(at.y)}) scale(${Math.round(1000 / zoom) / 1000})"${attributes && ` ${attributes}`}>${content}</g>`;
@@ -398,7 +480,8 @@ export function layersScene(
   const drawPlate = (row: number): string => {
     const outline = hulls[row].map((point) => project(point, row));
     const strong = row === focusRow;
-    const faint = focusRow >= 0 ? !strong : Boolean(lit) && !litRows.has(row);
+    const faint = isFaint(row);
+    const mapped = Boolean(shapes?.plates[row].paths.length);
     const { levels, index } = rows[row];
     const [level] = levels;
     const name =
@@ -408,8 +491,8 @@ export function layersScene(
     const thickness = 5;
     return (
       `<g${level ? ` data-level="${escapeHtml(level.level_id)}"` : ''} ${tip(...name)} opacity="${faint ? 0.5 : 1}">` +
-      `<path d="${pathOf(outline, thickness)}" fill="${palette.text}" fill-opacity="0.22"/>` +
-      `<path d="${pathOf(outline)}" fill="${palette.surface}" fill-opacity="${strong ? 0.96 : 0.72}" stroke="${strong ? palette.accent : palette.text}" stroke-opacity="${strong ? 1 : 0.35}" stroke-width="${strong ? 2 : 1}" vector-effect="non-scaling-stroke"/></g>`
+      `<path d="${pathOf(outline, thickness)}" fill="${palette.text}" fill-opacity="${mapped ? 0.12 : 0.22}"/>` +
+      `<path d="${pathOf(outline)}" fill="${palette.surface}" fill-opacity="${strong ? 0.96 : 0.72}" stroke="${strong ? palette.accent : palette.text}" stroke-opacity="${strong ? 1 : mapped ? 0.15 : 0.35}" stroke-width="${strong ? 2 : 1}" vector-effect="non-scaling-stroke"/></g>`
     );
   };
 
@@ -490,7 +573,7 @@ export function layersScene(
         (lit && linkLit(link) ? strongLast : plates).push(drawn);
       }
     }
-    plates.push(drawPlate(row));
+    plates.push(drawPlate(row), drawShapes(row));
     for (const link of links) {
       if (!crosses(link) && link.from.row === row) {
         const drawn = drawLink(link);
@@ -649,6 +732,9 @@ export function layersScene(
   );
 
   const notes = [t('diagram.layersCaption')];
+  if (shapes) {
+    notes.push(...shapeNotes(layout, shapes));
+  }
   if (hidden) {
     notes.push(t('diagram.walkwaysHidden', { count: hidden }));
   }
@@ -671,6 +757,7 @@ export function layersScene(
   };
   return {
     markup: [
+      shapes?.kinds.includes('stairs') ? hatchPattern(HATCH, tread) : '',
       compass,
       ...plates,
       drop,

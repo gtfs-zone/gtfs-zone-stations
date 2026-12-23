@@ -1,5 +1,6 @@
 /**
- * Reads the published station dataset: the index, then one bundle per station.
+ * Reads the published station dataset: the index, then one bundle per station,
+ * and what OpenStreetMap has at it, which is in files of its own.
  * The files are described by the JSON Schemas in schema/.
  *
  * Self-contained, with no import and no DOM, so that any tool can take it.
@@ -76,8 +77,42 @@ export type StationBundle = BundleFields &
       }
   );
 
+export interface OsmShape {
+  /** The OSM element, as way/123. */
+  id: string;
+  geometry:
+    GeoJSON.Point | GeoJSON.LineString | GeoJSON.Polygon | GeoJSON.MultiPolygon;
+  properties: {
+    /** Anyone's text: escape it. */
+    tags: Record<string, string>;
+    /** Floors in OSM's numbers, which need not be the feed's `level_index`. */
+    levels: number[];
+    repeatOn?: number[];
+  };
+}
+
+/** The shapes at one GTFS station, a GeoJSON file under OSM's license. */
+export interface OsmShapes {
+  id: string;
+  license: StationLicense;
+  features: OsmShape[];
+}
+
+const SHAPES_FOLDER = 'osm-shapes/';
+
+class HttpError extends Error {
+  constructor(
+    url: string,
+    readonly status: number
+  ) {
+    super(`${url}: HTTP ${status}`);
+  }
+}
+
 export class StationCatalog {
   private readonly base: string;
+  /** The stations that have shapes. */
+  private withShapes: Promise<ReadonlySet<string>> | null = null;
 
   /** @param base URL of the folder that holds index.json */
   constructor(
@@ -106,11 +141,38 @@ export class StationCatalog {
     return `${this.base}${entry.path}`;
   }
 
+  /** Null when the station has none; the list of those that have is read once. */
+  async loadShapes(
+    entry: Pick<StationEntry, 'id' | 'path'>,
+    signal?: AbortSignal
+  ): Promise<OsmShapes | null> {
+    // Without the signal, since the list is for the stations after this one too.
+    this.withShapes ??= this.load<{ stations: string[] }>(
+      `${SHAPES_FOLDER}index.json`
+    ).then(
+      ({ stations }) => new Set(stations),
+      (error: unknown) => {
+        if (error instanceof HttpError && error.status === 404) {
+          return new Set<string>();
+        }
+        this.withShapes = null;
+        throw error;
+      }
+    );
+    return (await this.withShapes).has(entry.id)
+      ? this.load<OsmShapes>(`${SHAPES_FOLDER}${entry.path}`, signal)
+      : null;
+  }
+
+  shapesUrl(entry: Pick<StationEntry, 'path'>): string {
+    return `${this.base}${SHAPES_FOLDER}${entry.path}`;
+  }
+
   private async load<T>(path: string, signal?: AbortSignal): Promise<T> {
     const url = `${this.base}${path}`;
     const response = await this.fetcher(url, { signal });
     if (!response.ok) {
-      throw new Error(`${url}: HTTP ${response.status}`);
+      throw new HttpError(url, response.status);
     }
     const file = (await response.json()) as T & { schemaVersion?: unknown };
     if (file.schemaVersion !== SCHEMA_VERSION) {

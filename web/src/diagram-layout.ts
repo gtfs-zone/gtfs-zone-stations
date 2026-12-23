@@ -6,7 +6,16 @@
 
 import { hasValidCoords } from 'gtfs-zone-web-common/gtfs/stop-coords';
 import type { LevelRow, StopRow } from './station-catalog';
-import type { Connection, StationGraph } from './station-graph';
+import {
+  levelIndex,
+  type Connection,
+  type StationGraph,
+} from './station-graph';
+
+export interface Point {
+  x: number;
+  y: number;
+}
 
 export interface PlacedNode {
   id: string;
@@ -66,7 +75,11 @@ export interface StationLayout {
   dangling: number;
   /** Diagonal of the published positions, in metres. */
   extent: number;
+  /** Where a position is, in the metres of the nodes; null without any. */
+  toMetres: ToMetres | null;
 }
+
+type ToMetres = (lon: number, lat: number) => Point;
 
 export const WALKWAY = '1';
 
@@ -81,17 +94,10 @@ const ORDER_SWEEPS = 6;
 
 const typeOf = (stop: StopRow) => Number(stop.location_type || 0);
 
-function indexOf(level: LevelRow | undefined): number | null {
-  const text = level?.level_index?.trim() ?? '';
-  const value = Number(text);
-  // -0 and 0 are the same row.
-  return text !== '' && Number.isFinite(value) ? value + 0 : null;
-}
-
 function makeRows(graph: StationGraph, nodes: PlacedNode[]): LayoutRow[] {
   const rows = new Map<number | null, LayoutRow>();
   for (const node of nodes) {
-    const index = indexOf(graph.levels.get(node.stop.level_id ?? ''));
+    const index = levelIndex(graph.levels.get(node.stop.level_id ?? ''));
     let row = rows.get(index);
     if (!row) {
       rows.set(index, (row = { index, levels: [], nodes: [], groups: [] }));
@@ -99,7 +105,7 @@ function makeRows(graph: StationGraph, nodes: PlacedNode[]): LayoutRow[] {
     row.nodes.push(node);
   }
   for (const level of graph.levels.values()) {
-    const index = indexOf(level);
+    const index = levelIndex(level);
     if (index !== null) {
       rows.get(index)?.levels.push(level);
     }
@@ -129,13 +135,16 @@ function neighboursOf(links: LayoutLink[]): Map<PlacedNode, PlacedNode[]> {
 }
 
 /** Published coordinates in metres around their middle. */
-function placePublished(graph: StationGraph, nodes: PlacedNode[]): number {
+function placePublished(
+  graph: StationGraph,
+  nodes: PlacedNode[]
+): Pick<StationLayout, 'extent' | 'toMetres'> {
   const placed = nodes.filter((node) => !node.estimated);
   const anchors = placed.length
     ? placed.map(({ stop }) => stop)
     : [graph.station].filter(hasValidCoords);
   if (!anchors.length) {
-    return 0;
+    return { extent: 0, toMetres: null };
   }
   const lats = anchors.map((stop) => Number(stop.stop_lat));
   const lons = anchors.map((stop) => Number(stop.stop_lon));
@@ -143,15 +152,19 @@ function placePublished(graph: StationGraph, nodes: PlacedNode[]): number {
   const [west, east] = [Math.min(...lons), Math.max(...lons)];
   const perLon =
     METERS_PER_DEGREE * Math.cos(((south + north) / 2 / 180) * Math.PI);
+  const toMetres: ToMetres = (lon, lat) => ({
+    x: (lon - (west + east) / 2) * perLon,
+    y: (lat - (south + north) / 2) * METERS_PER_DEGREE,
+  });
   for (const node of placed) {
-    node.x = (Number(node.stop.stop_lon) - (west + east) / 2) * perLon;
-    node.y =
-      (Number(node.stop.stop_lat) - (south + north) / 2) * METERS_PER_DEGREE;
+    const { stop_lon, stop_lat } = node.stop;
+    Object.assign(node, toMetres(Number(stop_lon), Number(stop_lat)));
   }
-  return Math.hypot(
+  const extent = Math.hypot(
     (east - west) * perLon,
     (north - south) * METERS_PER_DEGREE
   );
+  return { extent, toMetres };
 }
 
 /** Moves nodes that share a point apart, the first one staying on it. */
@@ -392,12 +405,22 @@ export function layoutStation(graph: StationGraph): StationLayout {
   }
   const all = [...nodes.values()];
   const rows = makeRows(graph, all);
-  const extent = placePublished(graph, all);
+  const { extent, toMetres } = placePublished(graph, all);
   const step = Math.max(1.5, extent * 0.02);
   rows.forEach((row) => spreadShared(row, step));
   estimate(rows, neighboursOf(links), extent);
   const groups = makeGroups(rows, links);
   const groupLinks = linkGroups(links);
   orderGroups(rows, groups, groupLinks);
-  return { nodes, rows, links, groups, groupLinks, loops, dangling, extent };
+  return {
+    nodes,
+    rows,
+    links,
+    groups,
+    groupLinks,
+    loops,
+    dangling,
+    extent,
+    toMetres,
+  };
 }
