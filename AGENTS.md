@@ -14,6 +14,7 @@ is published or deployed.
 uv run stations --help   # the CLI (src/gtfs_zone_stations/cli.py)
 uv run stations harvest --feed <id> --zip <file>   # one feed into web/dev-data/
 uv run stations osm-shapes --osm <file>  # OSM shapes at the stations in web/dev-data/
+uv run stations osm-shapes-list  # only osm-shapes/index.json, from the shapes there
 uv run stations index    # only web/dev-data/index.json, from the bundles there
 pnpm dev                 # the explorer on :8082, reading web/dev-data/
 STATIONS_DATA=fixtures/published pnpm dev   # the same on another folder
@@ -26,8 +27,8 @@ scripts/check.sh         # both halves and the web build; what CI and the pre-co
 The decisions are in [docs/adr/](docs/adr/README.md); read them before adding
 code. They describe the design, part of which is not built.
 
-- `schema/` is the contract for every published file: bundle, index, coverage and
-  osm-shapes. `src/gtfs_zone_stations/schema` is a link to it, for the installed
+- `schema/` is the contract for every published file: bundle, index, coverage,
+  osm-shapes and their list. `src/gtfs_zone_stations/schema` is a link to it, for the installed
   package. `contract.py` validates and serializes, `ids.py` maps a bundle id to
   its object key, `bundle.py` counts rows and decides what is empty.
 - `harvest.py` runs one worker process per zip, with a memory cap, and writes
@@ -41,7 +42,8 @@ code. They describe the design, part of which is not built.
 - `index.py` makes the index from the bundles in the folder and nothing else, so
   what the index needs goes in the bundle. `near` is always empty so far.
 - `osm_shapes.py` decides which shapes are at which station and writes
-  `osm-shapes/<bundle key>` (ADR 0006). `osm.py` reads them from a `.osm.pbf` or
+  `osm-shapes/<bundle key>` (ADR 0006); `osm_shapes_list.py` lists the files in
+  `osm-shapes/index.json`. `osm.py` reads them from a `.osm.pbf` or
   `.osm` sorted by type and id, and downloads nothing; `levels.py` parses
   `level`. It needs up to about 1.6 GB of memory, which follows the OSM id range,
   and 16 bytes of `TMPDIR` for each node in the file. `fixtures/osm/central.osm`
@@ -73,6 +75,12 @@ code. They describe the design, part of which is not built.
   height. 3D is on exactly while `map` has `/bearing/pitch` after zoom/lat/lon.
 - `web/src/station-catalog.ts` is the data client. It stays free of imports and
   DOM, because it moves to web-common.
+- `web/src/station-shapes.ts` reduces the OSM shapes to a kind, levels and an
+  outline; no other tag goes further. `AppState` loads them after the bundle and
+  a failure is only logged. `shape-look.ts` has the colors and the credit,
+  `shapes-map.ts` the map layers, under the station's and never clickable,
+  `plate-shapes.ts` which plate a shape is on: equal numbers only, never
+  shifted. `shapes=off` in the URL hides them; its absence means shown.
 - `web/src/diagram-layout.ts` places a station's nodes (metres, a row per
   `level_index`, groups joined by walkways, which are our own construct) for
   the two diagrams that can take the map's place: `diagram-layers.ts` and

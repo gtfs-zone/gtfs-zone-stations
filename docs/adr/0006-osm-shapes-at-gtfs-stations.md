@@ -31,6 +31,10 @@ feed's rows and public Overpass servers are not a backend.
   which is all OSM has.
 - No date or element version is in the file, so that a new extract does not
   rewrite a station that has not changed.
+- `osm-shapes/index.json` lists the ids of the stations that have a file, so that
+  a browser asks for none that is not there. It has its own schema,
+  `schema/osm-shapes-list.schema.json`, and license, is made from the files in
+  the folder, and is kept out of `index.json` for the license's sake.
 - A station without shapes gets no file, and a file from an earlier run is not
   deleted: one regional extract cannot tell what is outside it.
 
@@ -77,10 +81,28 @@ the feed's -3 is OSM's -2 and its 2 is OSM's 1, which no single shift fixes.
 Many entrances and surface platforms have no level in OSM, and Universidad de
 Chile has none at all.
 
+### How the explorer shows them
+
+- The shapes are loaded after the station and are background: only the feed's
+  nodes and pathways can be selected. Without them, or when they fail to load,
+  the station is as before. `shapes=off` in the URL hides them.
+- Only the kind, the levels and the outline are drawn, no other tag. A building
+  part is not drawn; the 3D buildings show those.
+- On the map, a focused level fades the shapes of other levels. Shapes without a
+  level stay.
+- In the layers a shape is on the plate whose `level_index` equals one of its OSM
+  levels, `repeat_on` included. Any other is on no plate and is counted in the
+  caption, which also says that the two numberings may differ.
+- A plate grows to hold its shapes up to a quarter of the station's extent (at
+  least 20 m) beyond the box around all of its nodes. A shape that is longer is
+  drawn whole, over the edge of the plate, so that it does not shrink the rest.
+
 ### Consequences
 
 - Good, because a feed's bundle keeps one license and does not change with OSM.
 - Good, because the rule needs no tuning by country or operator.
+- Bad, because at Neukölln the platforms are drawn one plate off from the feed's
+  platform nodes, with nothing but the caption to warn of it.
 - Bad, because a shop beside an entrance is taken, and a platform far from the
   feed's points is not.
 - Bad, because a building with no corner within 500 m of a place is not found.

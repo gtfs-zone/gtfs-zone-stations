@@ -37,6 +37,9 @@ file you have:
 uv run stations osm-shapes --osm massachusetts-latest.osm.pbf
 ```
 
+This also writes `osm-shapes/index.json`, the list of stations that have shapes.
+`uv run stations osm-shapes-list` writes only that list, from the files there.
+
 The explorer shows the stations of that folder, and the fixtures while it is empty. To
 build with a data folder included, and look at the result:
 
