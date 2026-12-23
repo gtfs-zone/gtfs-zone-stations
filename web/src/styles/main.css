@@ -79,6 +79,15 @@
   outline-offset: 1px;
 }
 
+#diagram svg[role='group'] {
+  outline: none;
+}
+
+#diagram svg[role='group']:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
 /* A name's end often tells it from the next one, so results wrap. */
 #map-search-card [data-index] > .truncate {
   white-space: normal;

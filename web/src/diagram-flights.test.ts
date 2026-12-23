@@ -6,7 +6,13 @@
  */
 
 import { describe, expect, test } from 'vitest';
-import { flatSteps, flightPieces, widthOnPath } from './diagram-flights';
+import type { Spot } from './diagram-camera';
+import {
+  flatSteps,
+  flightPieces,
+  spotOnRun,
+  widthOnPath,
+} from './diagram-flights';
 import type { Point } from './diagram-layout';
 
 const heights = [0, -10, -30];
@@ -210,4 +216,13 @@ test('stairs without a length or a rise are no flight', () => {
   expect(flightPieces([here, here], [0, -10], heights, 2, 1)).toEqual([]);
   expect(flightPieces([here, HOOKED[5]], [0, 0], heights, 2, 1)).toEqual([]);
   expect(flatSteps([here, here], 2, 1)).toEqual([]);
+});
+
+test('a point on a run finds its spot, and one beside it none', () => {
+  const [{ runs }] = flightPieces(PATHS[2][1], [-10, 0], heights, 2, 0.5);
+  const flat = ({ x, y }: Spot) => ({ x, y });
+  const [a, b] = runs[0].steps[2];
+  const found = spotOnRun(runs[0], middleOf(a, b), flat)!;
+  expect(found.z).toBeCloseTo(a.z);
+  expect(spotOnRun(runs[0], { x: 5, y: 9 }, flat)).toBeNull();
 });

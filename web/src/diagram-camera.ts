@@ -128,6 +128,12 @@ export interface Pose {
   gaps: Array<(frame: Frame) => number[]>;
   /** Around the plates and the names beside them. */
   boxIn(frame: Frame): Rect;
-  /** The spot of the station to turn around for a point of the drawing. */
-  pivotAt(point: Point, frame: Frame): Spot;
+  /** Of each plate, the highest first. */
+  outlines(frame: Frame): Point[][];
+  /** What is on top at a point of the drawing; null beside the station. */
+  spotUnder(point: Point, frame: Frame): Spot | null;
+  /** The middle of all plates. */
+  middle: Spot;
+  /** The middle of what is in focus. */
+  focus: Spot | null;
 }

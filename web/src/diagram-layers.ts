@@ -12,7 +12,7 @@ import {
   type Orbit,
   type Spot,
 } from './diagram-camera';
-import { flightPieces, type FlightRun } from './diagram-flights';
+import { flightPieces, spotOnRun, type FlightRun } from './diagram-flights';
 import {
   WALKWAY,
   type LayoutLink,
@@ -20,6 +20,7 @@ import {
   type Point,
   type StationLayout,
 } from './diagram-layout';
+import { isWithin, nearestOnLine } from './diagram-pivot';
 import { stackPlates } from './diagram-stack';
 import {
   around,
@@ -159,6 +160,12 @@ interface Standing {
   markup: string;
 }
 
+/** The spot of a thing that is drawn at a point; null beside it. */
+type Hold = (point: Point, seen: Frame) => Spot | null;
+
+/** Pixels from a line and from the middle of a mark that still are on it. */
+const [LINE_REACH, NODE_REACH] = [7, 11];
+
 export function layersScene(
   graph: StationGraph,
   layout: StationLayout,
@@ -291,8 +298,27 @@ export function layersScene(
     focusRow >= 0 ? row !== focusRow : Boolean(lit) && !litRows.has(row);
 
   const standing = rows.map((): Standing[] => []);
-  const stand = (piece: Standing) =>
-    standing[heights.filter((z) => z > piece.middle.z).length - 1].push(piece);
+  /** What can be turned around there, for a point and a frame. */
+  const holds = rows.map((): Hold[] => []);
+  /** The same for what is drawn over all plates. */
+  const topHolds: Hold[] = [];
+  const gapOf = ({ z }: Spot) =>
+    heights.filter((height) => height > z).length - 1;
+  const stand = (piece: Standing) => standing[gapOf(piece.middle)].push(piece);
+  const holdLine =
+    (a: Spot, b: Spot): Hold =>
+    (point, seen) => {
+      const [p, q] = [seen.project(a), seen.project(b)];
+      const { share, far } = nearestOnLine(p, q, point);
+      return far * seen.zoom <= LINE_REACH ? between(a, b, share) : null;
+    };
+  const holdNode =
+    (spot: Spot): Hold =>
+    (point, seen) => {
+      const { x, y } = seen.project(spot);
+      const far = Math.hypot(point.x - x, point.y - y);
+      return far * seen.zoom <= NODE_REACH ? spot : null;
+    };
 
   const tread = treadAt(scale * zoom);
   const focusMarks: string[] = [];
@@ -346,6 +372,18 @@ export function layersScene(
         lines.map((each) => pathOf(each.map(project))).join('')
       );
     for (const { middle, runs } of pieces) {
+      for (const run of runs) {
+        const [left, right] = run.edges;
+        const last = left.length - 1;
+        const line = holdLine(
+          between(left[0], right[0], 0.5),
+          between(left[last], right[last], 0.5)
+        );
+        (focused ? topHolds : holds[gapOf(middle)]).push(
+          (point, seen) =>
+            spotOnRun(run, point, seen.project) ?? line(point, seen)
+        );
+      }
       const drawn = runs.map(
         (run) =>
           `<path class="ramp" ${facesOf([run])} fill="${palette.surface}" fill-opacity="0.85"/>` +
@@ -455,6 +493,12 @@ export function layersScene(
           .sort((x, y) => x - y);
     return [0, ...cuts].map((start, i) => {
       const end = cuts[i] ?? 1;
+      const middle = between(a, b, (start + end) / 2);
+      if (shown && crosses(link)) {
+        (whole ? topHolds : holds[gapOf(middle)]).push(
+          holdLine(between(a, b, start), between(a, b, end))
+        );
+      }
       const d = moving('d', (seen) => {
         const curve = curveIn(seen);
         return aside
@@ -470,7 +514,7 @@ export function layersScene(
           ? `<path ${d} stroke="${palette.text}" stroke-width="${line + 2.5}" stroke-opacity="${focused ? 0.7 : 0.25}" ${fixed}/>`
           : '';
       return {
-        middle: between(a, b, (start + end) / 2),
+        middle,
         markup:
           `<g fill="none" opacity="${opacity}"${pathwayAttributes(link)}>` +
           `${casing}<path ${d} stroke="${color}" stroke-width="${line}"${modeDash(mode, line)} ${fixed}/>` +
@@ -856,6 +900,53 @@ export function layersScene(
           .map((node) => marks.get(node)!),
       ]
     : [];
+  const focusLink =
+    focusPathway === null
+      ? undefined
+      : links.find(
+          ({ connection: { row } }) => row.pathway_id === focusPathway
+        );
+  const focusSpot = (): Spot | null => {
+    if (focusNode && lit) {
+      return spots.get(focusNode)!;
+    }
+    if (focusLink) {
+      const { from, to } = focusLink;
+      return between(spots.get(from)!, spots.get(to)!, 0.5);
+    }
+    if (shapeSpots.length) {
+      return middleOf(shapeSpots);
+    }
+    return focusRow < 0 ? null : plateMiddle(focusRow);
+  };
+  const plateMiddle = (row: number): Spot => {
+    const { x, y, w, h } = around(hulls[row])!;
+    return { x: x + w / 2, y: y + h / 2, z: heights[row] };
+  };
+  const nodeHolds = (from: Iterable<PlacedNode>): Hold[] =>
+    [...from].map((node) => holdNode(spots.get(node)!));
+  const litHolds = lit
+    ? nodeHolds([...layout.nodes.values()].filter(isLit))
+    : [];
+  const nodesOnRow = rows.map(({ nodes }) => nodeHolds(nodes));
+  const spotUnder = (point: Point, seen: Frame): Spot | null => {
+    const nearest = (some: readonly Hold[]): Spot | null =>
+      some
+        .flatMap((hold) => hold(point, seen) ?? [])
+        .reduce<Spot | null>(
+          (a, b) => (a && seen.nearness(a) >= seen.nearness(b) ? a : b),
+          null
+        );
+    let found = nearest(litHolds) ?? nearest(topHolds);
+    for (let row = 0; row < rows.length && !found; row++) {
+      found =
+        nearest(nodesOnRow[row]) ??
+        (isWithin(outlineOf(row, seen), point)
+          ? seen.spotAt(point, heights[row])
+          : nearest(holds[row]));
+    }
+    return found;
+  };
   const anchor =
     focusNode && lit
       ? marks.get(focusNode)!
@@ -901,20 +992,10 @@ export function layersScene(
         const [west, above] = [Math.min(x, nameX), wide ? 0 : NAME_ABOVE];
         return { x: west, y: y - above, w: x + w - west, h: h + above };
       },
-      pivotAt(point, seen) {
-        if (focusNode && lit) {
-          return spots.get(focusNode)!;
-        }
-        if (shapeSpots.length) {
-          return middleOf(shapeSpots);
-        }
-        const { x, y } = seen.spotAt(point, pivot.z);
-        return {
-          x: Math.min(extent.x + extent.w, Math.max(extent.x, x)),
-          y: Math.min(extent.y + extent.h, Math.max(extent.y, y)),
-          z: pivot.z,
-        };
-      },
+      outlines: (seen) => rows.map((_, row) => outlineOf(row, seen)),
+      spotUnder,
+      middle: pivot,
+      focus: focusSpot(),
     },
   };
 }

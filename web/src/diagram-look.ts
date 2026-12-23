@@ -1,6 +1,7 @@
 /** How a drawing is looked at: where it starts, and what counts as a drag. */
 
-import type { Orbit, Pose } from './diagram-camera';
+import type { Frame, Orbit, Pose, Spot } from './diagram-camera';
+import type { Point } from './diagram-layout';
 import type { Rect, Scene } from './diagram-svg';
 
 export interface Look {
@@ -14,11 +15,6 @@ export interface Pane {
   height: number;
   /** Room at the top that the search box covers. */
   top: number;
-}
-
-interface Point {
-  x: number;
-  y: number;
 }
 
 const DRAG_PX = 4;
@@ -126,6 +122,51 @@ export function heldLook(
   const at = to.project(held);
   const zoom = (look.zoom * from.scale) / to.scale;
   return { zoom, x: middle.x - at.x * zoom, y: middle.y - at.y * zoom };
+}
+
+/** The look with another zoom that leaves a point of the pane as it is. */
+export function zoomedLook(look: Look, zoom: number, around: Point): Look {
+  const by = zoom / look.zoom;
+  return {
+    zoom,
+    x: around.x - (around.x - look.x) * by,
+    y: around.y - (around.y - look.y) * by,
+  };
+}
+
+/** The look that leaves a spot where it is while the station turns. */
+export function turnedLook(
+  before: Frame,
+  after: Frame,
+  look: Look,
+  pivot: Spot
+): Look {
+  const [from, to] = [before.project(pivot), after.project(pivot)];
+  return {
+    zoom: look.zoom,
+    x: look.x + (from.x - to.x) * look.zoom,
+    y: look.y + (from.y - to.y) * look.zoom,
+  };
+}
+
+const MOST_ZOOM = 16;
+/** Pixels for a metre up to which a large station can be zoomed in, too. */
+const MOST_SCALE = 40;
+
+/** From half the size that shows all of it to where a step fills the pane. */
+export function zoomRange(
+  { bounds, pose }: Pick<Scene, 'bounds' | 'pose'>,
+  orbit: Orbit | null,
+  pane: Pane
+): [least: number, most: number] {
+  if (!pose) {
+    return [wholeLook(bounds, pane).zoom / 2, MOST_ZOOM];
+  }
+  const box = pose.boxIn(pose.seenFrom(orbit ?? pose.rest, 1));
+  return [
+    insideLook(box, pane).zoom / 2,
+    Math.max(MOST_ZOOM, MOST_SCALE / pose.frame.scale),
+  ];
 }
 
 export function isInView(at: Rect, look: Look, pane: Pane): boolean {

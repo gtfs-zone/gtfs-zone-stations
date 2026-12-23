@@ -169,6 +169,31 @@ export function widthOnPath(
   return Math.min(width, Math.max(least, Math.min(...room)));
 }
 
+/** What is drawn of a run at a point; null beside it. */
+export function spotOnRun(
+  { edges: [left, right] }: FlightRun,
+  point: Point,
+  project: (spot: Spot) => Point
+): Spot | null {
+  const corners = left.slice(1).flatMap((next, i) => [
+    [left[i], right[i], next],
+    [right[i], right[i + 1], next],
+  ]);
+  for (const [a, b, c] of corners) {
+    const [p, q, r] = [a, b, c].map(project);
+    const area = (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
+    const [dx, dy] = [point.x - p.x, point.y - p.y];
+    const toB = (dx * (r.y - p.y) - dy * (r.x - p.x)) / area;
+    const toC = ((q.x - p.x) * dy - (q.y - p.y) * dx) / area;
+    if (toB >= 0 && toC >= 0 && toB + toC <= 1) {
+      const at = (key: keyof Spot) =>
+        a[key] + (b[key] - a[key]) * toB + (c[key] - a[key]) * toC;
+      return { x: at('x'), y: at('y'), z: at('z') };
+    }
+  }
+  return null;
+}
+
 /** Distances of evenly spread steps from one distance to another. */
 const spread = (from: number, to: number, count: number): number[] =>
   Array.from(

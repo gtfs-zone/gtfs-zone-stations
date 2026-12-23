@@ -243,9 +243,7 @@ test('a focused flight stands above the plates and is what the pane moves to', (
   );
   // The station turns around it.
   const { x: left, y: top, w, h } = focus!;
-  const middle = pose!.frame.project(
-    pose!.pivotAt({ x: 0, y: 0 }, pose!.frame)
-  );
+  const middle = pose!.frame.project(pose!.focus!);
   expect(middle.x).toBeGreaterThanOrEqual(left);
   expect(middle.x).toBeLessThanOrEqual(left + w);
   expect(middle.y).toBeGreaterThanOrEqual(top);
