@@ -260,6 +260,16 @@ export function layersScene(
       }
     }
   });
+  for (const { id, line, rows: ends } of shapes?.flights ?? []) {
+    if (id === focusShape) {
+      const [first, last] = ends.map((row) => heights[row]);
+      shapeRows.push(...ends);
+      shapeSpots.push(
+        { ...line[0], z: first },
+        { ...line[line.length - 1], z: last }
+      );
+    }
+  }
   const litRows = new Set(
     lit
       ? [
@@ -303,7 +313,9 @@ export function layersScene(
     );
   };
 
-  const standFlight = ({ line, rows: ends }: Flight): void => {
+  const standFlight = ({ id, attributes, line, rows: ends }: Flight): void => {
+    const focused = id === focusShape;
+    const faint = focusShape === null ? ends.every(isFaint) : !focused;
     const { color } = SHAPE_LOOKS.stairs;
     const fixed = 'vector-effect="non-scaling-stroke"';
     const [first, last] = ends.map((row) => heights[row]);
@@ -321,13 +333,17 @@ export function layersScene(
       const edges = moving('d', ({ project }) =>
         steps.map((step) => pathOf(step.map(project))).join('')
       );
-      stand({
-        middle,
-        markup:
-          `<g fill="none" pointer-events="none"${ends.every(isFaint) ? ' opacity="0.35"' : ''}>` +
-          `<path ${outline} fill="${palette.surface}" fill-opacity="0.85" stroke="${color}" stroke-width="1.2" stroke-linejoin="round" ${fixed}/>` +
-          `<path ${edges} stroke="${color}" stroke-width="1.2" ${fixed}/></g>`,
-      });
+      const markup =
+        `<g class="shape-flight${focused ? ' is-focused' : ''}" ${attributes} fill="none"${faint ? ' opacity="0.35"' : ''}>` +
+        `<path class="ramp" ${outline} fill="${palette.surface}" fill-opacity="0.85" stroke="${color}" stroke-width="1.2" stroke-linejoin="round" ${fixed}/>` +
+        `<path ${edges} stroke="${color}" stroke-width="1.2" ${fixed}/>` +
+        // Seen from its side a flight is too thin to point at.
+        `<path ${outline} stroke="#000" stroke-opacity="0" stroke-width="9" ${fixed}/></g>`;
+      if (focused) {
+        focusMarks.push(markup);
+      } else {
+        stand({ middle, markup });
+      }
     }
   };
   shapes?.flights.forEach(standFlight);
@@ -633,9 +649,13 @@ export function layersScene(
         .map(drawNode)
     : [];
 
-  /** The focus and its direct neighbours are named whatever is in the way. */
+  /**
+   * The focus and its direct neighbours are named whatever is in the way; what
+   * is on a level or within a shape can be a crowd, and is named by room.
+   */
   const isOwn = (node: PlacedNode) =>
-    node === focusNode || (Boolean(lit) && state.type !== 'level');
+    node === focusNode ||
+    (Boolean(lit) && state.type !== 'level' && state.type !== 'shape');
   const rank = (node: PlacedNode): number =>
     node === focusNode
       ? 0

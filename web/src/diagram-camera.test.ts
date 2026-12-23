@@ -191,6 +191,8 @@ function sceneOf(orbit: Orbit | null) {
     plates: layout.rows.map(() => ({ paths: [], hits: [], reached: [] })),
     flights: [
       {
+        id: 'way/1',
+        attributes: 'data-shape="way/1"',
         line: [
           { x: 0, y: 0 },
           { x: 9, y: 9 },

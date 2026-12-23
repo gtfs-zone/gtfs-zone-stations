@@ -140,6 +140,10 @@ export class DiagramView {
   private isWhole = false;
   /** Boxes of the graph that name every node. */
   private expanded = new Set<string>();
+  /** What the tip is about. */
+  private tipped: SVGElement | null = null;
+  /** The OSM shape that is pointed at, which can be more than one element. */
+  private hovered: string | null = null;
   private readonly pointers = new Map<number, { x: number; y: number }>();
   private readonly press = new Press();
   private readonly twist = new Twist();
@@ -262,7 +266,8 @@ export class DiagramView {
 
   private draw(): void {
     window.clearTimeout(this.settling);
-    this.hideTip();
+    const tipped = this.tipped && this.elementsLike(this.tipped);
+    const nth = tipped?.indexOf(this.tipped!) ?? 0;
     const pane = this.pane();
     const { width, height } = pane;
     this.orbitControl.classList.toggle(
@@ -271,6 +276,7 @@ export class DiagramView {
     );
     if (this.kind === 'map' || !this.graph || !width || !height) {
       this.scene = null;
+      this.hover(null);
       this.svg.replaceChildren();
       this.credit.classList.add('hidden');
       return;
@@ -313,6 +319,10 @@ export class DiagramView {
       shapes?.kinds
     );
     this.credit.classList.toggle('hidden', !shapes?.kinds.length);
+    this.markHovered();
+    const before = this.tipped;
+    this.tipped = null;
+    this.showTip((before && this.elementsLike(before)[nth]) ?? null);
     this.place();
     if (focused) {
       [...this.svg.querySelectorAll<SVGElement>('[tabindex]')]
@@ -340,8 +350,14 @@ export class DiagramView {
     this.posed = frame ? poseKey(frame) : '';
   }
 
-  /** The drawing from the current orbit; what is pinned keeps its size. */
+  /** The drawing from the current orbit, with the tip beside its thing. */
   private place(): void {
+    this.pose();
+    this.placeTip();
+  }
+
+  /** What is pinned keeps its size. */
+  private pose(): void {
     const { zoom, x, y } = this.look;
     this.svg
       .querySelector('[data-part="world"]')
@@ -523,19 +539,38 @@ export class DiagramView {
       .setAttribute('aria-expanded', String(open));
   }
 
+  /** Every element with a tip that stands for the same thing. */
+  private elementsLike(element: Element): SVGElement[] {
+    const key = keyOf(element);
+    return key === null
+      ? []
+      : [...this.svg.querySelectorAll<SVGElement>('[data-tip]')].filter(
+          (each) => keyOf(each) === key
+        );
+  }
+
   private hideTip(): void {
+    this.tipped = null;
     this.tip.classList.add('hidden');
   }
 
-  private showTip(target: Element): void {
-    const about = target.closest<SVGElement>('[data-tip]');
+  private showTip(target: Element | null): void {
+    const about = target?.closest<SVGElement>('[data-tip]');
     if (!about || !this.svg.contains(about)) {
       this.hideTip();
+    } else if (about !== this.tipped) {
+      this.tipped = about;
+      this.tip.textContent = about.dataset.tip!;
+      this.tip.classList.remove('hidden');
+      this.placeTip();
+    }
+  }
+
+  private placeTip(): void {
+    const { tip, svg, tipped: about } = this;
+    if (!about) {
       return;
     }
-    const { tip, svg } = this;
-    tip.textContent = about.dataset.tip!;
-    tip.classList.remove('hidden');
     const pane = svg.getBoundingClientRect();
     const at = about.getBoundingClientRect();
     const { offsetWidth: w, offsetHeight: h } = tip;
@@ -547,14 +582,58 @@ export class DiagramView {
     tip.style.top = `${above >= 8 ? above : below}px`;
   }
 
+  /**
+   * What is meant at the pointer: a node or a pathway that an OSM shape is over
+   * wins over it, unless a plate covers it too.
+   */
+  private under({ target, clientX, clientY }: MouseEvent): Element {
+    const top = target as Element;
+    if (!top.closest('[data-shape]')) {
+      return top;
+    }
+    for (const element of document.elementsFromPoint(clientX, clientY)) {
+      if (element.closest('[data-node], [data-pathway]')) {
+        return element;
+      }
+      if (!element.closest('[data-shape]')) {
+        break;
+      }
+    }
+    return top;
+  }
+
+  private hover(target: Element | null): void {
+    const shape = target?.closest<SVGElement>('[data-shape]')?.dataset.shape;
+    if (this.hovered !== (shape ?? null)) {
+      this.hovered = shape ?? null;
+      this.markHovered();
+    }
+    this.showTip(target);
+  }
+
+  private markHovered(): void {
+    for (const element of this.svg.querySelectorAll('.is-hovered')) {
+      element.classList.remove('is-hovered');
+    }
+    if (this.hovered !== null) {
+      const id = CSS.escape(this.hovered);
+      for (const element of this.svg.querySelectorAll(`[data-shape="${id}"]`)) {
+        element.classList.add('is-hovered');
+      }
+    }
+  }
+
   private listenToTips(): void {
     const { svg } = this;
-    svg.addEventListener('pointerover', (event) => {
+    const over = (event: PointerEvent) => {
       if (event.pointerType !== 'touch' && !this.pointers.size) {
-        this.showTip(event.target as Element);
+        this.hover(this.under(event));
       }
-    });
-    svg.addEventListener('pointerleave', () => this.hideTip());
+    };
+    svg.addEventListener('pointerover', over);
+    // A node under a shape is reached without leaving the shape.
+    svg.addEventListener('pointermove', over);
+    svg.addEventListener('pointerleave', () => this.hover(null));
     svg.addEventListener('focusin', (event) => {
       const target = event.target as Element;
       if (target.matches(':focus-visible')) {
@@ -637,7 +716,10 @@ export class DiagramView {
         return;
       }
       if (!wasDragged) {
-        this.hideTip();
+        // While the station turns, the tip stays with what it is about.
+        if (!this.isOrbiting) {
+          this.hideTip();
+        }
         // Not before the drag: a captured pointer clicks the svg itself.
         pointers.forEach((_, id) => svg.setPointerCapture(id));
       }
@@ -677,7 +759,7 @@ export class DiagramView {
     if (act) {
       this.act(act);
     } else if (this.svg.contains(target) && !this.press.dragged) {
-      this.choose(target, event.detail > 1);
+      this.choose(this.under(event), event.detail > 1);
     }
   }
 
@@ -734,8 +816,9 @@ export class DiagramView {
 
 /** Names what an element stands for, the same in the next drawing. */
 function keyOf(element: Element | null): string | null {
-  const { node, level, box } = (element as SVGElement | null)?.dataset ?? {};
-  const [kind, id] = Object.entries({ node, level, box }).find(
+  const { node, pathway, level, box, shape } =
+    (element as SVGElement | null)?.dataset ?? {};
+  const [kind, id] = Object.entries({ node, pathway, level, box, shape }).find(
     ([, value]) => value !== undefined
   ) ?? [null];
   return kind && `${kind} ${id}`;

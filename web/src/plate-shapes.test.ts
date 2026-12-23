@@ -223,6 +223,41 @@ test('a focused shape is marked on its plates and in what the pane moves to', ()
   expect(draw(on(platform([0]))).markup).not.toContain('is-focused');
 });
 
+test('a focused flight stands above the plates and is what the pane moves to', () => {
+  const { shapes } = steps([-1, 0], 'up');
+  const flight = shapes[0];
+  const other = { ...flight, id: 'way/2' };
+  const scene = draw(on(platform([0]), flight, other), flight);
+  const { markup, focus, pose } = scene;
+  const flights = [
+    ...markup.matchAll(/class="shape-flight([^"]*)" data-shape="([^"]*)"/g),
+  ].map(([, look, id]) => [id, look.trim()]);
+  expect(flights).toEqual([
+    ['way/2', ''],
+    ['way/1', 'is-focused'],
+  ]);
+  expect(markup.lastIndexOf('is-focused')).toBeGreaterThan(
+    markup.lastIndexOf('data-gap')
+  );
+  // The station turns around it.
+  const { x: left, y: top, w, h } = focus!;
+  const middle = pose!.frame.project(
+    pose!.pivotAt({ x: 0, y: 0 }, pose!.frame)
+  );
+  expect(middle.x).toBeGreaterThanOrEqual(left);
+  expect(middle.x).toBeLessThanOrEqual(left + w);
+  expect(middle.y).toBeGreaterThanOrEqual(top);
+  expect(middle.y).toBeLessThanOrEqual(top + h);
+});
+
+test('what the pointer finds of a shape turns with its drawing', () => {
+  const { markup, pose } = draw(on(platform([0])));
+  const hits = /data-mover="(\d+)"><path class="shape-hit"/.exec(markup)![1];
+  const drawn = /pointer-events="none"[^>]*data-mover="(\d+)"/.exec(markup)![1];
+  expect(hits).toBe(drawn);
+  expect(pose!.movers).toHaveLength(draw(null).pose!.movers.length + 1);
+});
+
 test.each([
   ['platform', { railway: 'platform' }, 'area'],
   ['platform', { public_transport: 'platform', indoor: 'room' }, 'area'],

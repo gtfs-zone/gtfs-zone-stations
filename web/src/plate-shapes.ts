@@ -47,6 +47,9 @@ export interface Plate {
 
 /** Stairs from one plate to another. */
 export interface Flight {
+  id: string;
+  /** What the pointer reads of it. */
+  attributes: string;
   /** From one end to the other, in metres. */
   line: Point[];
   /** Rows of its first and its last point. */
@@ -133,7 +136,12 @@ export function shapesOnPlates(
       );
       plates[first].reached.push(line[0]);
       plates[last].reached.push(line[line.length - 1]);
-      result.flights.push({ line, rows: [first, last] });
+      result.flights.push({
+        id,
+        attributes: thingAttributes(shape),
+        line,
+        rows: [first, last],
+      });
       return;
     }
     const d = pathOf(lines, form);

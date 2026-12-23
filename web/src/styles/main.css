@@ -15,7 +15,7 @@
   cursor: pointer;
 }
 
-/* Unseen until the pointer is over it or it has the focus. */
+/* Unseen until it is pointed at or has the focus. */
 #diagram .shape-hit {
   fill: var(--color-primary);
   fill-opacity: 0;
@@ -38,7 +38,7 @@
   stroke-width: 17;
 }
 
-#diagram .shape-hit:hover {
+#diagram .shape-hit.is-hovered {
   fill-opacity: 0.25;
   stroke-opacity: 0.6;
 }
@@ -47,6 +47,21 @@
   pointer-events: none;
   fill-opacity: 0.35;
   stroke-opacity: 0.9;
+}
+
+#diagram .shape-flight {
+  cursor: pointer;
+}
+
+#diagram .shape-flight:is(.is-hovered, .is-focused) .ramp {
+  fill: color-mix(in oklab, var(--color-primary) 25%, var(--color-base-100));
+  stroke: var(--color-primary);
+}
+
+#diagram .shape-flight.is-focused .ramp {
+  fill: color-mix(in oklab, var(--color-primary) 40%, var(--color-base-100));
+  fill-opacity: 1;
+  stroke-width: 2.5;
 }
 
 #diagram svg [tabindex]:focus {
