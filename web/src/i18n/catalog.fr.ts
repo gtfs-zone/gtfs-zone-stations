@@ -51,8 +51,6 @@ export const fr: Translation<typeof en> = {
   'kind.others': 'Autres arrêts',
   'kind.levels': 'Niveaux',
   'kind.pathways': 'Cheminements',
-  'count.nodes_one': '{count} nœud',
-  'count.nodes_other': '{count} nœuds',
 
   'station.unnamed': 'Station sans nom',
   'station.unknownCountry': 'Pays inconnu',
@@ -68,16 +66,6 @@ export const fr: Translation<typeof en> = {
   'station.noLicense': "Inconnue : la source n'indique aucune licence.",
   'station.download': 'Télécharger le JSON',
 
-  'mode.1': 'Couloir',
-  'mode.2': 'Escalier',
-  'mode.3': 'Trottoir roulant',
-  'mode.4': 'Escalier mécanique',
-  'mode.5': 'Ascenseur',
-  'mode.6': 'Portillon de validation',
-  'mode.7': 'Portillon de sortie',
-  'mode.other': 'Mode {mode}',
-  'mode.none': 'Mode non indiqué',
-
   'direction.out': 'Sens unique, sortant',
   'direction.in': 'Sens unique, entrant',
   'direction.both': 'Dans les deux sens',
@@ -92,7 +80,6 @@ export const fr: Translation<typeof en> = {
   'measure.out': 'sortant : {measures}',
   'measure.in': 'entrant : {measures}',
 
-  'stop.platform': 'Quai',
   'stop.code': 'Code du quai {code}',
   'stop.codeLabel': 'Code du quai',
   'stop.name': 'Nom',
@@ -112,7 +99,6 @@ export const fr: Translation<typeof en> = {
   'pathway.oneWay': 'Sens unique',
   'pathway.back': 'Le retour, publié sur sa propre ligne',
 
-  'level.none': 'Niveau non indiqué',
   'level.exits': 'Accès aux autres niveaux',
   'level.noExits': 'Aucun cheminement ne quitte ce niveau.',
   'level.nodes': 'À ce niveau',
@@ -121,24 +107,7 @@ export const fr: Translation<typeof en> = {
 
   'view.label': 'Vue de la station',
   'view.map': 'Carte',
-  'view.layers': 'Niveaux',
-  'view.graph': 'Graphe',
   'buildings.toggle': 'Bâtiments en 3D (zoomer pour les voir)',
-  'diagram.more': '+{count} autres',
-  'diagram.fewer': 'Afficher moins',
-  'diagram.legend': 'Légende',
-  'diagram.estimated': "Position estimée d'après les cheminements",
-  'diagram.northLetter': 'N',
-  'diagram.gap': 'Espace entre les niveaux',
-  'diagram.turnLeft': 'Tourner à gauche',
-  'diagram.turnRight': 'Tourner à droite',
-  'diagram.orbit':
-    'Tourner et incliner : faites glisser, ou utilisez les flèches. Un clic réinitialise la vue.',
-  'diagram.reset': 'Réinitialiser la vue',
-  'diagram.zoomIn': 'Zoom avant',
-  'diagram.zoomOut': 'Zoom arrière',
-  'diagram.fit': 'Tout afficher',
-  'diagram.empty': 'La source ne donne aucun nœud à dessiner.',
 
   'shapes.toggle': 'Formes OSM',
   'shapes.toggleTitle': "Afficher ce qu'OpenStreetMap a cartographié ici",
@@ -162,7 +131,6 @@ export const fr: Translation<typeof en> = {
   'shapes.levelNote':
     'Le flux et OpenStreetMap numérotent leurs niveaux chacun à sa façon. La correspondance est estimée, sauf si elle est choisie à la main sur le niveau.',
   'shapes.levelUnmatched': "Le flux n'a pas de niveau correspondant.",
-  'floors.osm': 'OSM {floors}',
   'floors.guess': 'estimé',
   'floors.byHand': 'à la main',
   'floors.none': 'Aucun niveau OSM',
@@ -172,17 +140,6 @@ export const fr: Translation<typeof en> = {
   'floors.note':
     "« estimé » : OSM numérote cet étage autrement. Choisissez-en un autre s'il est faux.",
   'floors.auto': "Revenir à l'automatique",
-  'shape.building': 'Bâtiment',
-  'shape.area': 'Étage ou hall',
-  'shape.corridor': 'Couloir ou chemin',
-  'shape.room': 'Salle',
-  'shape.platform': 'Quai',
-  'shape.wall': 'Mur',
-  'shape.stairs': 'Escalier ou escalator',
-  'shape.elevator': 'Ascenseur',
-  'shape.entrance': 'Entrée ou porte',
-  'shape.noLevel': 'Pas de niveau dans OpenStreetMap',
-  'shape.levels': 'Niveau OSM {levels}',
 
   'row.published': 'Tel que publié',
 };

@@ -35,9 +35,14 @@ import { SearchController } from 'gtfs-zone-web-common/ui/search-controller';
 import { ThemeController } from 'gtfs-zone-web-common/ui/theme-controller';
 import { escapeHtml } from 'gtfs-zone-web-common/util/escape-html';
 import { initFieldTooltipPortal } from 'gtfs-zone-web-common/util/tooltip-position';
+import { DiagramView } from 'gtfs-zone-web-common/gtfs/station/diagram-view';
+import {
+  spotlightOf,
+  type StationFocus,
+} from 'gtfs-zone-web-common/gtfs/station/spotlight';
+import { drawnShapes } from 'gtfs-zone-web-common/gtfs/station/station-shapes';
 import { AppState, type StationLoader } from './app-state';
 import { mountBuildingsControl } from './buildings-control';
-import { DiagramView } from './diagram-view';
 import { t } from './i18n/messages';
 import { breadcrumbsOf } from './labels';
 import { readView, VIEW_KINDS } from './map-view';
@@ -54,15 +59,16 @@ import {
   thingPage,
 } from './pages';
 import {
+  focusedLevel,
   focusedShape,
+  focusIn,
   stateAbove,
+  stateOf,
   stopState,
   type PageState,
 } from './page-state';
-import { focusedLevel, spotlightOf } from './spotlight';
 import { StationCatalog, type StationEntry } from './station-catalog';
 import { StationMap } from './station-map';
-import { drawnShapes } from './station-shapes';
 import { searchGroups, stationEntries } from './search-groups';
 
 /** A folded map. */
@@ -139,16 +145,10 @@ const openStop = (id: string) => {
     app.setFocus(stopState(graph, stop));
   }
 };
-const openPathway = (pathway_id: string) => {
+const openThing = (chosen: StationFocus) => {
   const { focus } = app;
   if (focus.type !== 'home') {
-    app.setFocus({ type: 'pathway', station: focus.station, pathway_id });
-  }
-};
-const openShape = (shape_id: string) => {
-  const { focus } = app;
-  if (focus.type !== 'home') {
-    app.setFocus({ type: 'shape', station: focus.station, shape_id });
+    app.setFocus(stateOf(focus.station, chosen));
   }
 };
 
@@ -163,8 +163,8 @@ try {
     view: linkedView,
     onStation: (station) => app.setFocus({ type: 'station', station }),
     onStop: openStop,
-    onPathway: openPathway,
-    onShape: openShape,
+    onPathway: (id) => openThing({ type: 'pathway', id }),
+    onShape: (id) => openThing({ type: 'shape', id }),
     onEmpty: goUp,
     onView: (view) => {
       syncBuildings(Boolean(view.tilt));
@@ -178,16 +178,9 @@ try {
 }
 
 const diagram = new DiagramView(byId('diagram'), {
-  onNode: openStop,
-  onPathway: openPathway,
-  onShape: openShape,
-  onLevel: (level_id) => {
-    const { focus } = app;
-    if (focus.type !== 'home') {
-      app.setFocus({ type: 'level', station: focus.station, level_id });
-    }
-  },
-  onEmpty: goUp,
+  // The search box and the switches below it.
+  top: 104,
+  onSelect: (chosen) => (chosen ? openThing(chosen) : goUp()),
 });
 const viewSwitch = byId('view-switch');
 viewSwitch.addEventListener('click', (event) => {
@@ -268,6 +261,7 @@ function href(state: PageState): string {
  */
 function showKind(): void {
   const { focus, kind } = app;
+  const inFocus = focusIn(focus);
   const isMap = kind === 'map';
   const graph = app.graph(focus);
   const shapes = app.shapes(focus) ?? null;
@@ -275,7 +269,9 @@ function showKind(): void {
   map?.show(
     app.entry(focus),
     graph,
-    graph && spotlightOf(graph, focus, focusedShape(focus, shapes)),
+    graph &&
+      inFocus &&
+      spotlightOf(graph, inFocus, focusedShape(focus, shapes)),
     graph && focusedLevel(graph, focus)
   );
   // Keeps its size while it is covered, so that it can follow the focus.
@@ -298,15 +294,18 @@ function showKind(): void {
   const drawn = drawnShapes(shapes, shapesShown, focusedShape(focus, shapes));
   map?.setShapes(drawn);
   const data = app.data(focus);
-  diagram.show(
-    kind,
-    graph,
-    focus,
-    data.status === 'failed'
-      ? t('load.stationFailed', { reason: data.reason })
-      : t('load.station'),
-    drawn
-  );
+  diagram.show({
+    kind: kind === 'map' ? null : kind,
+    rows: graph && graph.rows,
+    // Two feeds can have the same stop_id.
+    key: graph?.bundle.id,
+    focus: inFocus ?? { type: 'station' },
+    shapes: drawn,
+    notice:
+      data.status === 'failed'
+        ? t('load.stationFailed', { reason: data.reason })
+        : t('load.station'),
+  });
   // Its links carry the view.
   panel.queueRender();
 }

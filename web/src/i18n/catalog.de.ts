@@ -51,8 +51,6 @@ export const de: Translation<typeof en> = {
   'kind.others': 'Andere Haltepunkte',
   'kind.levels': 'Ebenen',
   'kind.pathways': 'Wege',
-  'count.nodes_one': '{count} Knoten',
-  'count.nodes_other': '{count} Knoten',
 
   'station.unnamed': 'Station ohne Namen',
   'station.unknownCountry': 'Land unbekannt',
@@ -68,16 +66,6 @@ export const de: Translation<typeof en> = {
   'station.noLicense': 'Unbekannt: Die Quelle nennt keine Lizenz.',
   'station.download': 'JSON herunterladen',
 
-  'mode.1': 'Gehweg',
-  'mode.2': 'Treppe',
-  'mode.3': 'Fahrsteig',
-  'mode.4': 'Rolltreppe',
-  'mode.5': 'Aufzug',
-  'mode.6': 'Fahrkartensperre',
-  'mode.7': 'Ausgangssperre',
-  'mode.other': 'Modus {mode}',
-  'mode.none': 'Kein Modus angegeben',
-
   'direction.out': 'Nur hinaus',
   'direction.in': 'Nur herein',
   'direction.both': 'Beide Richtungen',
@@ -92,7 +80,6 @@ export const de: Translation<typeof en> = {
   'measure.out': 'hinaus: {measures}',
   'measure.in': 'herein: {measures}',
 
-  'stop.platform': 'Bahnsteig',
   'stop.code': 'Bahnsteigcode {code}',
   'stop.codeLabel': 'Bahnsteigcode',
   'stop.name': 'Name',
@@ -112,7 +99,6 @@ export const de: Translation<typeof en> = {
   'pathway.oneWay': 'Eine Richtung',
   'pathway.back': 'Der Rückweg, als eigene Zeile veröffentlicht',
 
-  'level.none': 'Keine Ebene angegeben',
   'level.exits': 'Wege zu anderen Ebenen',
   'level.noExits': 'Kein Weg verlässt diese Ebene.',
   'level.nodes': 'Auf dieser Ebene',
@@ -121,24 +107,7 @@ export const de: Translation<typeof en> = {
 
   'view.label': 'Ansicht der Station',
   'view.map': 'Karte',
-  'view.layers': 'Ebenen',
-  'view.graph': 'Graph',
   'buildings.toggle': 'Gebäude in 3D (zum Ansehen hineinzoomen)',
-  'diagram.more': '+{count} weitere',
-  'diagram.fewer': 'Weniger zeigen',
-  'diagram.legend': 'Legende',
-  'diagram.estimated': 'Lage aus Wegen geschätzt',
-  'diagram.northLetter': 'N',
-  'diagram.gap': 'Abstand der Ebenen',
-  'diagram.turnLeft': 'Nach links drehen',
-  'diagram.turnRight': 'Nach rechts drehen',
-  'diagram.orbit':
-    'Drehen und kippen: hier ziehen oder die Pfeiltasten drücken. Ein Klick setzt die Ansicht zurück.',
-  'diagram.reset': 'Ansicht zurücksetzen',
-  'diagram.zoomIn': 'Vergrößern',
-  'diagram.zoomOut': 'Verkleinern',
-  'diagram.fit': 'Alles zeigen',
-  'diagram.empty': 'Die Quelle nennt keine Knoten zum Zeichnen.',
 
   'shapes.toggle': 'OSM-Formen',
   'shapes.toggleTitle': 'Zeigen, was OpenStreetMap hier kartiert hat',
@@ -162,7 +131,6 @@ export const de: Translation<typeof en> = {
   'shapes.levelNote':
     'Feed und OpenStreetMap nummerieren ihre Ebenen selbst. Welche zu welcher gehört, ist geschätzt, sofern es nicht an der Ebene von Hand gesetzt ist.',
   'shapes.levelUnmatched': 'Der Feed hat keine passende Ebene.',
-  'floors.osm': 'OSM {floors}',
   'floors.guess': 'geschätzt',
   'floors.byHand': 'von Hand',
   'floors.none': 'Keine OSM-Ebene',
@@ -172,17 +140,6 @@ export const de: Translation<typeof en> = {
   'floors.note':
     '„geschätzt“: OSM nummeriert dieses Geschoss anders. Wo es nicht stimmt, eine andere wählen.',
   'floors.auto': 'Zurück zu automatisch',
-  'shape.building': 'Gebäude',
-  'shape.area': 'Geschoss oder Halle',
-  'shape.corridor': 'Gang oder Fußweg',
-  'shape.room': 'Raum',
-  'shape.platform': 'Bahnsteig',
-  'shape.wall': 'Wand',
-  'shape.stairs': 'Treppe oder Rolltreppe',
-  'shape.elevator': 'Aufzug',
-  'shape.entrance': 'Eingang oder Tür',
-  'shape.noLevel': 'Keine Ebene in OpenStreetMap',
-  'shape.levels': 'OSM-Ebene {levels}',
 
   'row.published': 'Wie veröffentlicht',
 };

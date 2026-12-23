@@ -48,8 +48,6 @@ export const en = {
   'kind.others': 'Other stops',
   'kind.levels': 'Levels',
   'kind.pathways': 'Pathways',
-  'count.nodes_one': '{count} node',
-  'count.nodes_other': '{count} nodes',
 
   'station.unnamed': 'Unnamed station',
   'station.unknownCountry': 'Country unknown',
@@ -65,16 +63,6 @@ export const en = {
   'station.noLicense': 'Unknown: the source states no license.',
   'station.download': 'Download JSON',
 
-  'mode.1': 'Walkway',
-  'mode.2': 'Stairs',
-  'mode.3': 'Moving sidewalk',
-  'mode.4': 'Escalator',
-  'mode.5': 'Elevator',
-  'mode.6': 'Fare gate',
-  'mode.7': 'Exit gate',
-  'mode.other': 'Mode {mode}',
-  'mode.none': 'No mode given',
-
   'direction.out': 'One way, out',
   'direction.in': 'One way, in',
   'direction.both': 'Both ways',
@@ -89,7 +77,6 @@ export const en = {
   'measure.out': 'out: {measures}',
   'measure.in': 'in: {measures}',
 
-  'stop.platform': 'Platform',
   'stop.code': 'Platform code {code}',
   'stop.codeLabel': 'Platform code',
   'stop.name': 'Name',
@@ -109,7 +96,6 @@ export const en = {
   'pathway.oneWay': 'One way',
   'pathway.back': 'The way back, published as its own row',
 
-  'level.none': 'No level given',
   'level.exits': 'Ways to other levels',
   'level.noExits': 'No pathway leaves this level.',
   'level.nodes': 'On this level',
@@ -118,24 +104,7 @@ export const en = {
 
   'view.label': 'View of the station',
   'view.map': 'Map',
-  'view.layers': 'Layers',
-  'view.graph': 'Graph',
   'buildings.toggle': '3D buildings (zoom in to see them)',
-  'diagram.more': '+{count} more',
-  'diagram.fewer': 'Show fewer',
-  'diagram.legend': 'Legend',
-  'diagram.estimated': 'Position estimated from pathways',
-  'diagram.northLetter': 'N',
-  'diagram.gap': 'Room between levels',
-  'diagram.turnLeft': 'Turn left',
-  'diagram.turnRight': 'Turn right',
-  'diagram.orbit':
-    'Turn and tilt: drag this, or press the arrow keys. A click resets the view.',
-  'diagram.reset': 'Reset the view',
-  'diagram.zoomIn': 'Zoom in',
-  'diagram.zoomOut': 'Zoom out',
-  'diagram.fit': 'Show all of it',
-  'diagram.empty': 'The source gives no nodes to draw.',
 
   'shapes.toggle': 'OSM shapes',
   'shapes.toggleTitle': 'Show what OpenStreetMap has mapped here',
@@ -158,7 +127,6 @@ export const en = {
   'shapes.levelNote':
     'The feed and OpenStreetMap number levels on their own. Which one belongs to which is a guess, unless it is set by hand on the level.',
   'shapes.levelUnmatched': 'The feed has no level to match.',
-  'floors.osm': 'OSM {floors}',
   'floors.guess': 'guess',
   'floors.byHand': 'by hand',
   'floors.none': 'No OSM floor',
@@ -168,17 +136,6 @@ export const en = {
   'floors.note':
     '"guess": OSM numbers this floor differently. Choose another where it is wrong.',
   'floors.auto': 'Back to auto',
-  'shape.building': 'Building',
-  'shape.area': 'Floor or hall',
-  'shape.corridor': 'Corridor or path',
-  'shape.room': 'Room',
-  'shape.platform': 'Platform',
-  'shape.wall': 'Wall',
-  'shape.stairs': 'Stairs or escalator',
-  'shape.elevator': 'Elevator',
-  'shape.entrance': 'Entrance or door',
-  'shape.noLevel': 'No level in OpenStreetMap',
-  'shape.levels': 'OSM level {levels}',
 
   'row.published': 'As published',
 } as const;

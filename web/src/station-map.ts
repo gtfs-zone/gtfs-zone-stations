@@ -66,16 +66,26 @@ import {
   clearThemeColorCache,
   resolveThemeColor,
 } from 'gtfs-zone-web-common/util/theme-color';
+import { shapeTip } from 'gtfs-zone-web-common/gtfs/station/station-labels';
+import { pickShape } from 'gtfs-zone-web-common/gtfs/station/shape-relations';
+import type { StationGraph } from 'gtfs-zone-web-common/gtfs/station/station-graph';
+import {
+  linesOf,
+  type StationShape,
+  type StationShapes,
+} from 'gtfs-zone-web-common/gtfs/station/station-shapes';
+import {
+  NO_SPOTLIGHT,
+  type Spotlight,
+} from 'gtfs-zone-web-common/gtfs/station/spotlight';
 import {
   addBuildings,
   BUILDINGS_LAYER,
   buildingsOpacity,
   removeBuildings,
 } from './buildings';
-import { shapeTip } from './labels';
 import { MapTip } from './map-tip';
 import type { MapView, Tilt } from './map-view';
-import { pickShape } from './shape-relations';
 import {
   addShapes,
   setShapes,
@@ -87,13 +97,6 @@ import {
   type Ground,
 } from './shapes-map';
 import type { StationEntry } from './station-catalog';
-import type { StationGraph } from './station-graph';
-import {
-  linesOf,
-  type StationShape,
-  type StationShapes,
-} from './station-shapes';
-import { NO_SPOTLIGHT, type Spotlight } from './spotlight';
 
 const APPEARANCE_KEY = 'stations.map.appearance';
 
@@ -585,7 +588,7 @@ export class StationMap {
   }
 
   private draw(): void {
-    const stops = this.graph?.bundle.stops ?? [];
+    const stops = this.graph?.rows.stops ?? [];
     const pathways = this.graph?.connections.map(({ row }) => row) ?? [];
     const resolve = buildStopCoordResolver(stops, pathways);
     const features: GeoJSON.Feature[] = [];

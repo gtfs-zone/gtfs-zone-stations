@@ -20,7 +20,8 @@ import {
   moveShapes,
   withChoices,
   type FloorChoices,
-} from './floor-match';
+} from 'gtfs-zone-web-common/gtfs/station/floor-match';
+import { levelIndex } from 'gtfs-zone-web-common/gtfs/station/station-graph';
 import {
   floorsParam,
   readFloors,
@@ -33,14 +34,18 @@ import {
 } from './map-view';
 import { pageStateCodec, resolveState, type PageState } from './page-state';
 import type { OsmShapes, StationBundle, StationEntry } from './station-catalog';
-import { buildGraph, levelIndex, type StationGraph } from './station-graph';
-import { readShapes, type StationShapes } from './station-shapes';
+import {
+  publishedGraph,
+  publishedShapes,
+  type PublishedGraph,
+  type PublishedShapes,
+} from './published-station';
 
 /** What is known of the focused station beyond its row in the index. */
 export type StationData =
   | { status: 'loading' }
   | { status: 'failed'; reason: string }
-  | { status: 'loaded'; graph: StationGraph };
+  | { status: 'loaded'; graph: PublishedGraph };
 
 export interface AppStateHooks extends FocusHooks<PageState> {
   /** `failed` when the id may exist, but what would tell did not load. */
@@ -106,11 +111,11 @@ export class AppState extends FocusController<
     id: string;
     data: StationData;
     /** Undefined until it is known whether there are any. */
-    shapes: StationShapes | null | undefined;
+    shapes: PublishedShapes | null | undefined;
     /** Where OSM's floors land unless the reader says otherwise. */
     guess: ReadonlyMap<number, number>;
     /** By the reader's choices: the drawings compare the object. */
-    moved: Map<string, StationShapes>;
+    moved: Map<string, PublishedShapes>;
     shapesFailed: boolean;
     abort: AbortController;
   } | null = null;
@@ -143,7 +148,7 @@ export class AppState extends FocusController<
       : LOADING;
   }
 
-  graph(state: PageState): StationGraph | null {
+  graph(state: PageState): PublishedGraph | null {
     const data = this.data(state);
     return data.status === 'loaded' ? data.graph : null;
   }
@@ -152,7 +157,7 @@ export class AppState extends FocusController<
    * What OpenStreetMap has at the station, on the feed's floors; undefined
    * until that is known.
    */
-  shapes(state: PageState): StationShapes | null | undefined {
+  shapes(state: PageState): PublishedShapes | null | undefined {
     if (state.type === 'home') {
       return null;
     }
@@ -366,7 +371,7 @@ export class AppState extends FocusController<
     };
     this.loader.bundle(entry, abort.signal).then(
       (bundle) => {
-        const graph = buildGraph(bundle);
+        const graph = publishedGraph(bundle);
         finish({ status: 'loaded', graph });
         void this.loadShapes(entry, graph, abort.signal);
       },
@@ -383,15 +388,15 @@ export class AppState extends FocusController<
   /** The station is complete without them, so a failure is only logged. */
   private async loadShapes(
     entry: StationEntry,
-    graph: StationGraph,
+    graph: PublishedGraph,
     signal: AbortSignal
   ): Promise<void> {
-    let shapes: StationShapes | null = null;
+    let shapes: PublishedShapes | null = null;
     let guess: ReadonlyMap<number, number> = new Map();
     let failed = false;
     try {
       const file = await this.loader.shapes(entry, signal);
-      shapes = file && readShapes(file);
+      shapes = file && publishedShapes(file);
       guess = shapes ? guessFloors(graph, shapes.shapes) : guess;
     } catch (error) {
       if (!signal.aborted) {
@@ -413,7 +418,7 @@ export class AppState extends FocusController<
   }
 }
 
-const levelIndexes = ({ bundle }: StationGraph): ReadonlySet<number> =>
+const levelIndexes = ({ bundle }: PublishedGraph): ReadonlySet<number> =>
   new Set(
     bundle.levels.flatMap((level) => {
       const index = levelIndex(level);

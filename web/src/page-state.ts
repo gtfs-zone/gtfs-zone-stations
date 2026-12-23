@@ -8,9 +8,17 @@ import {
   createPageStateCodec,
   type WithModal,
 } from 'gtfs-zone-web-common/ui/page-state-schema';
-import type { StopRow } from './station-catalog';
-import type { StationGraph } from './station-graph';
-import type { StationShape, StationShapes } from './station-shapes';
+import {
+  focusedShape as shapeInFocus,
+  type StationFocus,
+} from 'gtfs-zone-web-common/gtfs/station/spotlight';
+import type { StopRow } from 'gtfs-zone-web-common/gtfs/station/station-rows';
+import { levelIndex } from 'gtfs-zone-web-common/gtfs/station/station-graph';
+import type {
+  StationShape,
+  StationShapes,
+} from 'gtfs-zone-web-common/gtfs/station/station-shapes';
+import type { PublishedGraph } from './published-station';
 
 type PageLocation =
   | { type: 'home' }
@@ -40,11 +48,45 @@ export const pageStateCodec = createPageStateCodec<PageLocation, never>({
 });
 
 /** The state that shows a stop: the station's own row is the station. */
-export function stopState(graph: StationGraph, stop: StopRow): PageState {
+export function stopState(graph: PublishedGraph, stop: StopRow): PageState {
   const station = graph.bundle.id;
   return stop.stop_id === graph.station.stop_id
     ? { type: 'station', station }
     : { type: 'node', station, stop_id: stop.stop_id };
+}
+
+/** What a state has in focus within its station; null at home. */
+export function focusIn(state: PageState): StationFocus | null {
+  switch (state.type) {
+    case 'home':
+      return null;
+    case 'station':
+      return { type: 'station' };
+    case 'node':
+      return { type: 'node', id: state.stop_id };
+    case 'pathway':
+      return { type: 'pathway', id: state.pathway_id };
+    case 'level':
+      return { type: 'level', id: state.level_id };
+    case 'shape':
+      return { type: 'shape', id: state.shape_id };
+  }
+}
+
+/** The reverse, for a station's bundle id. */
+export function stateOf(station: string, focus: StationFocus): PageState {
+  switch (focus.type) {
+    case 'station':
+      return { type: 'station', station };
+    case 'node':
+      return { type: 'node', station, stop_id: focus.id };
+    case 'pathway':
+      return { type: 'pathway', station, pathway_id: focus.id };
+    case 'level':
+      return { type: 'level', station, level_id: focus.id };
+    case 'shape':
+      return { type: 'shape', station, shape_id: focus.id };
+  }
 }
 
 /** The shape in focus; null while it is not loaded, and for other states. */
@@ -52,9 +94,22 @@ export function focusedShape(
   state: PageState,
   shapes: StationShapes | null | undefined
 ): StationShape | null {
-  return state.type === 'shape'
-    ? (shapes?.shapes.find(({ id }) => id === state.shape_id) ?? null)
-    : null;
+  const focus = focusIn(state);
+  return focus && shapeInFocus(focus, shapes);
+}
+
+/** The `level_index` of the focused level or of the focused node's level. */
+export function focusedLevel(
+  graph: PublishedGraph,
+  state: PageState
+): number | null {
+  const id =
+    state.type === 'level'
+      ? state.level_id
+      : state.type === 'node'
+        ? graph.stops.get(state.stop_id)?.level_id
+        : undefined;
+  return levelIndex(graph.levels.get(id ?? ''));
 }
 
 /** Where a click on empty space leads: from a thing to its station, then home. */
@@ -78,7 +133,7 @@ interface Resolved {
 export function resolveState(
   state: PageState,
   hasStation: (id: string) => boolean,
-  graph: StationGraph | null,
+  graph: PublishedGraph | null,
   shapes?: StationShapes | null
 ): Resolved {
   if (state.type === 'home') {

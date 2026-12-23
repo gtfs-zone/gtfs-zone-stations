@@ -8,8 +8,8 @@ import deep from '../../fixtures/published/gtfs/f-0000000001/74611c1d6455b534323
 import index from '../../fixtures/published/index.json';
 import central from '../../fixtures/published/gtfs/f-0000000001/8cb6279a8e1b12a9677497cc5c71e903.json';
 import shapesFile from '../../fixtures/published/osm-shapes/gtfs/f-0000000001/8cb6279a8e1b12a9677497cc5c71e903.json';
+import { floorsOn } from 'gtfs-zone-web-common/gtfs/station/floor-match';
 import { AppState } from './app-state';
-import { floorsOn } from './floor-match';
 import type { PageState } from './page-state';
 import type { OsmShapes, StationBundle, StationEntry } from './station-catalog';
 

@@ -3,10 +3,12 @@
 import type {
   GtfsRow,
   LevelRow,
+  StopRow,
+} from 'gtfs-zone-web-common/gtfs/station/station-rows';
+import type {
   StationBundle,
   StationCounts,
   StationEntry,
-  StopRow,
 } from './station-catalog';
 
 interface LevelFact {

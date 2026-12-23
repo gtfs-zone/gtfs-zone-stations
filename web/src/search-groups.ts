@@ -5,17 +5,16 @@ import {
   type SearchEntry,
   type SearchGroup,
 } from 'gtfs-zone-web-common/ui/search-controller';
-import { t } from './i18n/messages';
 import {
-  sourceName,
-  stationName,
   stopLevel,
   stopName,
   stopType,
-} from './labels';
+} from 'gtfs-zone-web-common/gtfs/station/station-labels';
+import { t } from './i18n/messages';
+import { sourceName, stationName } from './labels';
 import { stopState, type PageState } from './page-state';
 import type { StationEntry } from './station-catalog';
-import type { StationGraph } from './station-graph';
+import type { PublishedGraph } from './published-station';
 
 /** Lower case without accents, so that "sud" finds "Süd". */
 function foldText(text: string): string {
@@ -45,8 +44,8 @@ export function stationEntries(
   }));
 }
 
-function nodeEntries(graph: StationGraph): SearchEntry<PageState>[] {
-  return graph.bundle.stops
+function nodeEntries(graph: PublishedGraph): SearchEntry<PageState>[] {
+  return graph.rows.stops
     .filter((stop) => stop !== graph.station)
     .map((stop) => ({
       payload: stopState(graph, stop),
@@ -67,11 +66,11 @@ function nodeEntries(graph: StationGraph): SearchEntry<PageState>[] {
 }
 
 // The search asks for its groups on every query.
-const nodeCache = new WeakMap<StationGraph, SearchEntry<PageState>[]>();
+const nodeCache = new WeakMap<PublishedGraph, SearchEntry<PageState>[]>();
 
 export function searchGroups(
   stations: SearchEntry<PageState>[],
-  graph: StationGraph | null
+  graph: PublishedGraph | null
 ): SearchGroup<PageState>[] {
   const groups = [{ label: t('search.stations'), entries: stations }];
   if (graph) {

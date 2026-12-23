@@ -5,7 +5,7 @@ import deep from '../../fixtures/published/gtfs/f-0000000001/74611c1d6455b534323
 import index from '../../fixtures/published/index.json';
 import { searchGroups, stationEntries } from './search-groups';
 import type { StationBundle, StationEntry } from './station-catalog';
-import { buildGraph } from './station-graph';
+import { publishedGraph } from './published-station';
 
 const entries = stationEntries(index.stations as StationEntry[]);
 
@@ -17,7 +17,7 @@ test('a station is matched on its name, with and without accents, and its id', (
 
 test('the nodes of the focused station come first, and are built once', () => {
   expect(searchGroups(entries, null)).toHaveLength(1);
-  const graph = buildGraph(deep as unknown as StationBundle);
+  const graph = publishedGraph(deep as unknown as StationBundle);
   const [nodes, stations] = searchGroups(entries, graph);
   expect(nodes.entries).toHaveLength(deep.stops.length - 1);
   expect(nodes.entries[0].haystack).toContain('deep-entrance');

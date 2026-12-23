@@ -23,9 +23,9 @@ import {
   type Ground,
 } from './shapes-map';
 import type { OsmShapes } from './station-catalog';
-import { readShapes } from './station-shapes';
+import { publishedShapes } from './published-station';
 
-const shapes = readShapes(central as unknown as OsmShapes);
+const shapes = publishedShapes(central as unknown as OsmShapes);
 const grounds: Ground[] = ['light', 'dark', 'image'];
 
 test.each(grounds)('the layers are valid on %s ground', (ground) => {
@@ -109,7 +109,7 @@ test('no text of a tag reaches the map', () => {
     ...feature,
     properties: { levels: [], tags: { entrance: evil, name: evil } },
   };
-  const read = readShapes({
+  const read = publishedShapes({
     ...central,
     features: [hostile],
   } as unknown as OsmShapes);

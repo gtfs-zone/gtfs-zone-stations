@@ -18,50 +18,42 @@ import { stopTypeLabel } from 'gtfs-zone-web-common/ui/breadcrumb-trail';
 import { renderOutlineIcon } from 'gtfs-zone-web-common/ui/navbar-action-list';
 import { stopMarker } from 'gtfs-zone-web-common/ui/search-controller';
 import { escapeHtml } from 'gtfs-zone-web-common/util/escape-html';
-import { t } from './i18n/messages';
 import {
-  countryName,
-  directionName,
+  nodeCount,
+  noLevelName,
+  shapeKindName,
+  shapeLevels,
   levelName,
-  measures,
   modeName,
   floorMark,
   shapeAbout,
   shapeName,
-  sourceName,
-  stationName,
   stopLevel,
   stopName,
   stopType,
-} from './labels';
-import { floorsOn, type FloorMap } from './floor-match';
-import { focusedShape, stopState, type PageState } from './page-state';
-import { OSM_CREDIT, shapeLegendItems, shapeSample } from './shape-look';
+} from 'gtfs-zone-web-common/gtfs/station/station-labels';
+import {
+  floorsOn,
+  type FloorMap,
+} from 'gtfs-zone-web-common/gtfs/station/floor-match';
+import {
+  OSM_CREDIT,
+  shapeLegendItems,
+  shapeSample,
+} from 'gtfs-zone-web-common/gtfs/station/shape-look';
 import {
   levelsNumbered,
   ON_METRES,
   shapesOnLevel,
   shapesTouching,
   stopsWithin,
-} from './shape-relations';
+} from 'gtfs-zone-web-common/gtfs/station/shape-relations';
 import type {
   GtfsRow,
   LevelRow,
   PathwayRow,
-  StationBundle,
-  StationEntry,
-  StationLicense,
   StopRow,
-} from './station-catalog';
-import {
-  levelFacts,
-  pathwaysByMode,
-  STOP_KINDS,
-  stopsByKind,
-  totalsOf,
-  webUrl,
-  type StopKind,
-} from './station-facts';
+} from 'gtfs-zone-web-common/gtfs/station/station-rows';
 import {
   levelExits,
   levelIndex,
@@ -72,13 +64,35 @@ import {
   type Direction,
   type LevelExit,
   type NodeLink,
-  type StationGraph,
-} from './station-graph';
+} from 'gtfs-zone-web-common/gtfs/station/station-graph';
 import {
   SHAPE_KINDS,
   type StationShape,
-  type StationShapes,
-} from './station-shapes';
+} from 'gtfs-zone-web-common/gtfs/station/station-shapes';
+import { t } from './i18n/messages';
+import {
+  countryName,
+  directionName,
+  measures,
+  sourceName,
+  stationName,
+} from './labels';
+import type { PublishedGraph, PublishedShapes } from './published-station';
+import { focusedShape, stopState, type PageState } from './page-state';
+import type {
+  StationBundle,
+  StationEntry,
+  StationLicense,
+} from './station-catalog';
+import {
+  levelFacts,
+  pathwaysByMode,
+  STOP_KINDS,
+  stopsByKind,
+  totalsOf,
+  webUrl,
+  type StopKind,
+} from './station-facts';
 
 /** The hash of a state, so that rows are real links. */
 type Href = (state: PageState) => string;
@@ -208,7 +222,7 @@ function arrow(direction: Direction, mode?: string): string {
   return `<span class="shrink-0" style="color:${modeColor(mode)}">${renderOutlineIcon(ARROWS[direction], 'size-4')}</span>`;
 }
 
-function stopSummary(graph: StationGraph, stop: StopRow): string {
+function stopSummary(graph: PublishedGraph, stop: StopRow): string {
   return join([
     stopType(stop),
     stop.platform_code && t('stop.code', { code: stop.platform_code }),
@@ -216,7 +230,7 @@ function stopSummary(graph: StationGraph, stop: StopRow): string {
   ]);
 }
 
-function stopRow(graph: StationGraph, href: Href, stop: StopRow): string {
+function stopRow(graph: PublishedGraph, href: Href, stop: StopRow): string {
   return renderRow(href, {
     state: stopState(graph, stop),
     lead: stopMarker(stop.location_type),
@@ -226,12 +240,12 @@ function stopRow(graph: StationGraph, href: Href, stop: StopRow): string {
   });
 }
 
-function stopSearchText(graph: StationGraph, stop: StopRow): string {
+function stopSearchText(graph: PublishedGraph, stop: StopRow): string {
   return `${stopName(graph, stop)} ${stopSummary(graph, stop)} ${stop.stop_id}`;
 }
 
 function stopSection(
-  graph: StationGraph,
+  graph: PublishedGraph,
   href: Href,
   title: string,
   name: string,
@@ -275,7 +289,7 @@ function connectionMeasures({ row, back }: Connection, hereId: string): string {
 
 /** One button per published row of the connection. */
 function pathwayButtons(
-  graph: StationGraph,
+  graph: PublishedGraph,
   href: Href,
   { row, back }: Connection,
   hereId: string
@@ -299,7 +313,7 @@ function pathwayButtons(
 }
 
 function linkRow(
-  graph: StationGraph,
+  graph: PublishedGraph,
   href: Href,
   hereId: string,
   { connection, direction, other, otherId }: NodeLink
@@ -320,7 +334,7 @@ function linkRow(
   });
 }
 
-function exitRow(graph: StationGraph, href: Href, exit: LevelExit): string {
+function exitRow(graph: PublishedGraph, href: Href, exit: LevelExit): string {
   const { connection, direction, hereId, otherId, otherLevel } = exit;
   const { row } = connection;
   const nameOf = (id: string) => {
@@ -333,7 +347,7 @@ function exitRow(graph: StationGraph, href: Href, exit: LevelExit): string {
       ? { type: 'level', station: graph.bundle.id, level_id: otherLevel }
       : null,
     lead: arrow(direction, row.pathway_mode),
-    label: level ? levelName(level) : otherLevel || t('level.none'),
+    label: level ? levelName(level) : otherLevel || noLevelName(),
     sublabel: join([
       modeName(row.pathway_mode),
       directionName(direction),
@@ -399,7 +413,7 @@ export function readFloorChoice(
 }
 
 /** Under one or more `floorSelect`s. */
-function floorNotes({ bundle }: StationGraph, floors: FloorMap): string {
+function floorNotes({ bundle }: PublishedGraph, floors: FloorMap): string {
   if (!floors.size) {
     return '';
   }
@@ -423,7 +437,7 @@ function floorNotes({ bundle }: StationGraph, floors: FloorMap): string {
 }
 
 function levelsSection(
-  graph: StationGraph,
+  graph: PublishedGraph,
   href: Href,
   floors: FloorMap
 ): TreeSection {
@@ -440,7 +454,7 @@ function levelsSection(
       },
       label: levelName(level),
       title: level.level_id,
-      end: `${floorSelect(floors, level)}<span class="badge badge-outline badge-xs tabular-nums">${escapeHtml(t('count.nodes', { count: stops }))}</span>`,
+      end: `${floorSelect(floors, level)}<span class="badge badge-outline badge-xs tabular-nums">${escapeHtml(nodeCount(stops))}</span>`,
     })
   );
   const unplaced = graph.bundle.stops.filter(
@@ -548,7 +562,7 @@ export function downloadName(entry: StationEntry): string {
   return entry.path.replace(/\//g, '-');
 }
 
-function shapesCredit({ license }: StationShapes): string {
+function shapesCredit({ license }: PublishedShapes): string {
   const links = license.urls.flatMap((text) => webUrl(text) ?? []);
   const name = license.spdxIds.join(', ');
   const named = links.length ? webLink(links[0], name) : escapeHtml(name);
@@ -598,7 +612,8 @@ function shapeListSection(
 }
 
 function shapesSection(
-  shapes: StationShapes,
+  station: string,
+  shapes: PublishedShapes,
   hasEstimates: boolean,
   href: Href
 ): TreeSection {
@@ -608,7 +623,7 @@ function shapesSection(
     hasEstimates ? muted(t('shapes.estimated')) : '',
     shapesCredit(shapes),
   ].join('');
-  return shapeListSection(shapes.id, href, t('shapes.title'), shapes.shapes, {
+  return shapeListSection(station, href, t('shapes.title'), shapes.shapes, {
     body,
   });
 }
@@ -616,14 +631,14 @@ function shapesSection(
 interface StationExtras {
   notice?: TreeSection[];
   /** With the address of their file. */
-  shapes?: (StationShapes & { url: string }) | null;
+  shapes?: (PublishedShapes & { url: string }) | null;
 }
 
 /** `graph` is null while the bundle is not here; `notice` then says why. */
 export function stationPage(
   entry: StationEntry,
   bundleUrl: string,
-  graph: StationGraph | null,
+  graph: PublishedGraph | null,
   href: Href,
   { notice = [], shapes = null }: StationExtras = {}
 ): TreePage {
@@ -668,6 +683,7 @@ export function stationPage(
       ...(shapes
         ? [
             shapesSection(
+              entry.id,
               shapes,
               bundle.stops.some((stop) => !hasValidCoords(stop)),
               href
@@ -682,7 +698,7 @@ export function stationPage(
   return page;
 }
 
-function nodePage(graph: StationGraph, href: Href, stop: StopRow): TreePage {
+function nodePage(graph: PublishedGraph, href: Href, stop: StopRow): TreePage {
   const { stop_id: id } = stop;
   const title = stopName(graph, stop);
   const level = graph.levels.get(stop.level_id ?? '');
@@ -754,7 +770,7 @@ function nodePage(graph: StationGraph, href: Href, stop: StopRow): TreePage {
 }
 
 function pathwayPage(
-  graph: StationGraph,
+  graph: PublishedGraph,
   href: Href,
   row: PathwayRow,
   connection: Connection
@@ -807,10 +823,10 @@ function pathwayPage(
 }
 
 function shapePage(
-  graph: StationGraph,
+  graph: PublishedGraph,
   href: Href,
   shape: StationShape,
-  shapes: StationShapes
+  shapes: PublishedShapes
 ): TreePage {
   const station = graph.bundle.id;
   const levels = [...shape.osmLevels]
@@ -837,7 +853,7 @@ function shapePage(
   const stops = stopsWithin(graph, shape);
   const touching = shapesTouching(shape, shapes.shapes);
   return {
-    eyebrow: t(`shape.${shape.kind}`),
+    eyebrow: shapeKindName(shape.kind),
     title: shapeName(shape),
     id: shape.id,
     sections: [
@@ -845,7 +861,7 @@ function shapePage(
         title: t('crumb.level'),
         body: levels.length
           ? rowList(levels) + muted(t('shapes.levelNote'))
-          : muted(t('shape.noLevel')),
+          : muted(shapeLevels(shape)),
       },
       listSection(
         t('shapes.nodesWithin'),
@@ -880,10 +896,10 @@ function shapePage(
 }
 
 function levelPage(
-  graph: StationGraph,
+  graph: PublishedGraph,
   href: Href,
   levelId: string,
-  shapes: StationShapes | null
+  shapes: PublishedShapes | null
 ): TreePage {
   const level = graph.levels.get(levelId)!;
   const stops = graph.bundle.stops.filter((stop) => stop.level_id === levelId);
@@ -944,10 +960,10 @@ function levelPage(
 
 /** The page of a thing inside a loaded station; null for any other state. */
 export function thingPage(
-  graph: StationGraph,
+  graph: PublishedGraph,
   href: Href,
   state: PageState,
-  shapes: StationShapes | null = null
+  shapes: PublishedShapes | null = null
 ): TreePage | null {
   switch (state.type) {
     case 'home':

@@ -3,8 +3,16 @@
  * and what OpenStreetMap has at it, which is in files of its own.
  * The files are described by the JSON Schemas in schema/.
  *
- * Self-contained, with no import and no DOM, so that any tool can take it.
+ * No DOM, and of imports only the types of what it reads, so that any tool can
+ * take it.
  */
+
+import type {
+  LevelRow,
+  PathwayRow,
+  StopRow,
+} from 'gtfs-zone-web-common/gtfs/station/station-rows';
+import type { OsmShape } from 'gtfs-zone-web-common/gtfs/station/station-shapes';
 
 const SCHEMA_VERSION = 1;
 
@@ -46,19 +54,13 @@ export interface StationEntry {
   near: string[];
 }
 
-/** A CSV row by column name, every column as published. */
-export type GtfsRow = Record<string, string>;
-export type StopRow = GtfsRow & { stop_id: string };
-export type LevelRow = GtfsRow & { level_id: string };
-export type PathwayRow = GtfsRow & { from_stop_id: string; to_stop_id: string };
-
 interface BundleFields {
   id: string;
   country: string | null;
   license: StationLicense;
   attribution: string | null;
   counts: StationCounts;
-  /** The station itself comes first. */
+  /** Every column as published; the station itself comes first. */
   stops: StopRow[];
   levels: LevelRow[];
   pathways: PathwayRow[];
@@ -76,20 +78,6 @@ export type StationBundle = BundleFields &
         };
       }
   );
-
-export interface OsmShape {
-  /** The OSM element, as way/123. */
-  id: string;
-  geometry:
-    GeoJSON.Point | GeoJSON.LineString | GeoJSON.Polygon | GeoJSON.MultiPolygon;
-  properties: {
-    /** Anyone's text: escape it. */
-    tags: Record<string, string>;
-    /** Floors in OSM's numbers, which need not be the feed's `level_index`. */
-    levels: number[];
-    repeatOn?: number[];
-  };
-}
 
 /** The shapes at one GTFS station, a GeoJSON file under OSM's license. */
 export interface OsmShapes {

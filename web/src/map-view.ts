@@ -7,7 +7,7 @@
  * while it is in 3D.
  */
 
-import type { FloorChoices } from './floor-match';
+import type { FloorChoices } from 'gtfs-zone-web-common/gtfs/station/floor-match';
 
 export interface MapView {
   zoom: number;

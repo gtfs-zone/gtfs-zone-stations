@@ -8,12 +8,11 @@ import centralFile from '../../fixtures/published/gtfs/f-0000000001/8cb6279a8e1b
 import deep from '../../fixtures/published/gtfs/f-0000000001/74611c1d6455b534323a21f8133a6f43.json';
 import index from '../../fixtures/published/index.json';
 import shapesFile from '../../fixtures/published/osm-shapes/gtfs/f-0000000001/8cb6279a8e1b12a9677497cc5c71e903.json';
+import { moveShapes } from 'gtfs-zone-web-common/gtfs/station/floor-match';
 import { ACTIONS, stationPage, thingPage } from './pages';
 import type { PageState } from './page-state';
 import type { OsmShapes, StationBundle, StationEntry } from './station-catalog';
-import { buildGraph } from './station-graph';
-import { moveShapes } from './floor-match';
-import { readShapes } from './station-shapes';
+import { publishedGraph, publishedShapes } from './published-station';
 
 const entry = index.stations.find(({ id }) => id === deep.id) as StationEntry;
 const bundle = deep as unknown as StationBundle;
@@ -39,7 +38,7 @@ const hostile = '<img src=x onerror=alert(1)>';
 const unknown = { urls: [], spdxIds: [], flags: {} };
 
 test('markup in a feed stays text', () => {
-  const graph = buildGraph({
+  const graph = publishedGraph({
     ...bundle,
     stops: bundle.stops.map((stop) => ({
       ...stop,
@@ -100,7 +99,7 @@ test('a node row focuses its neighbour, and its buttons both rows of a pair', ()
       length: '',
     },
   ];
-  const graph = buildGraph({ ...bundle, pathways });
+  const graph = publishedGraph({ ...bundle, pathways });
   const html = markup(
     thingPage(graph, href, { type: 'node', station, stop_id: 'deep-red' })
   );
@@ -125,7 +124,7 @@ test('steps are up or down on the way the pathway is walked', () => {
   const seenFrom = (stop_id: string, is_bidirectional: string) =>
     markup(
       thingPage(
-        buildGraph({ ...bundle, pathways: [{ ...row, is_bidirectional }] }),
+        publishedGraph({ ...bundle, pathways: [{ ...row, is_bidirectional }] }),
         href,
         { type: 'node', station, stop_id }
       )
@@ -137,7 +136,7 @@ test('steps are up or down on the way the pathway is walked', () => {
 
 test('a pathway shows its published values and leaves empty ones out', () => {
   const html = markup(
-    thingPage(buildGraph(bundle), href, {
+    thingPage(publishedGraph(bundle), href, {
       type: 'pathway',
       station,
       pathway_id: 'deep-p4',
@@ -149,9 +148,9 @@ test('a pathway shows its published values and leaves empty ones out', () => {
 });
 
 test('shapes come with their license, their credit and a download', () => {
-  const read = readShapes(shapesFile as unknown as OsmShapes);
+  const read = publishedShapes(shapesFile as unknown as OsmShapes);
   const shapes = { ...read, url: 'osm-shapes/x.json' };
-  const graph = buildGraph(bundle);
+  const graph = publishedGraph(bundle);
   const html = markup(stationPage(entry, 'x.json', graph, href, { shapes }));
   expect(html).toContain('href="osm-shapes/x.json"');
   expect(html).toContain(
@@ -163,7 +162,7 @@ test('shapes come with their license, their credit and a download', () => {
   expect(without).not.toMatch(/ODbL|openstreetmap/i);
 });
 
-const central = buildGraph(centralFile as unknown as StationBundle);
+const central = publishedGraph(centralFile as unknown as StationBundle);
 const mapped = shapesFile as unknown as OsmShapes;
 
 test('a shape links the levels with its number and the nodes within it', () => {
@@ -171,7 +170,7 @@ test('a shape links the levels with its number and the nodes within it', () => {
     central,
     href,
     { type: 'shape', station: central.bundle.id, shape_id: 'relation/201' },
-    readShapes(mapped)
+    publishedShapes(mapped)
   );
   const html = markup(page);
   expect(page?.title).toBe('Platform 1');
@@ -188,7 +187,7 @@ test('a shape links the levels with its number and the nodes within it', () => {
 
 test('a station lists all its shapes, a level those with its number', () => {
   const station = central.bundle.id;
-  const shapes = { ...readShapes(mapped), url: 'x.json' };
+  const shapes = { ...publishedShapes(mapped), url: 'x.json' };
   const count = (html: string) => html.match(/title="(way|node|rel)/g)?.length;
   expect(
     count(markup(stationPage(entry, 'x.json', central, href, { shapes })))
@@ -204,7 +203,7 @@ test('a station lists all its shapes, a level those with its number', () => {
 
 test('a moved floor links its level, while OSM keeps its own number', () => {
   const station = central.bundle.id;
-  const published = readShapes(mapped);
+  const published = publishedShapes(mapped);
   const shape: PageState = { type: 'shape', station, shape_id: 'relation/201' };
   const { osmLevels } = published.shapes.find(
     ({ id }) => id === shape.shape_id
@@ -237,7 +236,7 @@ test('a moved floor links its level, while OSM keeps its own number', () => {
 });
 
 test('each level says which OSM floor is on it, and how that came', () => {
-  const published = readShapes(mapped);
+  const published = publishedShapes(mapped);
   const [first, second] = central.bundle.levels.map(({ level_index }) =>
     Number(level_index)
   );
@@ -274,7 +273,7 @@ test('each level says which OSM floor is on it, and how that came', () => {
 
 test('the tags of a shape stay text', () => {
   const [feature] = mapped.features;
-  const shapes = readShapes({
+  const shapes = publishedShapes({
     ...mapped,
     features: [
       {

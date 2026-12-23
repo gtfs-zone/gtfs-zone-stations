@@ -4,6 +4,7 @@
  */
 
 import { mountAppShell } from 'gtfs-zone-web-common/ui/app-shell';
+import { diagramName } from 'gtfs-zone-web-common/gtfs/station/station-labels';
 import { escapeHtml } from 'gtfs-zone-web-common/util/escape-html';
 import { t } from './i18n/messages';
 import { VIEW_KINDS } from './map-view';
@@ -27,7 +28,7 @@ document.getElementById('map')!.insertAdjacentHTML(
   <div class="pointer-events-none absolute left-2 top-[4.25rem] z-30 flex flex-wrap gap-2 *:pointer-events-auto">
   <div id="view-switch" role="group" aria-label="${escapeHtml(t('view.label'))}" class="join hidden shadow-lg">${VIEW_KINDS.map(
     (kind) =>
-      `<button type="button" class="btn btn-sm join-item" data-kind="${kind}">${escapeHtml(t(`view.${kind}`))}</button>`
+      `<button type="button" class="btn btn-sm join-item" data-kind="${kind}">${escapeHtml(kind === 'map' ? t('view.map') : diagramName(kind))}</button>`
   ).join('')}</div>
   <button type="button" id="shapes-switch" class="btn btn-sm hidden shadow-lg" title="${escapeHtml(t('shapes.toggleTitle'))}">${escapeHtml(t('shapes.toggle'))}</button>
   </div>`

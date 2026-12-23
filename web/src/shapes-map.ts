@@ -10,20 +10,20 @@ import type {
   LayerSpecification,
   Map as MapLibreMap,
 } from 'maplibre-gl';
-import { buildingsBefore } from './buildings';
 import {
   CORRIDOR_DASH,
   MARK_PX,
   OSM_CREDIT,
   SHAPE_LOOKS,
   shapeColor,
-} from './shape-look';
+} from 'gtfs-zone-web-common/gtfs/station/shape-look';
 import {
   SHAPE_KINDS,
   type ShapeForm,
   type ShapeKind,
   type StationShapes,
-} from './station-shapes';
+} from 'gtfs-zone-web-common/gtfs/station/station-shapes';
+import { buildingsBefore } from './buildings';
 
 export const SHAPES_SOURCE = 'osm-shapes';
 /** The lowest of the layers. */

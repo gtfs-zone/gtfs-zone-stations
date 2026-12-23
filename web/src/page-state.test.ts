@@ -6,18 +6,20 @@
 import { expect, test } from 'vitest';
 import shapesFile from '../../fixtures/published/osm-shapes/gtfs/f-0000000001/8cb6279a8e1b12a9677497cc5c71e903.json';
 import deep from '../../fixtures/published/gtfs/f-0000000001/74611c1d6455b534323a21f8133a6f43.json';
+import type { StationShapes } from 'gtfs-zone-web-common/gtfs/station/station-shapes';
 import {
+  focusIn,
   stateAbove,
+  stateOf,
   pageStateCodec,
   resolveState,
   type PageState,
 } from './page-state';
 import type { OsmShapes, StationBundle } from './station-catalog';
-import { buildGraph } from './station-graph';
-import { readShapes, type StationShapes } from './station-shapes';
+import { publishedGraph, publishedShapes } from './published-station';
 
 const station = deep.id;
-const graph = buildGraph(deep as unknown as StationBundle);
+const graph = publishedGraph(deep as unknown as StationBundle);
 const read = (hash: string) =>
   pageStateCodec.fromParams(new URLSearchParams(hash));
 
@@ -76,7 +78,7 @@ test.each<PageState>([
 });
 
 test('a shape is taken at its word until the shapes are known', () => {
-  const read = readShapes(shapesFile as unknown as OsmShapes);
+  const read = publishedShapes(shapesFile as unknown as OsmShapes);
   const at = (shape_id: string, shapes?: StationShapes | null) =>
     resolveState(
       { type: 'shape', station, shape_id },
@@ -127,4 +129,18 @@ test('a click on empty space goes up one step, from anything', () => {
   );
   expect(stateAbove(whole)).toEqual(home);
   expect(stateAbove(home)).toEqual(home);
+});
+
+test('what is in focus in a station leads back to the same state', () => {
+  const states: PageState[] = [
+    { type: 'station', station },
+    { type: 'node', station, stop_id: 'deep-hall' },
+    { type: 'pathway', station, pathway_id: 'deep-p1' },
+    { type: 'level', station, level_id: 'deep-0' },
+    { type: 'shape', station, shape_id: 'way/1' },
+  ];
+  for (const state of states) {
+    expect(stateOf(station, focusIn(state)!)).toEqual(state);
+  }
+  expect(focusIn({ type: 'home' })).toBeNull();
 });

@@ -1,6 +1,7 @@
 @import 'tailwindcss';
 /* The shell layout: grid, drawer, map controls */
 @import '../../../node_modules/gtfs-zone-web-common/src/ui/app-shell.css';
+@import '../../../node_modules/gtfs-zone-web-common/src/gtfs/station/diagram-view.css';
 @source "../**/*.{html,js,ts}";
 @source "../../index.html";
 @source "../../../node_modules/gtfs-zone-web-common/src/**/*.ts";
@@ -9,83 +10,6 @@
   themes:
     light --default,
     dark --prefersdark;
-}
-
-#diagram :is([data-node], [data-pathway], [data-level], [data-box]) {
-  cursor: pointer;
-}
-
-/* Unseen until it is pointed at or has the focus. */
-#diagram .shape-hit {
-  fill: var(--color-primary);
-  fill-opacity: 0;
-  fill-rule: evenodd;
-  stroke: var(--color-primary);
-  stroke-opacity: 0;
-  stroke-width: 2.5;
-  cursor: pointer;
-  pointer-events: all;
-}
-
-#diagram .shape-hit:is([data-form='line'], [data-form='point']) {
-  fill: none;
-  stroke-width: 11;
-  stroke-linecap: square;
-  pointer-events: stroke;
-}
-
-#diagram .shape-hit[data-form='point'] {
-  stroke-width: 17;
-}
-
-#diagram .shape-hit.is-hovered {
-  fill-opacity: 0.25;
-  stroke-opacity: 0.6;
-}
-
-#diagram .shape-hit.is-focused {
-  pointer-events: none;
-  fill-opacity: 0.35;
-  stroke-opacity: 0.9;
-}
-
-#diagram .shape-flight {
-  cursor: pointer;
-}
-
-#diagram .shape-flight:is(.is-hovered, .is-focused) .ramp {
-  fill: color-mix(in oklab, var(--color-primary) 25%, var(--color-base-100));
-}
-
-#diagram .shape-flight:is(.is-hovered, .is-focused) .rim {
-  stroke: var(--color-primary);
-}
-
-#diagram .shape-flight.is-focused .ramp {
-  fill: color-mix(in oklab, var(--color-primary) 40%, var(--color-base-100));
-  fill-opacity: 1;
-}
-
-#diagram .shape-flight.is-focused .rim {
-  stroke-width: 2.5;
-}
-
-#diagram svg [tabindex]:focus {
-  outline: none;
-}
-
-#diagram svg [tabindex]:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 1px;
-}
-
-#diagram svg[role='group'] {
-  outline: none;
-}
-
-#diagram svg[role='group']:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: -2px;
 }
 
 /* A name's end often tells it from the next one, so results wrap. */
