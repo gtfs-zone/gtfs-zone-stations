@@ -1,0 +1,22 @@
+{
+  "attribution": "© OpenStreetMap contributors",
+  "license": {
+    "flags": {
+      "commercial_use_allowed": "yes",
+      "create_derived_product": "yes",
+      "redistribution_allowed": "yes",
+      "share_alike_optional": "no",
+      "use_without_attribution": "no"
+    },
+    "spdxIds": [
+      "ODbL-1.0"
+    ],
+    "urls": [
+      "https://opendatacommons.org/licenses/odbl/1-0/"
+    ]
+  },
+  "schemaVersion": 1,
+  "stations": [
+    "gtfs:f-0000000001:central"
+  ]
+}

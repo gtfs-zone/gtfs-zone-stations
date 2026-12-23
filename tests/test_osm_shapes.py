@@ -20,6 +20,7 @@ from gtfs_zone_stations.osm_shapes import (
     assign,
     place_of,
 )
+from gtfs_zone_stations.osm_shapes_list import OSM_SHAPES_LIST_KEY
 
 FIXTURES = Path(__file__).parent.parent / "fixtures"
 PUBLISHED = FIXTURES / "published"
@@ -53,9 +54,9 @@ def found(place, *shapes):
 def test_the_fixture_station(tmp_path, capsys):
     counts = run(capsys, OSM, PUBLISHED, "--out", str(tmp_path))
     assert counts == {"stations": 4, "withShapes": 1, "shapes": 9, "written": 1}
-    (path,) = (path for path in tmp_path.rglob("*") if path.is_file())
-    assert path == tmp_path / KEY
-    file = json.loads(path.read_bytes())
+    written = {path for path in tmp_path.rglob("*") if path.is_file()}
+    assert written == {tmp_path / KEY, tmp_path / OSM_SHAPES_LIST_KEY}
+    file = json.loads((tmp_path / KEY).read_bytes())
     assert file == EXPECTED
     validate("osm-shapes", file)
 

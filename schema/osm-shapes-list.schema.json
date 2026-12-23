@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/gtfs-zone/gtfs-zone-stations/blob/main/schema/osm-shapes-list.schema.json",
+  "title": "Stations with OSM shapes",
+  "description": "osm-shapes/index.json: the GTFS stations that have a file of OSM shapes, so that a reader asks for no file that is not there. Apart from index.json because its license is ODbL 1.0.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "license", "attribution", "stations"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "license": {
+      "$ref": "bundle.schema.json#/$defs/license",
+      "properties": { "spdxIds": { "const": ["ODbL-1.0"] } }
+    },
+    "attribution": { "const": "© OpenStreetMap contributors" },
+    "stations": {
+      "description": "Bundle ids, in order. The file of a station is osm-shapes/ plus the key of its bundle.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "$ref": "bundle.schema.json#/$defs/id",
+        "pattern": "^gtfs:"
+      }
+    }
+  }
+}
