@@ -91,18 +91,22 @@ Chile has none at all.
 - On the map, a focused level fades the shapes of other levels. Shapes without a
   level stay.
 - In the layers a shape is on the plate whose `level_index` equals one of its OSM
-  levels, `repeat_on` included. Any other is on no plate and is counted in the
-  caption, which also says that the two numberings may differ.
+  levels, `repeat_on` included. Any other is on no plate.
+- Stairs mapped as a line are a flight from one plate to another when `level`
+  names two levels that both have a plate, there is no `repeat_on`, and `incline`
+  is `up`, `down` or a slope with a sign, which count along the way. The order in
+  `level` says nothing about the rise. All other stairs lie flat on their plates.
 - A plate grows to hold its shapes up to a quarter of the station's extent (at
-  least 20 m) beyond the box around all of its nodes. A shape that is longer is
-  drawn whole, over the edge of the plate, so that it does not shrink the rest.
+  least 20 m) beyond the box around all of its nodes, and to hold all of a
+  platform and the ends of a flight. Any other shape that is longer is drawn
+  whole, over the edge of the plate, so that it does not shrink the rest.
 
 ### Consequences
 
 - Good, because a feed's bundle keeps one license and does not change with OSM.
 - Good, because the rule needs no tuning by country or operator.
 - Bad, because at Neukölln the platforms are drawn one plate off from the feed's
-  platform nodes, with nothing but the caption to warn of it.
+  platform nodes, with nothing to warn of it.
 - Bad, because a shop beside an entrance is taken, and a platform far from the
   feed's points is not.
 - Bad, because a building with no corner within 500 m of a place is not found.

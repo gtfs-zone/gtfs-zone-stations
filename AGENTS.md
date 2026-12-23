@@ -80,21 +80,32 @@ code. They describe the design, part of which is not built.
   a failure is only logged. `shape-look.ts` has the colors and the credit,
   `shapes-map.ts` the map layers, under the station's and never clickable,
   `plate-shapes.ts` which plate a shape is on: equal numbers only, never
-  shifted. `shapes=off` in the URL hides them; its absence means shown.
+  shifted. Stairs are a flight between two plates only when OSM names two
+  levels that both have a plate and `incline` says which end is up; else they
+  stay flat. `shapes=off` in the URL hides them; its absence means shown.
 - `web/src/diagram-layout.ts` places a station's nodes (metres, a row per
   `level_index`, groups joined by walkways, which are our own construct) for
   the two diagrams that can take the map's place: `diagram-layers.ts` and
   `diagram-graph.ts` build SVG strings without a DOM, `diagram-view.ts` holds
-  the pane, zoom and clicks, `diagram-look.ts` where a drawing starts. The
+  the pane, zoom, orbit and clicks, `diagram-look.ts` where a drawing starts.
+  All but `diagram-view.ts` take plain data and touch no page, no URL and no
+  data file, so that another app can use them. The
   `view` parameter (`map-view.ts`, `AppState.kind`) says which one shows; the
   selection stays the page state.
+- The layers are a parallel projection of metres (`diagram-camera.ts`), stacked
+  by `diagram-stack.ts`. The reader is always above, so drawing the plates from
+  the lowest up is right from any side; what stands between two plates is cut at
+  each plate it passes and sorted by nearness in its `data-gap` group. What moves
+  with the orbit is a `Mover`, set on the elements with its `data-mover`, so a
+  drag builds no new drawing; labels are placed again when it ends.
 - In the graph every node is named or counted. A box names the focus and what
   connects to it and counts the rest in "+N more"; a click on a box lists all
   of it. The opened boxes are `expanded` in `DiagramView`: how the drawing is
   looked at, not a selection, and forgotten with the station.
 - Never cut the end of a name, which often tells it from the next one:
   `diagram-text.ts` wraps, or drops the middle where there is no room. The
-  focus and its neighbours are complete, or counted as having no room.
+  focus and its neighbours are always named and complete; in the layers any
+  other name that has no room is left out until the reader zooms in.
 - A click on empty space goes one step up in all three views (`stateAbove` in
   `page-state.ts`): from a thing to its station, from the station home.
 - `vite.config.ts` (`stationData`) serves the data folder at `data/`:
