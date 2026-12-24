@@ -1,6 +1,6 @@
 {
   "name": "gtfs-zone-stations",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Explorer for station entrances, platforms, levels and pathways",
   "type": "module",
   "private": true,
