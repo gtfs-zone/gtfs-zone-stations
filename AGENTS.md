@@ -5,8 +5,9 @@ platforms, levels, pathways) from GTFS feeds and OpenStreetMap, and a static
 explorer for it. Two halves in one repo: a Python package that builds the data
 and a Vite app in `web/`. So far there are the data contract and the GTFS
 harvest with its index, the OSM shapes at GTFS stations, and a first explorer;
-stations from OSM and links between nearby stations are not built, and nothing
-is published or deployed.
+stations from OSM and links between nearby stations are not built. A `v*` tag
+deploys the explorer (`.github/workflows/deploy.yml`, `wrangler.jsonc`); no
+pipeline publishes the data yet, it is copied to its bucket by hand.
 
 ## Commands
 

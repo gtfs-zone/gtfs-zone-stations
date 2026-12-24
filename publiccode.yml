@@ -24,10 +24,9 @@ description:
       GTFS.zone Stations collects the insides of transit stations, meaning
       their entrances, platforms, levels and the pathways between them, from
       public GTFS Schedule feeds and from OpenStreetMap. Each station is
-      planned to be published as a static JSON file that names its source and
-      license, so that any tool can load it, and a static web app will let
-      people find and view stations on a map. The project is in early
-      development and publishes no data yet.
+      a static JSON file that names its source and license, so that any tool
+      can load it, and a static web app lets people find and view stations on
+      a map. The project is in early development and covers a few feeds.
     features:
       - Station internals from GTFS feeds and OpenStreetMap, kept apart by source
       - Static files that any tool can load, with the license in each one

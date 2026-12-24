@@ -1,0 +1,42 @@
+name: Deploy
+
+# Pull request: preview deploy, linked from a "preview" commit status.
+# v* tag, weekly schedule or manual run: check, then production deploy of the
+# release tracks (stable at the root, beta under /beta/, kept builds under
+# /v/<version>/). The weekly run prunes old kept builds.
+
+on:
+  pull_request:
+  push:
+    tags:
+      - 'v*'
+  schedule:
+    - cron: "53 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: github.event_name != 'pull_request'
+    uses: ./.github/workflows/check.yml # zizmor: ignore[self-repository]
+    permissions:
+      contents: read
+
+  deploy:
+    needs: check
+    # Runs on a pull request, where check is skipped.
+    if: ${{ !failure() && !cancelled() }}
+    uses: gtfs-zone/.github/.github/workflows/deploy.yml@64c0fe038f5f8d278eca5bcf9d7219f4848220a3 # main
+    permissions:
+      contents: read
+      statuses: write
+    with:
+      app: stations
+      url: https://stations.gtfs.zone
+    secrets:
+      cloudflare-account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      cloudflare-api-token: ${{ secrets.CLOUDFLARE_DEPLOY_TOKEN }}
+      r2-access-key-id: ${{ secrets.R2_BUILDS_ACCESS_KEY_ID }}
+      r2-secret-access-key: ${{ secrets.R2_BUILDS_SECRET_ACCESS_KEY }}

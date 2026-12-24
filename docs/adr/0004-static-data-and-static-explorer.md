@@ -19,8 +19,9 @@ as the explorer does. How are data and explorer served?
 
 Chosen option: static files.
 
-- Data: a public Garage website bucket at `stations-data.gtfs.zone`, CORS open
-  to all, written only by the pipeline. No object depends on the build date,
+- Data: a public R2 bucket at `stations-data.gtfs.zone`, CORS open to all,
+  written only by the pipeline once it exists and by hand until then. R2,
+  because it needs no cluster change and serves without the cluster. No object depends on the build date,
   and an unchanged bundle is not rewritten.
 - The index is made from the bundles alone, so a bundle carries everything the
   index says about it, its country included.

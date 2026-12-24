@@ -12,7 +12,9 @@ Each station is one JSON file, described by
 are a file of their own, under ODbL 1.0, described by
 [schema/osm-shapes.schema.json](schema/osm-shapes.schema.json).
 
-This is early work: neither the data nor the explorer is published yet. The
+The explorer is at [stations.gtfs.zone](https://stations.gtfs.zone) and reads its
+data from `https://stations-data.gtfs.zone/`, starting at `index.json`. This is
+early work: only a few feeds are in it, and `coverage.json` says which. The
 decisions behind the design are in [docs/adr](docs/adr/README.md).
 
 ## Commands
