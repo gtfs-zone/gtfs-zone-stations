@@ -75,7 +75,9 @@ def feed_zip(path, stations):
 
     rows = "".join(f"s{i},1,\ne{i},2,s{i}\n" for i in range(stations))
     with zipfile.ZipFile(path, "w") as zipped:
-        zipped.writestr("stops.txt", f"stop_id,location_type,parent_station\n{rows}")
+        # A ZipInfo has a fixed date, so the same stations give the same bytes.
+        info = zipfile.ZipInfo("stops.txt")
+        zipped.writestr(info, f"stop_id,location_type,parent_station\n{rows}")
     return {"f-01": local_zip(path)}
 
 
