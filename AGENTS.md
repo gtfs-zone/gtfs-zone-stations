@@ -147,7 +147,6 @@ code. They describe the design, part of which is not built.
   names stay literal.
 
 <!-- shared:start -->
-
 ## Shared conventions
 
 Synced from `docs/agents-shared.md` in
@@ -185,5 +184,4 @@ run `mani run sync-agents`; CI fails while this block differs from that copy.
   gtfs-zone-dev-stack (`mani run status`, `mani run sync-agents`). Sibling
   repos live under one parent directory and may be read and edited when a
   change spans repos.
-
 <!-- shared:end -->
