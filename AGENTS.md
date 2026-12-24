@@ -5,9 +5,7 @@ platforms, levels, pathways) from GTFS feeds and OpenStreetMap, and a static
 explorer for it. Two halves in one repo: a Python package that builds the data
 and a Vite app in `web/`. So far there are the data contract and the GTFS
 harvest with its index, the OSM shapes at GTFS stations, and a first explorer;
-stations from OSM and links between nearby stations are not built. A `v*` tag
-deploys the explorer (`.github/workflows/deploy.yml`, `wrangler.jsonc`); no
-pipeline publishes the data yet, it is copied to its bucket by hand.
+stations from OSM and links between nearby stations are not built.
 
 ## Commands
 
@@ -37,6 +35,11 @@ code. They describe the design, part of which is not built.
   zip in feed-catalog's private bucket (`ZIPS_S3_*`, only the parts it needs) or
   a file, `extract.py` turns it into stations. Rows stay as csv lists until
   their station is published: a feed can have 670,000 stops.
+- `pipeline/` is a code location in feed-catalog's Dagster: `gtfs_stations` after
+  each catalog, `osm_shapes` monthly. `jobs.py` has the work and no Dagster,
+  `bucket.py` sends only what changed, `regions.py` picks the Geofabrik extracts.
+  A `v*` tag builds its image (`build.yml`) and deploys the explorer
+  (`deploy.yml`).
 - `harvest.json` in the output folder is the cache: a feed is skipped while its
   zip, catalog entry, `CONTENT` in `harvest.py` and the package version are the
   same. Raise `CONTENT` when a change to the code changes the bundles; unchanged

@@ -14,8 +14,7 @@ are a file of their own, under ODbL 1.0, described by
 
 The explorer is at [stations.gtfs.zone](https://stations.gtfs.zone) and reads its
 data from `https://stations-data.gtfs.zone/`, starting at `index.json`. This is
-early work: only a few feeds are in it, and `coverage.json` says which. The
-decisions behind the design are in [docs/adr](docs/adr/README.md).
+early work; `coverage.json` says what was found in each feed. The decisions behind the design are in [docs/adr](docs/adr/README.md).
 
 ## Commands
 

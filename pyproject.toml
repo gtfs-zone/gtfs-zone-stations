@@ -16,6 +16,15 @@ dependencies = [
     "shapely>=2.2.0",
 ]
 
+[project.optional-dependencies]
+# dagster pinned to feed-catalog's: this is a code location in its instance.
+pipeline = [
+    "dagster==1.13.24",
+    "dagster-postgres==0.29.24",
+    # 2.1 drives postgresql:// with psycopg 3; the instance uses psycopg2.
+    "sqlalchemy>=2.0,<2.1",
+]
+
 [project.scripts]
 stations = "gtfs_zone_stations.cli:main"
 
@@ -56,9 +65,18 @@ select = ["E", "F", "I", "UP", "B", "SIM", "ANN", "TC", "RUF"]
 # Tests take fixtures by name and return nothing worth annotating.
 "tests/**" = ["ANN"]
 
+[tool.deptry]
+per_rule_ignores.DEP002 = [
+    "dagster-postgres", # run storage, named in the infra dagster.yaml
+    "sqlalchemy", # pinned for the run storage driver
+]
+
 [tool.vulture]
 paths = ["src", "tests"]
+ignore_decorators = ["@asset"]
 ignore_names = [
+    # What Dagster loads the code location from
+    "defs",
     # The `stations` console script
     "main",
     # What BufferedReader calls on a RawIOBase

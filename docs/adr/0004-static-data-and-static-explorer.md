@@ -19,10 +19,12 @@ as the explorer does. How are data and explorer served?
 
 Chosen option: static files.
 
-- Data: a public R2 bucket at `stations-data.gtfs.zone`, CORS open to all,
-  written only by the pipeline once it exists and by hand until then. R2,
-  because it needs no cluster change and serves without the cluster. No object depends on the build date,
+- Data: a public Garage website bucket at `stations-data.gtfs.zone`, CORS open
+  to all, written only by the pipeline. No object depends on the build date,
   and an unchanged bundle is not rewritten.
+- The pipeline is a code location in feed-catalog's Dagster. The harvest follows
+  each catalog run; the OSM shapes are monthly. A file goes one run after the
+  index stops naming it, and a run that loses over 20% of the stations fails.
 - The index is made from the bundles alone, so a bundle carries everything the
   index says about it, its country included.
 - Explorer: a static Vite app at `stations.gtfs.zone`, deployed by the org's

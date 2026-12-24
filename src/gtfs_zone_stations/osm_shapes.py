@@ -59,7 +59,11 @@ class Place:
 def publish_osm_shapes(osm_file: Path, bundles: Path, out: Path) -> dict[str, int]:
     """Write the shapes of every GTFS station in `bundles` that the file has any
     for. A station without any is counted: another file may cover it."""
-    places = list(_places(bundles))
+    return write_osm_shapes(osm_file, list(places_of(bundles)), out)
+
+
+def write_osm_shapes(osm_file: Path, places: list[Place], out: Path) -> dict[str, int]:
+    """`publish_osm_shapes` for these places only."""
     shapes = read_shapes(osm_file, [p for place in places for p in place.positions])
     counts = {"stations": len(places), "withShapes": 0, "shapes": 0, "written": 0}
     for id_, found in assign(places, shapes):
@@ -71,7 +75,7 @@ def publish_osm_shapes(osm_file: Path, bundles: Path, out: Path) -> dict[str, in
     return counts
 
 
-def _places(bundles: Path) -> Iterator[Place]:
+def places_of(bundles: Path) -> Iterator[Place]:
     for path in sorted(bundles.glob("gtfs/*/*.json")):
         if place := place_of(json.loads(path.read_bytes())):
             yield place
