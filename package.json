@@ -47,7 +47,7 @@
     "@leeoniya/ufuzzy": "^1.0.19",
     "@tailwindcss/postcss": "^4.3.3",
     "daisyui": "^5.7.46",
-    "gtfs-zone-web-common": "github:gtfs-zone/gtfs-zone-web-common#v13.2.0",
+    "gtfs-zone-web-common": "github:gtfs-zone/gtfs-zone-web-common#899ad879b2a3673fc05618b52a3aea4a14e98df2",
     "maplibre-gl": "^6.23.0",
     "zod": "^4.6.7"
   }

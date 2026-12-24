@@ -17,7 +17,12 @@
         "spdxIds": ["CC-BY-4.0"],
         "flags": {"redistribution_allowed": "yes", "create_derived_product": "yes", "commercial_use_allowed": "yes", "use_without_attribution": "no", "share_alike_optional": "yes"}
       },
-      "near": ["osm:node/1001"]
+      "near": ["osm:node/1001"],
+      "lines": [
+        {"label": "R", "type": "1", "color": "DA291C", "textColor": "FFFFFF", "sortOrder": "1"},
+        {"label": "X2", "type": "3", "sortOrder": "9"},
+        {"label": "Lake Ferry", "type": "4", "color": "008EAA"}
+      ]
     },
     {
       "id": "gtfs:f-0000000001:Market/Süd 1.0",
@@ -35,7 +40,8 @@
         "spdxIds": ["CC-BY-4.0"],
         "flags": {"redistribution_allowed": "yes", "create_derived_product": "yes", "commercial_use_allowed": "yes", "use_without_attribution": "no", "share_alike_optional": "yes"}
       },
-      "near": []
+      "near": [],
+      "lines": []
     },
     {
       "id": "gtfs:f-0000000001:deep",
@@ -53,7 +59,11 @@
         "spdxIds": ["CC-BY-4.0"],
         "flags": {"redistribution_allowed": "yes", "create_derived_product": "yes", "commercial_use_allowed": "yes", "use_without_attribution": "no", "share_alike_optional": "yes"}
       },
-      "near": []
+      "near": [],
+      "lines": [
+        {"label": "R", "type": "1", "color": "DA291C", "textColor": "FFFFFF", "sortOrder": "1"},
+        {"label": "B", "type": "1", "color": "003DA5", "textColor": "FFFFFF", "sortOrder": "2"}
+      ]
     },
     {
       "id": "gtfs:f-0000000002:airport",

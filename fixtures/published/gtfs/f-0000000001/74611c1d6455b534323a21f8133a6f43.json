@@ -43,5 +43,13 @@
     {"pathway_id": "deep-p4", "from_stop_id": "deep-mezzanine", "to_stop_id": "deep-red", "pathway_mode": "2", "is_bidirectional": "1", "length": "", "traversal_time": "30", "stair_count": "-32", "example_surface": ""},
     {"pathway_id": "deep-p5", "from_stop_id": "deep-passage", "to_stop_id": "deep-blue", "pathway_mode": "4", "is_bidirectional": "0", "length": "", "traversal_time": "50", "stair_count": "", "example_surface": ""},
     {"pathway_id": "deep-p6", "from_stop_id": "deep-hall", "to_stop_id": "deep-blue", "pathway_mode": "5", "is_bidirectional": "1", "length": "", "traversal_time": "60", "stair_count": "", "example_surface": ""}
-  ]
+  ],
+  "routes": [
+    {"route_id": "blue", "agency_id": "example", "route_short_name": "B", "route_long_name": "Blue Line", "route_type": "1", "route_color": "003DA5", "route_text_color": "FFFFFF", "route_sort_order": "2"},
+    {"route_id": "red", "agency_id": "example", "route_short_name": "R", "route_long_name": "Red Line", "route_type": "1", "route_color": "DA291C", "route_text_color": "FFFFFF", "route_sort_order": "1"}
+  ],
+  "stopRoutes": {
+    "deep-blue": ["blue"],
+    "deep-red": ["red"]
+  }
 }

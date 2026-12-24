@@ -36,6 +36,30 @@ export interface StationLicense {
   flags: Record<string, 'yes' | 'no' | 'unknown'>;
 }
 
+/** Routes that look the same, as one. Values are as published. */
+export interface StationLine {
+  /** The short name, or the long name when there is no short one. */
+  label: string;
+  /** The `route_type`. */
+  type: string;
+  /** Absent, as the next two, when the feed gives none. */
+  color?: string;
+  textColor?: string;
+  sortOrder?: string;
+}
+
+/** The columns of routes.txt that the dataset takes; one the file lacks is absent. */
+export interface RouteRow {
+  route_id: string;
+  agency_id?: string;
+  route_short_name?: string;
+  route_long_name?: string;
+  route_type?: string;
+  route_color?: string;
+  route_text_color?: string;
+  route_sort_order?: string;
+}
+
 export interface StationEntry {
   id: string;
   /** The bundle's key, relative to the index. */
@@ -52,6 +76,8 @@ export interface StationEntry {
   counts: StationCounts;
   license: StationLicense;
   near: string[];
+  /** All of them, in order. Absent when the source does not say what calls here. */
+  lines?: StationLine[];
 }
 
 interface BundleFields {
@@ -64,6 +90,10 @@ interface BundleFields {
   stops: StopRow[];
   levels: LevelRow[];
   pathways: PathwayRow[];
+  /** What calls here, by id. Absent, with `stopRoutes`, when the source does not say. */
+  routes?: RouteRow[];
+  /** By stop_id, the ids of the routes that call at that very stop. */
+  stopRoutes?: Record<string, string[]>;
 }
 
 export type StationBundle = BundleFields &

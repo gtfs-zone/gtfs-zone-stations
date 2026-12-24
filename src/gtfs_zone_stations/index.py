@@ -5,6 +5,7 @@ import math
 from pathlib import Path
 from typing import Any
 
+from gtfs_zone_stations.bundle import Row
 from gtfs_zone_stations.contract import validate
 from gtfs_zone_stations.ids import object_key
 
@@ -25,7 +26,7 @@ def _entry(bundle: dict[str, Any]) -> dict[str, Any]:
     lat = degrees(station.get("stop_lat", ""), 90)
     lon = degrees(station.get("stop_lon", ""), 180)
     placed = lat is not None and lon is not None
-    return {
+    entry = {
         "id": bundle["id"],
         "path": object_key(bundle["id"]),
         "name": station.get("stop_name", ""),
@@ -39,6 +40,45 @@ def _entry(bundle: dict[str, Any]) -> dict[str, Any]:
         "license": bundle["license"],
         "near": [],
     }
+    if "routes" in bundle:
+        entry["lines"] = lines_of(bundle["routes"])
+    return entry
+
+
+def lines_of(routes: list[Row]) -> list[dict[str, str]]:
+    """The routes as a rider sees them: those that look the same are one line, with
+    the first place in the order that any of them has. An empty value is left out."""
+    lines: dict[tuple[str, ...], tuple[float, str]] = {}
+    for route in routes:
+        label = route.get("route_short_name") or route.get("route_long_name", "")
+        look = ("route_type", "route_color", "route_text_color")
+        line = (label, *(route.get(column, "") for column in look))
+        order = route.get("route_sort_order", "")
+        place = (_place(order), order)
+        lines[line] = min(place, lines.get(line, place))
+    return [
+        {
+            key: value
+            for key, value in zip(
+                ("label", "type", "color", "textColor", "sortOrder"),
+                (*line, order),
+                strict=True,
+            )
+            if value or key in ("label", "type")
+        }
+        for line, (_, order) in sorted(
+            lines.items(), key=lambda item: (item[1], item[0])
+        )
+    ]
+
+
+def _place(sort_order: str) -> float:
+    """A route_sort_order as a number; one that is not usable comes last."""
+    try:
+        number = float(sort_order)
+    except ValueError:
+        return math.inf
+    return number if math.isfinite(number) else math.inf
 
 
 def degrees(value: str, limit: int) -> float | None:

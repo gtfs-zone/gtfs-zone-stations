@@ -54,11 +54,13 @@ class World:
             "kind": "zip",
         }
 
-    def zip(self, stops=STOPS, name="stops.txt", note=""):
+    def zip(self, stops=STOPS, name="stops.txt", note="", more=None):
         path = self.bucket / "new.zip"
         with zipfile.ZipFile(path, "w") as archive:
             archive.writestr(name, stops)
             archive.writestr("feed_info.txt", note)
+            for file, text in (more or {}).items():
+                archive.writestr(file, text)
         return path.read_bytes()
 
     def run(self, *only):
@@ -162,6 +164,31 @@ def test_bundles_are_deleted(world, change):
     assert not (world.out / "gtfs/f-01").exists()
     published = world.coverage()["f-02"]["stations"]["published"]
     assert (world.out / "gtfs/f-02").exists() == bool(published)
+
+
+def test_lines_are_published_and_old_bundles_read_again(world, monkeypatch):
+    calls = {
+        "routes.txt": "route_id,route_short_name,route_desc\nr,1,not taken\n",
+        "trips.txt": "trip_id,route_id\nt,r\n",
+        "stop_times.txt": "trip_id,stop_id\nt,a\n",
+    }
+    with monkeypatch.context() as before:
+        before.setattr("gtfs_zone_stations.harvest.CONTENT", 1)
+        world.add("f-01", world.zip(more=calls))
+        world.run()
+    for path in world.out.glob("gtfs/*/*.json"):
+        bundle = json.loads(path.read_text())
+        del bundle["routes"], bundle["stopRoutes"]
+        path.write_text(json.dumps(bundle))
+    assert world.run()["read"] == 1
+    assert world.coverage()["f-01"]["lines"]["stationsWithLines"] == 1
+    a, b = (
+        json.loads((world.out / object_key(f"gtfs:f-01:{stop_id}")).read_text())
+        for stop_id in "ab"
+    )
+    assert a["routes"] == [{"route_id": "r", "route_short_name": "1"}]
+    assert a["stopRoutes"] == {"a": ["r"]}
+    assert (b["routes"], b["stopRoutes"]) == ([], {})
 
 
 def test_only_some_feeds(world):

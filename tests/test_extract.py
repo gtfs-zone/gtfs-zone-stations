@@ -7,7 +7,8 @@ import zipfile
 import pytest
 from gtfs_zone_feed_fetch.reader import Archive
 
-from gtfs_zone_stations.extract import UnreadableTable, extract
+from gtfs_zone_stations.extract import extract
+from gtfs_zone_stations.table import UnreadableTable
 
 STOPS = """\
 stop_id,stop_name,location_type,parent_station,level_id,Odd column
@@ -62,7 +63,8 @@ def ids(rows, column="stop_id"):
 def test_stations_and_report():
     bundles, report = run({"stops": STOPS, "levels": LEVELS, "pathways": PATHWAYS})
     assert list(bundles) == ["a", "b"]
-    stops, levels, pathways = bundles["a"]
+    stops, levels, pathways, lines = bundles["a"]
+    assert lines is None
     assert ids(stops) == ["a", "board", "door", "hall", "p"]
     assert stops[0] == {
         "stop_id": "a",
@@ -76,7 +78,7 @@ def test_stations_and_report():
     assert ids(levels, "level_id") == ["l0", "l1"]
     assert ids(pathways, "pathway_id") == ["1", "2", "3"]
     assert ids(bundles["b"][0]) == ["b", "bdoor", "bp"]
-    assert bundles["b"][1:] == ([], [])
+    assert bundles["b"][1:3] == ([], [])
 
     assert report["stations"] == {
         "found": 3,

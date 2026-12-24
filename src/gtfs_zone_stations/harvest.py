@@ -24,9 +24,11 @@ from gtfs_zone_feed_fetch.reader import Archive
 from gtfs_zone_stations.bundle import Row, count_rows
 from gtfs_zone_stations.catalog import CatalogFeed
 from gtfs_zone_stations.contract import to_json, validate, write_changed
-from gtfs_zone_stations.extract import UnreadableTable, extract
+from gtfs_zone_stations.extract import extract
 from gtfs_zone_stations.ids import gtfs_id, object_key
 from gtfs_zone_stations.index import build_index
+from gtfs_zone_stations.lines import Lines
+from gtfs_zone_stations.table import UnreadableTable
 from gtfs_zone_stations.zips import Zip
 
 log = logging.getLogger(__name__)
@@ -34,6 +36,9 @@ log = logging.getLogger(__name__)
 # run_all caps memory only when there are at least two workers.
 WORKERS = 2
 WORKER_MEMORY = 4_000_000_000
+# Raise it when the same zip gives other bundles than before: every feed is then
+# read again, whatever harvest.json says.
+CONTENT = 2
 
 type Entry = dict[str, Any]
 
@@ -134,7 +139,11 @@ def _harvest(task: Task) -> Entry:
     folder.mkdir(parents=True, exist_ok=True)
 
     def publish(
-        stop_id: str, stops: list[Row], levels: list[Row], pathways: list[Row]
+        stop_id: str,
+        stops: list[Row],
+        levels: list[Row],
+        pathways: list[Row],
+        lines: Lines | None,
     ) -> None:
         bundle = {
             "schemaVersion": 1,
@@ -149,9 +158,11 @@ def _harvest(task: Task) -> Entry:
             "levels": levels,
             "pathways": pathways,
         }
+        if lines:
+            bundle |= {"routes": lines.routes, "stopRoutes": lines.stop_routes}
         # The rows of a table all have the same columns, so one stands for all;
         # to validate each takes ten times as long as the rest of the harvest.
-        tables = ("stops", "levels", "pathways")
+        tables = {"stops", "levels", "pathways", "routes"} & bundle.keys()
         validate("bundle", bundle | {table: bundle[table][:1] for table in tables})
         (task.out / object_key(bundle["id"])).write_bytes(to_json(bundle))
 
@@ -217,7 +228,7 @@ def _entry_after_failure(feed: CatalogFeed, before: Entry | None) -> Entry:
 
 def _stamp(feed: CatalogFeed, zip_: Zip) -> str:
     """Changes with anything that can change the feed's bundles or coverage."""
-    made_from = [version("gtfs-zone-stations"), zip_.sha256, asdict(feed)]
+    made_from = [CONTENT, version("gtfs-zone-stations"), zip_.sha256, asdict(feed)]
     return hashlib.sha256(to_json(made_from)).hexdigest()
 
 

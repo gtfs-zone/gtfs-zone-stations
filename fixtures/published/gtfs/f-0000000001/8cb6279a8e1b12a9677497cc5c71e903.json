@@ -41,5 +41,15 @@
     {"pathway_id": "central-s1", "from_stop_id": "central-hall", "to_stop_id": "central-1-a", "pathway_mode": "2", "is_bidirectional": "1", "length": "20", "traversal_time": "35", "stair_count": "28", "example_surface": "concrete"},
     {"pathway_id": "central-s2", "from_stop_id": "central-hall", "to_stop_id": "central-2", "pathway_mode": "4", "is_bidirectional": "0", "length": "20", "traversal_time": "30", "stair_count": "", "example_surface": "steel"},
     {"pathway_id": "central-e2", "from_stop_id": "central-hall", "to_stop_id": "central-2", "pathway_mode": "5", "is_bidirectional": "1", "length": "", "traversal_time": "45", "stair_count": "", "example_surface": ""}
-  ]
+  ],
+  "routes": [
+    {"route_id": "express", "agency_id": "example", "route_short_name": "X2", "route_long_name": "Express Airport", "route_type": "3", "route_color": "", "route_text_color": "", "route_sort_order": "10"},
+    {"route_id": "express-night", "agency_id": "example", "route_short_name": "X2", "route_long_name": "Express Airport at night", "route_type": "3", "route_color": "", "route_text_color": "", "route_sort_order": "9"},
+    {"route_id": "ferry", "agency_id": "example", "route_short_name": "", "route_long_name": "Lake Ferry", "route_type": "4", "route_color": "008EAA", "route_text_color": "", "route_sort_order": ""},
+    {"route_id": "red", "agency_id": "example", "route_short_name": "R", "route_long_name": "Red Line", "route_type": "1", "route_color": "DA291C", "route_text_color": "FFFFFF", "route_sort_order": "1"}
+  ],
+  "stopRoutes": {
+    "central-1": ["express", "ferry", "red"],
+    "central-1-a": ["express-night"]
+  }
 }

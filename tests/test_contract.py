@@ -55,6 +55,10 @@ def test_bundle_is_consistent(bundle):
         assert {pathway["from_stop_id"], pathway["to_stop_id"]} <= stop_ids
     used = {stop.get("level_id", "") for stop in bundle["stops"]} - {""}
     assert used == {level["level_id"] for level in bundle["levels"]}
+    calls = bundle.get("stopRoutes", {})
+    assert calls.keys() <= stop_ids
+    route_ids = [route["route_id"] for route in bundle.get("routes", [])]
+    assert route_ids == sorted({id_ for ids in calls.values() for id_ in ids})
 
 
 def test_only_the_empty_station_is_left_out():
@@ -74,6 +78,10 @@ def test_coverage_accounts_for_everything():
         assert feed["pathways"]["published"] == sum(
             entry["counts"]["pathways"] for entry in published
         )
+        with_lines = [entry for entry in published if entry.get("lines")]
+        lines = feed.get("lines", {"stationsWithLines": 0})
+        assert lines["stationsWithLines"] == len(with_lines)
+        assert ("lines" in feed) == bool(published)
         assert feed["stations"]["unusableId"] == len(feed["leftOutStations"])
         for reason in ("joinsTwoStations", "endWithoutStation"):
             listed = [p for p in feed["leftOutPathways"] if p["reason"] == reason]
@@ -95,6 +103,8 @@ def test_unknown_columns_are_valid():
         {"source": "osm"},
         {"provenance": CENTRAL["provenance"] | {"zipSha256": "1" * 64}},
         {"stops": [{"stop_id": "central", "stop_lat": 46.9}]},
+        {"routes": [{"route_id": "red", "route_desc": "not taken"}]},
+        {"stopRoutes": {"central-1": []}},
         {
             "license": {
                 "urls": [],
@@ -108,6 +118,15 @@ def test_unknown_columns_are_valid():
 def test_bundle_schema_refuses(change):
     with pytest.raises(ValidationError):
         validate("bundle", CENTRAL | change)
+
+
+def test_lines_are_all_there_or_absent():
+    bundle = deepcopy(CENTRAL)
+    del bundle["routes"]
+    with pytest.raises(ValidationError):
+        validate("bundle", bundle)
+    del bundle["stopRoutes"]
+    validate("bundle", bundle)
 
 
 @pytest.mark.parametrize(

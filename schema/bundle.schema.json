@@ -48,7 +48,40 @@
         "$ref": "#/$defs/row",
         "required": ["from_stop_id", "to_stop_id"]
       }
+    },
+    "routes": {
+      "description": "The routes that call at a stop of the station, by route_id: the columns below that the file has, as published. Absent, with stopRoutes, when the source does not say what calls here or the bundle is from before lines were read; empty when it does and nothing calls.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["route_id"],
+        "properties": {
+          "route_id": { "type": "string", "minLength": 1 },
+          "agency_id": { "type": "string" },
+          "route_short_name": { "type": "string" },
+          "route_long_name": { "type": "string" },
+          "route_type": { "type": "string" },
+          "route_color": { "type": "string" },
+          "route_text_color": { "type": "string" },
+          "route_sort_order": { "type": "string" }
+        }
+      }
+    },
+    "stopRoutes": {
+      "description": "By stop_id, the route_ids that call at that very stop, in order. A stop where none calls is not in it.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "minItems": 1,
+        "uniqueItems": true,
+        "items": { "type": "string", "minLength": 1 }
+      }
     }
+  },
+  "dependentRequired": {
+    "routes": ["stopRoutes"],
+    "stopRoutes": ["routes"]
   },
   "if": { "properties": { "source": { "const": "gtfs" } } },
   "then": {
