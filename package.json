@@ -48,7 +48,7 @@
     "@tailwindcss/postcss": "^4.3.3",
     "daisyui": "^5.7.46",
     "gtfs-zone-vocab": "github:gtfs-zone/gtfs-zone-vocab#v0.2.0",
-    "gtfs-zone-web-common": "github:gtfs-zone/gtfs-zone-web-common#f5b09bfac1f80ceb0e341b81df4df3ea242b6bad",
+    "gtfs-zone-web-common": "github:gtfs-zone/gtfs-zone-web-common#0ea91cfe602509949469a1ad5dec9f63820dbd65",
     "maplibre-gl": "^6.23.0",
     "zod": "^4.6.7"
   }
