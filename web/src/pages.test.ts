@@ -162,6 +162,26 @@ test('shapes come with their license, their credit and a download', () => {
   expect(without).not.toMatch(/ODbL|openstreetmap/i);
 });
 
+test('a station and its platforms list their lines, neutral without a color', () => {
+  const graph = publishedGraph(centralFile as unknown as StationBundle);
+  const { id } = graph.bundle;
+  const own = index.stations.find((each) => each.id === id) as StationEntry;
+  const pages = [
+    stationPage(own, 'x.json', graph, href),
+    thingPage(graph, href, { type: 'node', station: id, stop_id: 'central-1' }),
+  ];
+  for (const html of pages.map(markup)) {
+    expect(html).toContain('style="background:#DA291C;color:#FFFFFF">R<');
+    expect(html).toMatch(/ring-base-content\/20">X2</);
+  }
+  const lines = [{ label: hostile, type: '3' }];
+  const listed = (entry: StationEntry) =>
+    markup(stationPage(entry, 'x.json', publishedGraph(bundle), href));
+  expect(listed({ ...own, lines })).toContain('&lt;img');
+  expect(listed({ ...own, lines: [] })).toContain('no line that calls here');
+  expect(listed({ ...own, lines: undefined })).not.toContain('no line');
+});
+
 const central = publishedGraph(centralFile as unknown as StationBundle);
 const mapped = shapesFile as unknown as OsmShapes;
 

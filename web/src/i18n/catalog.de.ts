@@ -51,6 +51,7 @@ export const de: Translation<typeof en> = {
   'kind.others': 'Andere Haltepunkte',
   'kind.levels': 'Ebenen',
   'kind.pathways': 'Wege',
+  'kind.lines': 'Linien',
 
   'station.unnamed': 'Station ohne Namen',
   'station.unknownCountry': 'Land unbekannt',
@@ -59,6 +60,7 @@ export const de: Translation<typeof en> = {
   'station.withoutLevel_one': '{count} Knoten hat keine Ebene.',
   'station.withoutLevel_other': '{count} Knoten haben keine Ebene.',
   'station.noPathways': 'Die Quelle gibt keine Wege an.',
+  'station.noLines': 'Die Quelle nennt keine Linie, die hier hält.',
   'station.source': 'Quelle',
   'station.feed': 'GTFS-Feed {name}',
   'station.extract': 'OpenStreetMap, Auszug {extract} vom {date}',

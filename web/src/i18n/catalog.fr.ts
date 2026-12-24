@@ -51,6 +51,7 @@ export const fr: Translation<typeof en> = {
   'kind.others': 'Autres arrêts',
   'kind.levels': 'Niveaux',
   'kind.pathways': 'Cheminements',
+  'kind.lines': 'Lignes',
 
   'station.unnamed': 'Station sans nom',
   'station.unknownCountry': 'Pays inconnu',
@@ -59,6 +60,7 @@ export const fr: Translation<typeof en> = {
   'station.withoutLevel_one': "{count} nœud n'a pas de niveau.",
   'station.withoutLevel_other': "{count} nœuds n'ont pas de niveau.",
   'station.noPathways': 'La source ne donne aucun cheminement.',
+  'station.noLines': "La source n'indique aucune ligne qui s'arrête ici.",
   'station.source': 'Source',
   'station.feed': 'Flux GTFS {name}',
   'station.extract': 'OpenStreetMap, extrait {extract} du {date}',

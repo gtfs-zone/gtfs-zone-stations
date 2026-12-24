@@ -48,6 +48,7 @@ import {
   shapesTouching,
   stopsWithin,
 } from 'gtfs-zone-web-common/gtfs/station/shape-relations';
+import type { StopLine } from 'gtfs-zone-web-common/gtfs/stop-markers';
 import type {
   GtfsRow,
   LevelRow,
@@ -84,6 +85,7 @@ import type {
   StationEntry,
   StationLicense,
 } from './station-catalog';
+import { linesAtStop, linesOfStation } from './station-lines';
 import {
   levelFacts,
   pathwaysByMode,
@@ -132,6 +134,8 @@ interface Row {
   lead?: string;
   label: string;
   sublabel?: string;
+  /** Markup under the sublabel. */
+  more?: string;
   title?: string;
   /** Markup at the end of the row, outside its link. */
   end?: string;
@@ -144,7 +148,7 @@ function renderRow(href: Href, row: Row): string {
     row.sublabel
       ? `<span class="block text-xs opacity-60">${escapeHtml(row.sublabel)}</span>`
       : ''
-  }</span>`;
+  }${row.more ?? ''}</span>`;
   const main = 'flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5';
   return `<li class="flex items-center gap-1 rounded-lg transition-colors hover:bg-base-200"${title}>${
     row.state
@@ -159,6 +163,28 @@ function rowList(rows: string[]): string {
 
 function badge(count: number): string {
   return `<span class="badge badge-ghost badge-xs ml-2 tabular-nums font-normal">${formatNumber(count)}</span>`;
+}
+
+/** The look of web-common's `routeBadge`, whose link needs a page per route. */
+function lineBadge({ label, color, textColor }: StopLine): string {
+  const style = color
+    ? ` style="background:${escapeHtml(color)};color:${escapeHtml(textColor ?? '')}"`
+    : '';
+  return `<span class="badge badge-sm h-auto max-w-full border-0 font-semibold wrap-anywhere ring-1 ring-base-content/20"${style}>${escapeHtml(label)}</span>`;
+}
+
+function lineBadges(lines: readonly StopLine[]): string {
+  return lines.length
+    ? `<span class="flex flex-wrap gap-1 py-0.5">${lines.map(lineBadge).join('')}</span>`
+    : '';
+}
+
+function linesSection(lines: readonly StopLine[]): TreeSection {
+  return {
+    title: t('kind.lines'),
+    titleExtra: badge(lines.length),
+    body: lineBadges(lines) || muted(t('station.noLines')),
+  };
 }
 
 /** Label and value pairs; `value` is markup, and a pair without one is left out. */
@@ -236,6 +262,7 @@ function stopRow(graph: PublishedGraph, href: Href, stop: StopRow): string {
     lead: stopMarker(stop.location_type),
     label: stopName(graph, stop),
     sublabel: stopSummary(graph, stop),
+    more: lineBadges(linesAtStop(graph.bundle, stop.stop_id)),
     title: stop.stop_id,
   });
 }
@@ -671,6 +698,7 @@ export function stationPage(
   };
   if (graph) {
     const { bundle } = graph;
+    const lines = linesOfStation(entry);
     const kinds = stopsByKind(
       bundle.stops.filter((stop) => stop !== graph.station)
     );
@@ -690,6 +718,7 @@ export function stationPage(
             ),
           ]
         : []),
+      ...(lines ? [linesSection(lines)] : []),
       sourceSection(bundle),
       foldedFields(graph.station)
     );
@@ -707,6 +736,7 @@ function nodePage(graph: PublishedGraph, href: Href, stop: StopRow): TreePage {
   const links = linksOf(graph, id);
   const parent = parentOf(graph, stop);
   const children = graph.children.get(id) ?? [];
+  const lines = linesAtStop(graph.bundle, id);
   const summary = facts([
     [
       escapeHtml(t('crumb.level')),
@@ -764,6 +794,7 @@ function nodePage(graph: PublishedGraph, href: Href, stop: StopRow): TreePage {
         },
         { titleExtra: badge(links.length) }
       ),
+      ...(lines.length ? [linesSection(lines)] : []),
       foldedFields(stop),
     ],
   };

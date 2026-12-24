@@ -48,6 +48,7 @@ export const en = {
   'kind.others': 'Other stops',
   'kind.levels': 'Levels',
   'kind.pathways': 'Pathways',
+  'kind.lines': 'Lines',
 
   'station.unnamed': 'Unnamed station',
   'station.unknownCountry': 'Country unknown',
@@ -56,6 +57,7 @@ export const en = {
   'station.withoutLevel_one': '{count} node has no level.',
   'station.withoutLevel_other': '{count} nodes have no level.',
   'station.noPathways': 'The source gives no pathways.',
+  'station.noLines': 'The source lists no line that calls here.',
   'station.source': 'Source',
   'station.feed': 'GTFS feed {name}',
   'station.extract': 'OpenStreetMap, extract {extract} of {date}',

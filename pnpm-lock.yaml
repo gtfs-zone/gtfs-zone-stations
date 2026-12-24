@@ -17,9 +17,12 @@ importers:
       daisyui:
         specifier: ^5.7.46
         version: 5.8.3
+      gtfs-zone-vocab:
+        specifier: github:gtfs-zone/gtfs-zone-vocab#v0.2.0
+        version: https://codeload.github.com/gtfs-zone/gtfs-zone-vocab/tar.gz/a7147fcfb69f6076b636a1ac287f1d86ebdce2bc
       gtfs-zone-web-common:
-        specifier: github:gtfs-zone/gtfs-zone-web-common#899ad879b2a3673fc05618b52a3aea4a14e98df2
-        version: https://codeload.github.com/gtfs-zone/gtfs-zone-web-common/tar.gz/899ad879b2a3673fc05618b52a3aea4a14e98df2(@leeoniya/ufuzzy@1.0.19)(@maplibre/geojson-vt@7.1.1)(@maplibre/vt-pbf@4.3.5)(maplibre-gl@6.23.0)(vitest@5.1.2(@types/node@26.6.12)(vite@8.4.4(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1)))(zod@4.6.7)
+        specifier: github:gtfs-zone/gtfs-zone-web-common#f5b09bfac1f80ceb0e341b81df4df3ea242b6bad
+        version: https://codeload.github.com/gtfs-zone/gtfs-zone-web-common/tar.gz/f5b09bfac1f80ceb0e341b81df4df3ea242b6bad(@leeoniya/ufuzzy@1.0.19)(@maplibre/geojson-vt@7.1.1)(@maplibre/vt-pbf@4.3.5)(gtfs-zone-vocab@https://codeload.github.com/gtfs-zone/gtfs-zone-vocab/tar.gz/a7147fcfb69f6076b636a1ac287f1d86ebdce2bc)(maplibre-gl@6.23.0)(vitest@5.1.2(@types/node@26.6.12)(vite@8.4.4(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1)))(zod@4.6.7)
       maplibre-gl:
         specifier: ^6.23.0
         version: 6.23.0
@@ -961,8 +964,12 @@ packages:
   graceful-fs@4.2.12:
     resolution: {integrity: sha512-iuyGF2E4oafQfPsRrG2wtY2ILupMhvtdrhzrxB+0VcjsPpSPttpfYdjnGFGsTi5MaJFjI1jOKHPQ6UTbTj9TAw==}
 
-  gtfs-zone-web-common@https://codeload.github.com/gtfs-zone/gtfs-zone-web-common/tar.gz/899ad879b2a3673fc05618b52a3aea4a14e98df2:
-    resolution: {gitHosted: true, integrity: sha512-ZHSDa+jHXPEOq/b3y6mv10Rq61ltG5or9L+KqQClbrRzgZn0eC010xg+o1cnRmxIcUlQs2l3ZWL9Pa7h9LfhWg==, tarball: https://codeload.github.com/gtfs-zone/gtfs-zone-web-common/tar.gz/899ad879b2a3673fc05618b52a3aea4a14e98df2}
+  gtfs-zone-vocab@https://codeload.github.com/gtfs-zone/gtfs-zone-vocab/tar.gz/a7147fcfb69f6076b636a1ac287f1d86ebdce2bc:
+    resolution: {gitHosted: true, integrity: sha512-JEkNUo2gp/v6c6XkbygHQpYmeTuxxio+61Af54lIkJ520E0woqB7Q/SZ4Coanylz1WNUfJZOTknrKPj5jRhLTw==, tarball: https://codeload.github.com/gtfs-zone/gtfs-zone-vocab/tar.gz/a7147fcfb69f6076b636a1ac287f1d86ebdce2bc}
+    version: 0.2.0
+
+  gtfs-zone-web-common@https://codeload.github.com/gtfs-zone/gtfs-zone-web-common/tar.gz/f5b09bfac1f80ceb0e341b81df4df3ea242b6bad:
+    resolution: {gitHosted: true, integrity: sha512-Q09tzOidwVurpq8UbAY7zWZW93nHaAwqgDzDjL1yzyu9vJdIF9aJjIQwUnSCF1Evqr0hDyamI19YqEj+VO22KQ==, tarball: https://codeload.github.com/gtfs-zone/gtfs-zone-web-common/tar.gz/f5b09bfac1f80ceb0e341b81df4df3ea242b6bad}
     version: 13.2.0
     peerDependencies:
       '@argos-ci/playwright': '*'
@@ -2248,11 +2255,14 @@ snapshots:
 
   graceful-fs@4.2.12: {}
 
-  gtfs-zone-web-common@https://codeload.github.com/gtfs-zone/gtfs-zone-web-common/tar.gz/899ad879b2a3673fc05618b52a3aea4a14e98df2(@leeoniya/ufuzzy@1.0.19)(@maplibre/geojson-vt@7.1.1)(@maplibre/vt-pbf@4.3.5)(maplibre-gl@6.23.0)(vitest@5.1.2(@types/node@26.6.12)(vite@8.4.4(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1)))(zod@4.6.7):
+  gtfs-zone-vocab@https://codeload.github.com/gtfs-zone/gtfs-zone-vocab/tar.gz/a7147fcfb69f6076b636a1ac287f1d86ebdce2bc: {}
+
+  gtfs-zone-web-common@https://codeload.github.com/gtfs-zone/gtfs-zone-web-common/tar.gz/f5b09bfac1f80ceb0e341b81df4df3ea242b6bad(@leeoniya/ufuzzy@1.0.19)(@maplibre/geojson-vt@7.1.1)(@maplibre/vt-pbf@4.3.5)(gtfs-zone-vocab@https://codeload.github.com/gtfs-zone/gtfs-zone-vocab/tar.gz/a7147fcfb69f6076b636a1ac287f1d86ebdce2bc)(maplibre-gl@6.23.0)(vitest@5.1.2(@types/node@26.6.12)(vite@8.4.4(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1)))(zod@4.6.7):
     dependencies:
       '@leeoniya/ufuzzy': 1.0.19
       '@maplibre/geojson-vt': 7.1.1
       '@maplibre/vt-pbf': 4.3.5
+      gtfs-zone-vocab: https://codeload.github.com/gtfs-zone/gtfs-zone-vocab/tar.gz/a7147fcfb69f6076b636a1ac287f1d86ebdce2bc
       maplibre-gl: 6.23.0
       zod: 4.6.7
     optionalDependencies:

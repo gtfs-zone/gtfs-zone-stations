@@ -77,7 +77,17 @@ code. They describe the design, part of which is not built.
 - web-common's `spotlight.ts` picks what stays lit for a focus; `station-map.ts`
   passes it to the layers as feature state and dims the rest. Over 500
   pathways are drawn thin and see-through: the largest station has 11,925.
-- Every station is a point in one circle layer, not clustered.
+- Stations and stops are drawn by web-common's `StopMarkerLayers` (Stop markers
+  in its README), one set for all stations and one for the open station: set no
+  size, colour, zoom or paint value for them here. Stations are not clustered.
+  `station-lines.ts` turns `lines` of the index and `routes` with `stopRoutes` of
+  a bundle into the markers' properties and the panel's lists; both give a
+  station the same marker. A line without a colour stays neutral, so do not use
+  `routeColor`, which makes one up. The markers of both sets are added before the
+  labels of either, or markers cover names.
+- A marker's click area is far larger than the marker: `pick` in
+  `station-map.ts` lets a pathway or a shape go first where the pointer is off
+  the marker itself.
 - `web/src/buildings.ts` draws OpenStreetMap's buildings in 3D, off by default,
   from the vector basemap's own OpenFreeMap tiles; an image basemap gets that
   source added. A tile merges all buildings of one height into one feature, so
