@@ -65,6 +65,14 @@ import {
   buildingsOpacity,
   removeBuildings,
 } from './buildings';
+import { agencyFeatures, groupByAgency, type Agency } from './agencies';
+import {
+  AGENCIES_CLICK_LAYER,
+  AGENCIES_SOURCE,
+  AGENCIES_UNTIL_ZOOM,
+  agencyLayers,
+  STATIONS_FROM_ZOOM,
+} from './agency-layers';
 import { MapTip } from './map-tip';
 import type { MapView, Tilt } from './map-view';
 import {
@@ -90,6 +98,8 @@ const STOPS_SOURCE = 'station-stops';
 const CROWDED = 500;
 const STATION_ZOOM = 17;
 const FIT_MAX_ZOOM = 18.5;
+/** Near enough for an agency of one station, or of a few in one street. */
+const AGENCY_MAX_ZOOM = 14;
 /** Below this a node is too close to its neighbours to tell them apart. */
 const READABLE_ZOOM = 16;
 const FIT_DURATION_MS = 900;
@@ -119,7 +129,7 @@ const EMPTY: GeoJSON.FeatureCollection = {
 
 /** What a pointer is on. */
 type Hit =
-  | { type: 'station' | 'stop' | 'pathway'; id: string }
+  | { type: 'station' | 'stop' | 'pathway' | 'agency'; id: string }
   | { type: 'shape'; shape: StationShape };
 
 export interface StationMapOptions {
@@ -166,6 +176,12 @@ export class StationMap {
   /** What answers a pointer. */
   private readonly hitLayers: readonly string[];
   private stationData: GeoJSON.FeatureCollection = EMPTY;
+  private agencyData: GeoJSON.FeatureCollection = EMPTY;
+  private agencies: ReadonlyMap<string, Agency> = new Map();
+  /** The stations that no agency's dot stands for. */
+  private loose: readonly string[] = [];
+  /** Whether the agencies show in place of their stations. */
+  private far = false;
   private stopData: GeoJSON.FeatureCollection = EMPTY;
   private places = new Map<string, [number, number]>();
   private entry: StationEntry | null = null;
@@ -217,6 +233,7 @@ export class StationMap {
     this.hitLayers = [
       this.stops.clickLayer,
       PATHWAYS_CLICKAREA_LAYER,
+      AGENCIES_CLICK_LAYER,
       this.stations.clickLayer,
       ...SHAPE_HIT_LAYERS,
     ];
@@ -236,6 +253,11 @@ export class StationMap {
     onBasemapChanged(this.map, () => {
       this.addLayers();
       this.place.redraw();
+    });
+    this.map.on('zoom', () => {
+      if (this.isFar() !== this.far) {
+        this.showStations();
+      }
     });
     this.map.on('moveend', () => {
       const { lng, lat } = this.map.getCenter().wrap();
@@ -266,6 +288,12 @@ export class StationMap {
   setStations(stations: readonly StationEntry[]): void {
     this.stationData = stationFeatures(stations);
     this.source(STATIONS_SOURCE)?.setData(this.stationData);
+    const { agencies, loose } = groupByAgency(stations);
+    this.agencies = new Map(agencies.map((agency) => [agency.id, agency]));
+    this.loose = loose;
+    this.agencyData = agencyFeatures(agencies);
+    this.source(AGENCIES_SOURCE)?.setData(this.agencyData);
+    this.showStations();
   }
 
   /** Draws the station's insides, once they are here, and lights the focus. */
@@ -328,6 +356,26 @@ export class StationMap {
         ...tilt,
         duration: FIT_DURATION_MS,
       });
+    }
+  }
+
+  /**
+   * Moves to all stations of an agency. One too wide to show them all at once
+   * is shown around its dot, where there are stations for certain.
+   */
+  private fitAgency({ at, extent }: Agency): void {
+    const { map } = this;
+    const options = {
+      padding: this.padding(),
+      ...(this.turning ?? (this.buildings ? this.tilt() : null)),
+      duration: FIT_DURATION_MS,
+    };
+    const corners = fittableBounds(extent);
+    const all = corners && map.cameraForBounds(corners, options);
+    if (corners && (all?.zoom ?? 0) >= AGENCIES_UNTIL_ZOOM) {
+      map.fitBounds(corners, { ...options, maxZoom: AGENCY_MAX_ZOOM });
+    } else {
+      map.fitBounds([at, at], { ...options, maxZoom: AGENCIES_UNTIL_ZOOM });
     }
   }
 
@@ -429,6 +477,10 @@ export class StationMap {
         type: 'stop' as const,
         feature,
       })),
+      ...from(AGENCIES_CLICK_LAYER).map((feature) => ({
+        type: 'agency' as const,
+        feature,
+      })),
       ...from(this.stations.clickLayer).map((feature) => ({
         type: 'station' as const,
         feature,
@@ -525,6 +577,8 @@ export class StationMap {
     switch (hit?.type) {
       case 'station':
         return this.options.onStation(hit.id);
+      case 'agency':
+        return this.fitAgency(this.agencies.get(hit.id)!);
       case 'stop':
         return this.options.onStop(hit.id);
       case 'pathway':
@@ -673,12 +727,32 @@ export class StationMap {
     map.setLayoutProperty(icons, 'icon-ignore-placement', !litCrowded);
     this.stops.setFocused(node);
     this.stops.setSpotlight(lit?.nodes ?? null);
+    this.showStations();
+  }
+
+  private isFar(): boolean {
+    return this.map.getZoom() < STATIONS_FROM_ZOOM;
+  }
+
+  /**
+   * Shows the stations or their agencies. By the map's zoom and not in the
+   * layers, which go by that of a tile: on a tilted map or a globe there are
+   * tiles of several zooms side by side.
+   */
+  private showStations(): void {
+    this.far = this.isFar();
+    const { map, entry } = this;
+    const isDrawn = Boolean(entry && this.places.size);
     // The selected station is among its own stops.
-    this.stations.setFilter(
-      this.entry && this.places.size
-        ? ['!=', ['get', 'stop_id'], this.entry.id]
-        : null
-    );
+    const others = isDrawn ? ['!=', ['get', 'stop_id'], entry!.id] : null;
+    const kept = [...this.loose, ...(entry ? [entry.id] : [])];
+    const own = ['in', ['get', 'stop_id'], ['literal', kept]];
+    const filter = this.far ? (others ? ['all', own, others] : own) : others;
+    this.stations.setFilter(filter as FilterSpecification | null);
+    if (map.getLayer(AGENCIES_CLICK_LAYER)) {
+      const visibility = this.far ? 'visible' : 'none';
+      map.setLayoutProperty(AGENCIES_CLICK_LAYER, 'visibility', visibility);
+    }
   }
 
   /** Adds every source and layer; a basemap change drops them all. */
@@ -689,15 +763,19 @@ export class StationMap {
     }
     for (const [id, data] of [
       [STATIONS_SOURCE, this.stationData],
+      [AGENCIES_SOURCE, this.agencyData],
       [STOPS_SOURCE, this.stopData],
     ] as const) {
       map.addSource(id, { type: 'geojson', data, promoteId: 'stop_id' });
     }
     this.stations.addMarkers();
+    const agencies = agencyLayers(mapGround(map));
+    agencies.markers.forEach((layer) => map.addLayer(layer));
     addShapes(map, this.stations.bottomLayer, this.ground(), this.accent());
     setShapes(map, this.shapes);
     this.stops.addMarkers();
     this.stations.addLabels();
+    agencies.labels.forEach((layer) => map.addLayer(layer));
     this.stops.addLabels();
     this.internals.addLayers();
     this.showBuildings(this.buildings);

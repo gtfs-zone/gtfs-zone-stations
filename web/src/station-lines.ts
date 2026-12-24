@@ -32,7 +32,7 @@ type StopFeatures = GeoJSON.FeatureCollection<
   StopFeatureProperties
 >;
 
-function lineOf(line: StationLine): StopLine {
+export function lineOf(line: StationLine): StopLine {
   const color = isGtfsColor(line.color) ? `#${line.color}` : undefined;
   return stopLine({
     id: line.label,

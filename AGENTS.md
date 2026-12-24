@@ -85,6 +85,12 @@ code. They describe the design, part of which is not built.
   station the same marker. A line without a colour stays neutral, so do not use
   `routeColor`, which makes one up. The markers of both sets are added before the
   labels of either, or markers cover names.
+- Below zoom 7 one dot stands for all stations of an agency, which is their
+  feed: the index has no agency. `agencies.ts` groups them and picks the place
+  and the colours, `agency-layers.ts` holds the shared markers at one size.
+  `showStations` in `station-map.ts` swaps the two by the map's zoom, not a
+  tile's; the open station and those without a feed or position stay. A click
+  only moves the map: an agency is no focus and has no page.
 - A marker's click area is far larger than the marker: `pick` in
   `station-map.ts` lets a pathway or a shape go first where the pointer is off
   the marker itself.
