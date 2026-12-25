@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.1](https://github.com/gtfs-zone/gtfs-zone-stations/compare/v0.1.0...v0.1.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* **deps:** update gtfs-zone-web-common digest to 3afd040 ([1cbe6f4](https://github.com/gtfs-zone/gtfs-zone-stations/commit/1cbe6f46e4066dcb9b805b36982fe151d0d294ce))
+* **deps:** update gtfs-zone-web-common digest to 3afd040 ([2b8ed9f](https://github.com/gtfs-zone/gtfs-zone-stations/commit/2b8ed9f68896d34172af09a7e3592b6ac9e5d2a6))
+
 ## 0.1.0 (2026-12-24)
 
 
