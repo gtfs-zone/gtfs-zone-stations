@@ -158,6 +158,8 @@ def _harvest(task: Task) -> Entry:
             "levels": levels,
             "pathways": pathways,
         }
+        if feed.attribution_instructions:
+            bundle["attributionInstructions"] = feed.attribution_instructions
         if lines:
             bundle |= {"routes": lines.routes, "stopRoutes": lines.stop_routes}
         # The rows of a table all have the same columns, so one stands for all;

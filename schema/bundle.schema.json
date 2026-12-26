@@ -29,6 +29,11 @@
       "description": "The credit the source asks for, to be shown as is. Null when it gives none.",
       "type": ["string", "null"]
     },
+    "attributionInstructions": {
+      "description": "How the source wants to be credited, in its own words, as untrusted text. It can ask for more than attribution has, and is there without one too. Absent when the source gives none or the bundle is from before they were read.",
+      "type": "string",
+      "minLength": 1
+    },
     "counts": { "$ref": "#/$defs/counts" },
     "stops": {
       "description": "The station and every stop below it.",
