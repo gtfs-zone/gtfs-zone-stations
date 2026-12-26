@@ -16,9 +16,9 @@ permissions:
 
 jobs:
   node:
-    uses: gtfs-zone/.github/.github/workflows/vuln-scan.yml@b65ca78d33a2584dd97386193265ea241087a4dc # main
+    uses: gtfs-zone/.github/.github/workflows/vuln-scan.yml@b1725f94a057482004b7071815d1b0404829af07 # main
 
   python:
-    uses: gtfs-zone/.github/.github/workflows/vuln-scan.yml@b65ca78d33a2584dd97386193265ea241087a4dc # main
+    uses: gtfs-zone/.github/.github/workflows/vuln-scan.yml@b1725f94a057482004b7071815d1b0404829af07 # main
     with:
       lockfile: uv.lock
