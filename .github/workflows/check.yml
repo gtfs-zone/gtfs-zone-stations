@@ -15,11 +15,11 @@ permissions:
 
 jobs:
   check:
-    uses: gtfs-zone/.github/.github/workflows/python-check.yml@b65ca78d33a2584dd97386193265ea241087a4dc # main
+    uses: gtfs-zone/.github/.github/workflows/python-check.yml@b1725f94a057482004b7071815d1b0404829af07 # main
 
   commits:
     if: github.event_name == 'pull_request'
-    uses: gtfs-zone/.github/.github/workflows/commit-check.yml@b65ca78d33a2584dd97386193265ea241087a4dc # main
+    uses: gtfs-zone/.github/.github/workflows/commit-check.yml@b1725f94a057482004b7071815d1b0404829af07 # main
 
   agents:
-    uses: gtfs-zone/.github/.github/workflows/agents-check.yml@b65ca78d33a2584dd97386193265ea241087a4dc # main
+    uses: gtfs-zone/.github/.github/workflows/agents-check.yml@b1725f94a057482004b7071815d1b0404829af07 # main
