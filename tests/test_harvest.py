@@ -9,6 +9,7 @@ import obstore
 import pytest
 from gtfs_zone_feed_fetch.store import INDEX_KEY
 from obstore.store import LocalStore
+from test_catalog import SFMTA
 
 from gtfs_zone_stations.catalog import parse_feeds
 from gtfs_zone_stations.cli import main
@@ -91,7 +92,7 @@ def world(tmp_path):
 
 def test_every_feed_is_accounted_for(world):
     world.add("f-01", world.zip(), licenses=["https://example.org/terms"])
-    world.add("f-02", world.zip(note="2"), redistribution_allowed="no")
+    world.add("f-02", world.zip(note="2"), license={"redistributionAllowed": "no"})
     world.add("f-03")
     world.add("f-04", b"PK\x03\x04 not a zip")
     world.add("f-05", world.zip(name="agency.txt"))
@@ -128,6 +129,25 @@ def test_every_feed_is_accounted_for(world):
         }
 
 
+def test_a_real_license_reaches_the_bundle_and_the_index(world):
+    fields = {key: SFMTA[key] for key in ("name", "licenses", "license")}
+    world.add("f-01", world.zip(), **fields)
+    # Derived: no feed in the catalog has this value.
+    blocked = fields["license"] | {"redistributionAllowed": "no"}
+    world.add("f-02", world.zip(), **fields | {"license": blocked})
+    world.run()
+    bundle = json.loads((world.out / object_key("gtfs:f-01:a")).read_text())
+    validate("bundle", bundle)
+    assert bundle["license"]["flags"]["redistribution_allowed"] == "yes"
+    assert [bundle["attribution"]] == SFMTA["license"]["attributionTexts"]
+    index = json.loads((world.out / "index.json").read_text())
+    assert [one["license"] for one in index["stations"]] == [bundle["license"]] * 2
+    assert not (world.out / "gtfs/f-02").exists()
+    withheld = world.coverage()["f-02"]
+    assert withheld["reason"] == "redistribution_not_allowed"
+    assert withheld["stations"]["withheld"] == 3
+
+
 def test_rerun_writes_nothing(world):
     world.add("f-01", world.zip())
     world.run()
@@ -153,7 +173,7 @@ def test_bundles_are_deleted(world, change):
     world.add("f-02", world.zip())
     world.run()
     if change == "blocked":
-        world.add("f-01", license={"redistribution_allowed": "no"})
+        world.add("f-01", license={"redistributionAllowed": "no"})
     elif change == "departed":
         del world.catalog["f-01"]
     elif change == "no zip":
@@ -226,7 +246,9 @@ def test_catalog_that_cannot_be_right():
     with pytest.raises(ValueError, match="no schedule feed"):
         parse_feeds({"feeds": []})
     with pytest.raises(ValueError, match="redistribution_allowed"):
-        parse_feeds({"feeds": [entry("f-01", redistribution_allowed=False)]})
+        parse_feeds(
+            {"feeds": [entry("f-01", license={"redistributionAllowed": False})]}
+        )
 
 
 def test_cli_with_a_local_zip(world, tmp_path, capsys):
