@@ -4,20 +4,21 @@
  * without a color neutral.
  */
 
+import type {
+  StationBundle,
+  StationEntry,
+  StationLine,
+} from 'gtfs-zone-web-common/gtfs/station/station-catalog';
 import { STOP_KIND } from 'gtfs-zone-web-common/gtfs/stop-markers';
 import { expect, test } from 'vitest';
 import central from '../../fixtures/published/gtfs/f-0000000001/8cb6279a8e1b12a9677497cc5c71e903.json';
 import deep from '../../fixtures/published/gtfs/f-0000000001/74611c1d6455b534323a21f8133a6f43.json';
 import index from '../../fixtures/published/index.json';
-import type {
-  StationBundle,
-  StationEntry,
-  StationLine,
-} from './station-catalog';
 import {
   linesAtStop,
   linesOfStation,
   stationFeatures,
+  stationRing,
   stopFeatures,
 } from './station-lines';
 
@@ -48,21 +49,23 @@ test('a station looks the same from the index and from its bundle', () => {
   }
 });
 
-test('a platform has the lines that call there, an entrance none', () => {
+test('the station has a ring in every drawing, what is inside it none', () => {
   const [bundle] = bundles;
-  const all = properties(stopFeatures(bundle, here));
-  for (const stop of bundle.stops.slice(1)) {
-    const { ring, kind } = all.get(stop.stop_id)!.properties;
-    const colors = linesAtStop(bundle, stop.stop_id).flatMap(({ color }) =>
-      color ? [color.slice(1)] : []
-    );
-    expect(ring?.split('-') ?? []).toEqual(colors);
-    expect(kind).toBeGreaterThanOrEqual(STOP_KIND.platform);
+  const [station, ...inside] = stopFeatures(bundle, here).features;
+  expect(stationRing(bundle)).toEqual(
+    station.properties.ring!.split('-').map((color) => `#${color}`)
+  );
+  for (const { properties } of inside) {
+    expect(properties.kind).toBeGreaterThanOrEqual(STOP_KIND.platform);
+    expect(properties).not.toHaveProperty('ring');
   }
-  expect(all.get('central-1')!.properties).toMatchObject({
-    kind: STOP_KIND.platform,
-    ring: 'DA291C-008EAA',
-  });
+});
+
+test('a stop is listed with the lines that call there', () => {
+  const [bundle] = bundles;
+  const count = (stop_id: string) => linesAtStop(bundle, stop_id).length;
+  expect(count('central-1')).toBe(bundle.stopRoutes!['central-1'].length);
+  expect(count('nowhere')).toBe(0);
 });
 
 test('a stop without coordinates is marked, one without a place left out', () => {

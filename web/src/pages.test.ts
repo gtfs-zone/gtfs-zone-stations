@@ -9,9 +9,13 @@ import deep from '../../fixtures/published/gtfs/f-0000000001/74611c1d6455b534323
 import index from '../../fixtures/published/index.json';
 import shapesFile from '../../fixtures/published/osm-shapes/gtfs/f-0000000001/8cb6279a8e1b12a9677497cc5c71e903.json';
 import { moveShapes } from 'gtfs-zone-web-common/gtfs/station/floor-match';
+import type {
+  OsmShapes,
+  StationBundle,
+  StationEntry,
+} from 'gtfs-zone-web-common/gtfs/station/station-catalog';
 import { ACTIONS, stationPage, thingPage } from './pages';
 import type { PageState } from './page-state';
-import type { OsmShapes, StationBundle, StationEntry } from './station-catalog';
 import { publishedGraph, publishedShapes } from './published-station';
 
 const entry = index.stations.find(({ id }) => id === deep.id) as StationEntry;
@@ -111,6 +115,35 @@ test('a node row focuses its neighbour, and its buttons both rows of a pair', ()
   }
   expect(html).toContain('out: 45 s · 32 steps up · in: 30 s · 32 steps down');
   expect(html).not.toContain(' m ·');
+});
+
+test('a way with a row per direction switches between them, a single one not', () => {
+  const [one] = bundle.pathways;
+  const row = { ...one, pathway_mode: '1', is_bidirectional: '0' };
+  const there = { ...row, pathway_id: 'there' };
+  const back = {
+    ...row,
+    pathway_id: 'back',
+    from_stop_id: row.to_stop_id,
+    to_stop_id: row.from_stop_id,
+  };
+  const html = (pathways: (typeof one)[]) =>
+    markup(
+      thingPage(publishedGraph({ ...bundle, pathways }), href, {
+        type: 'pathway',
+        station,
+        pathway_id: 'there',
+      })
+    );
+  const opens = (pathway_id: string) =>
+    focusOf({ type: 'pathway', station, pathway_id });
+  const both = html([there, back]);
+  expect(both).toContain('Two-way, one row for each direction');
+  expect(both).toContain(opens('back'));
+  expect(both).not.toContain(opens('there'));
+  expect(html([there])).toContain('One-way');
+  expect(html([there])).not.toContain('aria-pressed');
+  expect(html([{ ...there, is_bidirectional: '1' }])).toContain('Two-way');
 });
 
 test('steps are up or down on the way the pathway is walked', () => {

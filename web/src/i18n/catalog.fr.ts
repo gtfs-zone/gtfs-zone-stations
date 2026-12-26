@@ -97,9 +97,6 @@ export const fr: Translation<typeof en> = {
   'pathway.openIn': 'Entrant',
   'pathway.from': 'De',
   'pathway.to': 'Vers',
-  'pathway.direction': 'Sens',
-  'pathway.oneWay': 'Sens unique',
-  'pathway.back': 'Le retour, publié sur sa propre ligne',
 
   'level.exits': 'Accès aux autres niveaux',
   'level.noExits': 'Aucun cheminement ne quitte ce niveau.',
@@ -107,8 +104,6 @@ export const fr: Translation<typeof en> = {
   'level.noNodes': "Aucun nœud n'est à ce niveau.",
   'level.exitEnds': '{here} vers {there}',
 
-  'view.label': 'Vue de la station',
-  'view.map': 'Carte',
   'buildings.toggle': 'Bâtiments en 3D (zoomer pour les voir)',
 
   'shapes.toggle': 'Formes OSM',

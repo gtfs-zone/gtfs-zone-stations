@@ -3,6 +3,11 @@
  * all, what it is next to; every row focuses what it names.
  */
 
+import type {
+  StationBundle,
+  StationEntry,
+  StationLicense,
+} from 'gtfs-zone-web-common/gtfs/station/station-catalog';
 import { hasValidCoords } from 'gtfs-zone-web-common/gtfs/stop-coords';
 import { formatNumber } from 'gtfs-zone-web-common/i18n/fmt';
 import type {
@@ -10,13 +15,18 @@ import type {
   TreeSection,
 } from 'gtfs-zone-web-common/gtfs/tree-page';
 import { listSection } from 'gtfs-zone-web-common/gtfs/tree-page';
+import { stopRowIcon } from 'gtfs-zone-web-common/gtfs/stop-mark';
+import { pathwayIcon } from 'gtfs-zone-web-common/marks/svg';
 import {
-  PATHWAY_CATEGORY_STYLES,
-  PATHWAY_MODE_STYLES,
-} from 'gtfs-zone-web-common/map/pathway-style';
-import { stopTypeLabel } from 'gtfs-zone-web-common/ui/breadcrumb-trail';
-import { renderOutlineIcon } from 'gtfs-zone-web-common/ui/navbar-action-list';
-import { stopMarker } from 'gtfs-zone-web-common/ui/search-controller';
+  directionArrow,
+  directionSwitch,
+  directionText,
+  pathwayDirection,
+} from 'gtfs-zone-web-common/gtfs/station/pathway-direction';
+import {
+  pageHeaderEyebrow,
+  stopTypeLabel,
+} from 'gtfs-zone-web-common/ui/breadcrumb-trail';
 import { escapeHtml } from 'gtfs-zone-web-common/util/escape-html';
 import {
   nodeCount,
@@ -49,6 +59,7 @@ import {
   stopsWithin,
 } from 'gtfs-zone-web-common/gtfs/station/shape-relations';
 import type { StopLine } from 'gtfs-zone-web-common/gtfs/stop-markers';
+import type { HoverRows } from 'gtfs-zone-web-common/gtfs/station/hover-rows';
 import type {
   GtfsRow,
   LevelRow,
@@ -62,7 +73,6 @@ import {
   parentOf,
   pathwayRow,
   type Connection,
-  type Direction,
   type LevelExit,
   type NodeLink,
 } from 'gtfs-zone-web-common/gtfs/station/station-graph';
@@ -79,12 +89,7 @@ import {
   stationName,
 } from './labels';
 import type { PublishedGraph, PublishedShapes } from './published-station';
-import { focusedShape, stopState, type PageState } from './page-state';
-import type {
-  StationBundle,
-  StationEntry,
-  StationLicense,
-} from './station-catalog';
+import { focusedShape, focusIn, stopState, type PageState } from './page-state';
 import { linesAtStop, linesOfStation } from './station-lines';
 import {
   levelFacts,
@@ -96,15 +101,14 @@ import {
   type StopKind,
 } from './station-facts';
 
+/** The rows and buttons that open a stop or a pathway, for the views to mark. */
+export const STATION_ROWS: HoverRows = {
+  rows: '[data-nav]',
+  objectOf: ({ dataset }) => focusIn(JSON.parse(dataset.nav!) as PageState),
+};
+
 /** The hash of a state, so that rows are real links. */
 type Href = (state: PageState) => string;
-
-const ARROWS: Record<Direction, string> = {
-  out: 'M4 12h16m-6-6 6 6-6 6',
-  in: 'M20 12H4m6-6-6 6 6 6',
-  both: 'M4 12h16M8 8l-4 4 4 4m8-8 4 4-4 4',
-  loop: 'M5 12a7 7 0 1 0 3-5.7M8 2v5h5',
-};
 
 // Building blocks
 
@@ -152,7 +156,7 @@ function renderRow(href: Href, row: Row): string {
   const main = 'flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5';
   return `<li class="flex items-center gap-1 rounded-lg transition-colors hover:bg-base-200"${title}>${
     row.state
-      ? `<a class="${main}" ${navAttributes(href, row.state)}>${body}</a>`
+      ? `<a class="${main} rounded-lg" ${navAttributes(href, row.state)}>${body}</a>`
       : `<span class="${main}">${body}</span>`
   }${row.end ? `<span class="flex shrink-0 gap-1 pr-2">${row.end}</span>` : ''}</li>`;
 }
@@ -237,17 +241,6 @@ const KIND_TITLES: Record<StopKind, string> = {
 
 // Rows of data
 
-function modeColor(mode = ''): string {
-  // The map draws a pathway of no known mode as a walkway.
-  const { category } =
-    PATHWAY_MODE_STYLES[Number(mode)] ?? PATHWAY_MODE_STYLES[1];
-  return PATHWAY_CATEGORY_STYLES[category].color;
-}
-
-function arrow(direction: Direction, mode?: string): string {
-  return `<span class="shrink-0" style="color:${modeColor(mode)}">${renderOutlineIcon(ARROWS[direction], 'size-4')}</span>`;
-}
-
 function stopSummary(graph: PublishedGraph, stop: StopRow): string {
   return join([
     stopType(stop),
@@ -259,7 +252,7 @@ function stopSummary(graph: PublishedGraph, stop: StopRow): string {
 function stopRow(graph: PublishedGraph, href: Href, stop: StopRow): string {
   return renderRow(href, {
     state: stopState(graph, stop),
-    lead: stopMarker(stop.location_type),
+    lead: stopRowIcon(stop),
     label: stopName(graph, stop),
     sublabel: stopSummary(graph, stop),
     more: lineBadges(linesAtStop(graph.bundle, stop.stop_id)),
@@ -348,7 +341,7 @@ function linkRow(
   const { row } = connection;
   return renderRow(href, {
     state: other && stopState(graph, other),
-    lead: arrow(direction, row.pathway_mode),
+    lead: pathwayIcon(row.pathway_mode),
     label: other ? stopName(graph, other) : otherId,
     sublabel: join([
       modeName(row.pathway_mode),
@@ -373,7 +366,7 @@ function exitRow(graph: PublishedGraph, href: Href, exit: LevelExit): string {
     state: level
       ? { type: 'level', station: graph.bundle.id, level_id: otherLevel }
       : null,
-    lead: arrow(direction, row.pathway_mode),
+    lead: pathwayIcon(row.pathway_mode),
     label: level ? levelName(level) : otherLevel || noLevelName(),
     sublabel: join([
       modeName(row.pathway_mode),
@@ -500,7 +493,7 @@ function modesSection(bundle: StationBundle): TreeSection {
   const modes = pathwaysByMode(bundle.pathways);
   const rows = modes.map(
     ([mode, count]) =>
-      `<li class="flex items-center gap-2 text-xs"><span class="h-1 w-4 shrink-0 rounded" style="background:${modeColor(mode)}"></span><span class="flex-1">${escapeHtml(modeName(mode))}</span><span class="tabular-nums">${formatNumber(count)}</span></li>`
+      `<li class="flex items-center gap-2 text-xs">${pathwayIcon(mode)}<span class="flex-1">${escapeHtml(modeName(mode))}</span><span class="tabular-nums">${formatNumber(count)}</span></li>`
   );
   return {
     title: t('kind.pathways'),
@@ -803,50 +796,45 @@ function nodePage(graph: PublishedGraph, href: Href, stop: StopRow): TreePage {
 function pathwayPage(
   graph: PublishedGraph,
   href: Href,
-  row: PathwayRow,
-  connection: Connection
+  row: PathwayRow
 ): TreePage {
-  const end = (id: string) => {
+  const direction = pathwayDirection(graph.rows.pathways, row);
+  const nameOf = (id: string) => {
     const stop = graph.stops.get(id);
-    return rowList([
-      stop
-        ? stopRow(graph, href, stop)
-        : renderRow(href, {
-            state: null,
-            label: id,
-            sublabel: t('stop.missing'),
-          }),
-    ]);
+    return stop ? stopName(graph, stop) : id;
   };
-  const other = row === connection.row ? connection.back : connection.row;
-  const twoWay = row.is_bidirectional === '1';
+  const ends = [row.from_stop_id, row.to_stop_id];
+  const isNamed = nameOf(ends[0]) !== nameOf(ends[1]);
+  const end = (label: string, id: string) => {
+    const stop = graph.stops.get(id);
+    const about = stop ? stopSummary(graph, stop) : t('stop.missing');
+    const body = `${pageHeaderEyebrow(label)}<span class="block leading-tight wrap-anywhere">${escapeHtml(nameOf(id))}</span><span class="block text-xs opacity-60">${escapeHtml(about)}</span>`;
+    return stop
+      ? `<a class="min-w-0 rounded-lg hover:underline" title="${escapeHtml(id)}" ${navAttributes(href, stopState(graph, stop))}>${body}</a>`
+      : `<span class="min-w-0">${body}</span>`;
+  };
+  const choices = direction.rows.map(({ pathway_id, to_stop_id }) => ({
+    pathway_id,
+    to: isNamed ? nameOf(to_stop_id) : to_stop_id,
+    attributes: `data-nav="${escapeHtml(
+      JSON.stringify({
+        type: 'pathway',
+        station: graph.bundle.id,
+        pathway_id,
+      } satisfies PageState)
+    )}"`,
+  }));
   return {
     eyebrow: t('crumb.pathway'),
     title: modeName(row.pathway_mode),
     id: row.pathway_id,
     sections: [
-      { title: t('pathway.from'), body: end(row.from_stop_id) },
-      { title: t('pathway.to'), body: end(row.to_stop_id) },
       {
-        title: t('pathway.direction'),
-        body: `<p class="text-xs">${escapeHtml(twoWay ? t('direction.both') : t('pathway.oneWay'))}</p>${
-          other
-            ? rowList([
-                renderRow(href, {
-                  state: other.pathway_id
-                    ? {
-                        type: 'pathway',
-                        station: graph.bundle.id,
-                        pathway_id: other.pathway_id,
-                      }
-                    : null,
-                  lead: arrow('in', other.pathway_mode),
-                  label: t('pathway.back'),
-                  sublabel: join([...measures(other, false), other.pathway_id]),
-                }),
-              ])
-            : ''
-        }`,
+        body: `<div class="space-y-2">
+          <div class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-2 text-sm">${end(t('pathway.from'), ends[0])}<span class="pt-5">${directionArrow(direction.isTwoWay)}</span>${end(t('pathway.to'), ends[1])}</div>
+          <p class="text-sm opacity-70">${escapeHtml(directionText(direction))}</p>
+          ${choices.length ? directionSwitch(choices, row.pathway_id) : ''}
+        </div>`,
       },
       { title: t('row.published'), body: publishedFields(row) },
     ],
@@ -1005,11 +993,8 @@ export function thingPage(
       return stop ? nodePage(graph, href, stop) : null;
     }
     case 'pathway': {
-      const connection = graph.pathways.get(state.pathway_id);
       const row = pathwayRow(graph, state.pathway_id);
-      return row && connection
-        ? pathwayPage(graph, href, row, connection)
-        : null;
+      return row && pathwayPage(graph, href, row);
     }
     case 'level':
       return graph.levels.has(state.level_id)

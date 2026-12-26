@@ -4,6 +4,7 @@
  * taken for one.
  */
 
+import type { StationEntry } from 'gtfs-zone-web-common/gtfs/station/station-catalog';
 import {
   STOP_KIND,
   StopMarkerKeys,
@@ -11,7 +12,6 @@ import {
   type StopLine,
 } from 'gtfs-zone-web-common/gtfs/stop-markers';
 import { fittablePoint, type BBox } from 'gtfs-zone-web-common/util/bbox';
-import type { StationEntry } from './station-catalog';
 import { lineOf } from './station-lines';
 
 type Position = [lon: number, lat: number];

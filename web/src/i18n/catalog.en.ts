@@ -65,9 +65,9 @@ export const en = {
   'station.noLicense': 'Unknown: the source states no license.',
   'station.download': 'Download JSON',
 
-  'direction.out': 'One way, out',
-  'direction.in': 'One way, in',
-  'direction.both': 'Both ways',
+  'direction.out': 'One-way, out',
+  'direction.in': 'One-way, in',
+  'direction.both': 'Two-way',
   'direction.loop': 'Back to itself',
 
   'measure.length': '{length} m',
@@ -94,9 +94,6 @@ export const en = {
   'pathway.openIn': 'In',
   'pathway.from': 'From',
   'pathway.to': 'To',
-  'pathway.direction': 'Direction',
-  'pathway.oneWay': 'One way',
-  'pathway.back': 'The way back, published as its own row',
 
   'level.exits': 'Ways to other levels',
   'level.noExits': 'No pathway leaves this level.',
@@ -104,8 +101,6 @@ export const en = {
   'level.noNodes': 'No node is on this level.',
   'level.exitEnds': '{here} to {there}',
 
-  'view.label': 'View of the station',
-  'view.map': 'Map',
   'buildings.toggle': '3D buildings (zoom in to see them)',
 
   'shapes.toggle': 'OSM shapes',

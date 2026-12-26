@@ -12,6 +12,8 @@ import {
   type StyleSpecification,
 } from '@maplibre/maplibre-gl-style-spec';
 import { expect, test } from 'vitest';
+import type { OsmShapes } from 'gtfs-zone-web-common/gtfs/station/station-catalog';
+import { FADED, type MapGround } from 'gtfs-zone-web-common/marks/tokens';
 import central from '../../fixtures/published/osm-shapes/gtfs/f-0000000001/8cb6279a8e1b12a9677497cc5c71e903.json';
 import { buildingsBefore } from './buildings';
 import {
@@ -20,13 +22,11 @@ import {
   shapeLayers,
   shapeOpacities,
   SHAPES_FILL_LAYER,
-  type Ground,
 } from './shapes-map';
-import type { OsmShapes } from './station-catalog';
 import { publishedShapes } from './published-station';
 
 const shapes = publishedShapes(central as unknown as OsmShapes);
-const grounds: Ground[] = ['light', 'dark', 'image'];
+const grounds: MapGround[] = ['light', 'dark', 'satellite'];
 
 test.each(grounds)('the layers are valid on %s ground', (ground) => {
   const names = shapeImages(ground).map(([name]) => name);
@@ -40,7 +40,7 @@ test.each(grounds)('the layers are valid on %s ground', (ground) => {
     };
     expect(validateStyleMin(style)).toEqual([]);
     const used = JSON.stringify(style.layers).match(
-      /osm-shapes-\w+-(light|dark|image)/g
+      /osm-shapes-\w+-(light|dark|satellite)/g
     )!;
     expect(new Set(used)).toEqual(new Set(names));
   }
@@ -91,15 +91,15 @@ test('a focused floor fades the shapes of other floors only', () => {
   expect(opacityAt(-1, [-2, -1])).toBe(full);
   expect(opacityAt(-1, [])).toBe(full);
   for (const others of [[1], [-1.5], [-11], [0, 2]]) {
-    expect(opacityAt(-1, others)).toBeLessThan(full / 4);
+    expect(opacityAt(-1, others)).toBeCloseTo(full * FADED);
   }
 });
 
 test('a focused shape fades every other, on any floor', () => {
   const full = opacityAt(null, [-1]);
   expect(opacityAt(null, [-1], 'way/1')).toBe(full);
-  expect(opacityAt(null, [-1], 'way/2')).toBeLessThan(full / 4);
-  expect(opacityAt(null, [], 'way/2')).toBeLessThan(full / 4);
+  expect(opacityAt(null, [-1], 'way/2')).toBeCloseTo(full * FADED);
+  expect(opacityAt(null, [], 'way/2')).toBeCloseTo(full * FADED);
 });
 
 test('no text of a tag reaches the map', () => {

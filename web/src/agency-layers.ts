@@ -7,9 +7,9 @@ import type { ExpressionSpecification, LayerSpecification } from 'maplibre-gl';
 import {
   stopLayerId,
   stopMarkerLayers,
-  type MapGround,
   type StopMarkerStacks,
 } from 'gtfs-zone-web-common/map/stop-marker-style';
+import type { MapGround } from 'gtfs-zone-web-common/marks/tokens';
 
 export const AGENCIES_SOURCE = 'agencies';
 const PREFIX = 'agencies';

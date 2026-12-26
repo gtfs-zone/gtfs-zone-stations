@@ -1,15 +1,15 @@
 /** Plain facts about published rows, for the panel. */
 
 import type {
+  StationBundle,
+  StationCounts,
+  StationEntry,
+} from 'gtfs-zone-web-common/gtfs/station/station-catalog';
+import type {
   GtfsRow,
   LevelRow,
   StopRow,
 } from 'gtfs-zone-web-common/gtfs/station/station-rows';
-import type {
-  StationBundle,
-  StationCounts,
-  StationEntry,
-} from './station-catalog';
 
 interface LevelFact {
   level: LevelRow;

@@ -9,9 +9,13 @@ import index from '../../fixtures/published/index.json';
 import central from '../../fixtures/published/gtfs/f-0000000001/8cb6279a8e1b12a9677497cc5c71e903.json';
 import shapesFile from '../../fixtures/published/osm-shapes/gtfs/f-0000000001/8cb6279a8e1b12a9677497cc5c71e903.json';
 import { floorsOn } from 'gtfs-zone-web-common/gtfs/station/floor-match';
+import type {
+  OsmShapes,
+  StationBundle,
+  StationEntry,
+} from 'gtfs-zone-web-common/gtfs/station/station-catalog';
 import { AppState } from './app-state';
 import type { PageState } from './page-state';
-import type { OsmShapes, StationBundle, StationEntry } from './station-catalog';
 
 /** As much of a window as the page state manager uses. */
 class FakeWindow extends EventTarget {

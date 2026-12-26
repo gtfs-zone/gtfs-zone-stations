@@ -1,10 +1,13 @@
 /** Stations are found by name and by stop_id, nodes only in their station. */
 
 import { expect, test } from 'vitest';
+import type {
+  StationBundle,
+  StationEntry,
+} from 'gtfs-zone-web-common/gtfs/station/station-catalog';
 import deep from '../../fixtures/published/gtfs/f-0000000001/74611c1d6455b534323a21f8133a6f43.json';
 import index from '../../fixtures/published/index.json';
 import { searchGroups, stationEntries } from './search-groups';
-import type { StationBundle, StationEntry } from './station-catalog';
 import { publishedGraph } from './published-station';
 
 const entries = stationEntries(index.stations as StationEntry[]);

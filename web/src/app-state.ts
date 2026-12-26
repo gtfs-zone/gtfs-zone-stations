@@ -5,6 +5,11 @@
  * in the hash.
  */
 
+import type {
+  OsmShapes,
+  StationBundle,
+  StationEntry,
+} from 'gtfs-zone-web-common/gtfs/station/station-catalog';
 import type { BreadcrumbItem } from 'gtfs-zone-web-common/ui/breadcrumb-trail';
 import {
   FocusController,
@@ -23,17 +28,18 @@ import {
 } from 'gtfs-zone-web-common/gtfs/station/floor-match';
 import { levelIndex } from 'gtfs-zone-web-common/gtfs/station/station-graph';
 import {
+  viewInParams,
+  type ViewKind,
+} from 'gtfs-zone-web-common/gtfs/station/station-views';
+import {
   floorsParam,
   readFloors,
-  readKind,
   readShapesShown,
   readView,
   viewParams,
   type MapView,
-  type ViewKind,
 } from './map-view';
 import { pageStateCodec, resolveState, type PageState } from './page-state';
-import type { OsmShapes, StationBundle, StationEntry } from './station-catalog';
 import {
   publishedGraph,
   publishedShapes,
@@ -80,7 +86,7 @@ const linkedParams = () => {
   const params = hashParams();
   return viewParams(
     readView(params),
-    readKind(params),
+    viewInParams(params),
     readShapesShown(params),
     readFloors(params)
   );
@@ -213,7 +219,9 @@ export class AppState extends FocusController<
 
   /** The drawing that shows the focus; home has the map only. */
   get kind(): ViewKind {
-    return this.focus.type === 'home' ? 'map' : readKind(this.shownParams());
+    return this.focus.type === 'home'
+      ? 'map'
+      : viewInParams(this.shownParams());
   }
 
   /** Changes the drawing and nothing else, as its own history entry. */

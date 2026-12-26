@@ -1,5 +1,6 @@
 /** Words for the dataset and the page, beside web-common's for what is in a station. */
 
+import type { StationEntry } from 'gtfs-zone-web-common/gtfs/station/station-catalog';
 import { formatNumber } from 'gtfs-zone-web-common/i18n/fmt';
 import { getLocale } from 'gtfs-zone-web-common/i18n/index';
 import {
@@ -23,7 +24,6 @@ import {
 import type { StationShape } from 'gtfs-zone-web-common/gtfs/station/station-shapes';
 import { t } from './i18n/messages';
 import type { PageState } from './page-state';
-import type { StationEntry } from './station-catalog';
 
 let regions: Intl.DisplayNames | undefined;
 

@@ -1,5 +1,10 @@
 /** A station of the dataset, with what web-common's rows and shapes leave out. */
 
+import type {
+  OsmShapes,
+  StationBundle,
+  StationLicense,
+} from 'gtfs-zone-web-common/gtfs/station/station-catalog';
 import {
   buildGraph,
   type StationGraph,
@@ -8,11 +13,6 @@ import {
   readShapes,
   type StationShapes,
 } from 'gtfs-zone-web-common/gtfs/station/station-shapes';
-import type {
-  OsmShapes,
-  StationBundle,
-  StationLicense,
-} from './station-catalog';
 
 export interface PublishedGraph extends StationGraph {
   bundle: StationBundle;

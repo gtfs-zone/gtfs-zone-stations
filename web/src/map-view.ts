@@ -8,6 +8,10 @@
  */
 
 import type { FloorChoices } from 'gtfs-zone-web-common/gtfs/station/floor-match';
+import {
+  withViewParam,
+  type ViewKind,
+} from 'gtfs-zone-web-common/gtfs/station/station-views';
 
 export interface MapView {
   zoom: number;
@@ -26,15 +30,6 @@ export interface Tilt {
 const MAX_PITCH = 60;
 
 const PARAM = 'map';
-const KIND_PARAM = 'view';
-
-export const VIEW_KINDS = ['map', 'layers', 'graph'] as const;
-export type ViewKind = (typeof VIEW_KINDS)[number];
-
-export function readKind(params: URLSearchParams): ViewKind {
-  const named = params.get(KIND_PARAM);
-  return VIEW_KINDS.find((kind) => kind === named) ?? 'map';
-}
 
 /** Reads the parameter; null when it is missing or not a place. */
 export function readView(params: URLSearchParams): MapView | null {
@@ -98,20 +93,18 @@ export function viewParams(
   shapesShown = true,
   floors: FloorChoices = new Map()
 ): Record<string, string> {
-  const params: Record<string, string> = {};
+  const place: Record<string, string> = {};
   if (view) {
     // Five decimals of a degree are about a metre.
     const { zoom, lat, lon, tilt } = view;
-    params[PARAM] = [
+    place[PARAM] = [
       zoom.toFixed(2),
       lat.toFixed(5),
       lon.toFixed(5),
       ...(tilt ? [tenths(tilt.bearing), tenths(tilt.pitch)] : []),
     ].join('/');
   }
-  if (kind !== 'map') {
-    params[KIND_PARAM] = kind;
-  }
+  const params = withViewParam(place, kind);
   if (!shapesShown) {
     params[SHAPES_PARAM] = SHAPES_OFF;
   }

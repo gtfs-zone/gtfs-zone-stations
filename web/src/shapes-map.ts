@@ -16,6 +16,7 @@ import {
   OSM_CREDIT,
   SHAPE_LOOKS,
   shapeColor,
+  shapeLineColor,
 } from 'gtfs-zone-web-common/gtfs/station/shape-look';
 import {
   SHAPE_KINDS,
@@ -23,6 +24,7 @@ import {
   type ShapeKind,
   type StationShapes,
 } from 'gtfs-zone-web-common/gtfs/station/station-shapes';
+import { FADED, type MapGround } from 'gtfs-zone-web-common/marks/tokens';
 import { buildingsBefore } from './buildings';
 
 export const SHAPES_SOURCE = 'osm-shapes';
@@ -55,11 +57,6 @@ const ACCENTS = [
 
 const FROM_ZOOM = 14;
 const MARKS_FROM_ZOOM = 16;
-/** What a shape on another floor than the focused one keeps of its opacity. */
-const FADED = 0.12;
-
-/** What the ground is like that the shapes lie on. */
-export type Ground = 'light' | 'dark' | 'image';
 
 const floorKey = (level: number) => `|${level}|`;
 
@@ -126,7 +123,6 @@ export function shapeOpacities(
     value: number | ExpressionSpecification,
   ]
 > {
-  const { line } = SHAPE_LOOKS.stairs;
   const onFloor = (opacity: number | ExpressionSpecification) =>
     unfaded(opacity, level, shape);
   return [
@@ -135,14 +131,10 @@ export function shapeOpacities(
       'fill-opacity',
       onFloor(byKind((kind) => SHAPE_LOOKS[kind].fill)),
     ],
-    [HATCH_LAYER, 'fill-opacity', onFloor(line)],
-    [
-      LINE_LAYER,
-      'line-opacity',
-      onFloor(byKind((kind) => SHAPE_LOOKS[kind].line)),
-    ],
-    [PATH_LAYER, 'line-opacity', onFloor(SHAPE_LOOKS.corridor.line)],
-    [STAIRS_LAYER, 'line-opacity', onFloor(line)],
+    [HATCH_LAYER, 'fill-opacity', onFloor(1)],
+    [LINE_LAYER, 'line-opacity', onFloor(1)],
+    [PATH_LAYER, 'line-opacity', onFloor(1)],
+    [STAIRS_LAYER, 'line-opacity', onFloor(1)],
     [MARK_LAYER, 'icon-opacity', onFloor(1)],
   ];
 }
@@ -162,16 +154,17 @@ const isForm = (form: ShapeForm) => ['==', ['get', 'form'], form];
 const isKind = (kind: ShapeKind) => ['==', ['get', 'kind'], kind];
 const all = (...tests: unknown[]) => ['all', ...tests] as FilterSpecification;
 
-const imageName = (what: string, ground: Ground) =>
+const imageName = (what: string, ground: MapGround) =>
   `osm-shapes-${what}-${ground}`;
 
 /** The lowest first. */
 export function shapeLayers(
-  ground: Ground,
+  ground: MapGround,
   level: number | null,
   accent: string
 ): LayerSpecification[] {
-  const color = byKind((kind) => shapeColor(kind, ground === 'image'));
+  const color = byKind((kind) => shapeColor(kind, ground === 'satellite'));
+  const lineColor = byKind((kind) => shapeLineColor(kind, ground));
   // Metres on the ground, so that a stair is as wide at every zoom.
   const stairWidth = [
     'interpolate',
@@ -211,7 +204,7 @@ export function shapeLayers(
         ),
       ] as unknown as FilterSpecification,
       paint: {
-        'line-color': color,
+        'line-color': lineColor,
         'line-width': byKind((kind) => SHAPE_LOOKS[kind].width),
       },
     },
@@ -221,7 +214,7 @@ export function shapeLayers(
       source: SHAPES_SOURCE,
       filter: all(isForm('line'), isKind('corridor')),
       paint: {
-        'line-color': color,
+        'line-color': lineColor,
         'line-width': SHAPE_LOOKS.corridor.width,
         'line-dasharray': CORRIDOR_DASH,
       },
@@ -232,7 +225,7 @@ export function shapeLayers(
       source: SHAPES_SOURCE,
       filter: all(isForm('line'), isKind('stairs')),
       paint: {
-        'line-color': color,
+        'line-color': lineColor,
         'line-width': stairWidth,
         // In widths of the line: treads across it.
         'line-dasharray': [0.18, 0.18],
@@ -341,11 +334,10 @@ function picture(size: number, colorAt: (x: number, y: number) => Rgba) {
 }
 
 /** The marks and the hatch, by the names the layers ask for. */
-export function shapeImages(ground: Ground): Array<[string, Picture]> {
-  const bright = ground === 'image';
+export function shapeImages(ground: MapGround): Array<[string, Picture]> {
   const [entrance, elevator, stairs] = (
     ['entrance', 'elevator', 'stairs'] as const
-  ).map((kind) => rgba(shapeColor(kind, bright)));
+  ).map((kind) => rgba(shapeLineColor(kind, ground)));
   const inside = rgba(ground === 'light' ? '#ffffff' : '#1d232a');
   const size = MARK_PX * PIXEL_RATIO;
   const square = (rim: Rgba, core: Rgba) =>
@@ -371,7 +363,7 @@ const layerIds = [
 export function addShapes(
   map: MapLibreMap,
   ownLayer: string,
-  ground: Ground,
+  ground: MapGround,
   accent: string
 ): void {
   if (map.getSource(SHAPES_SOURCE)) {

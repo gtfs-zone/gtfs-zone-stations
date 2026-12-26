@@ -1,9 +1,12 @@
 /** Facts are counts of the published rows. */
 
 import { expect, test } from 'vitest';
+import type {
+  StationBundle,
+  StationEntry,
+} from 'gtfs-zone-web-common/gtfs/station/station-catalog';
 import deep from '../../fixtures/published/gtfs/f-0000000001/74611c1d6455b534323a21f8133a6f43.json';
 import index from '../../fixtures/published/index.json';
-import type { StationBundle, StationEntry } from './station-catalog';
 import {
   levelFacts,
   pathwaysByMode,

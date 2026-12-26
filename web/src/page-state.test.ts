@@ -6,6 +6,10 @@
 import { expect, test } from 'vitest';
 import shapesFile from '../../fixtures/published/osm-shapes/gtfs/f-0000000001/8cb6279a8e1b12a9677497cc5c71e903.json';
 import deep from '../../fixtures/published/gtfs/f-0000000001/74611c1d6455b534323a21f8133a6f43.json';
+import type {
+  OsmShapes,
+  StationBundle,
+} from 'gtfs-zone-web-common/gtfs/station/station-catalog';
 import type { StationShapes } from 'gtfs-zone-web-common/gtfs/station/station-shapes';
 import {
   focusIn,
@@ -15,7 +19,6 @@ import {
   resolveState,
   type PageState,
 } from './page-state';
-import type { OsmShapes, StationBundle } from './station-catalog';
 import { publishedGraph, publishedShapes } from './published-station';
 
 const station = deep.id;
