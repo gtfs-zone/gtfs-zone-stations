@@ -12,8 +12,7 @@ FLAGS = {
     "useWithoutAttribution": "use_without_attribution",
     "shareAlikeOptional": "share_alike_optional",
 }
-# Every key feed-catalog's licenses.py can write. attributionInstructions is
-# known but not published.
+# Every key feed-catalog's licenses.py can write.
 LICENSE_KEYS = {*FLAGS, "spdxIds", "attributionTexts", "attributionInstructions"}
 
 
@@ -27,6 +26,7 @@ class CatalogFeed:
     # As in a bundle, but redistribution_allowed can be no.
     license: dict[str, Any]
     attribution: str | None
+    attribution_instructions: str | None
 
     @property
     def blocked(self) -> bool:
@@ -65,4 +65,6 @@ def _parse_feed(entry: dict[str, Any]) -> CatalogFeed:
         },
         # One per line: a bundle has one text, and a feed can list several.
         attribution="\n".join(license_.get("attributionTexts", [])) or None,
+        attribution_instructions="\n".join(license_.get("attributionInstructions", []))
+        or None,
     )
