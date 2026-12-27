@@ -38,6 +38,7 @@ import {
   buildStationInternals,
   PATHWAYS_CLICKAREA_LAYER,
   PATHWAYS_ICONS_LAYER,
+  PATHWAY_SPOTS_LAYER,
   STATION_STACKS_LAYER,
   StationInternalsLayers,
 } from 'gtfs-zone-web-common/map/station-internals';
@@ -233,6 +234,7 @@ export class StationMap {
     this.hitLayers = [
       this.stops.clickLayer,
       STATION_STACKS_LAYER,
+      PATHWAY_SPOTS_LAYER,
       PATHWAYS_ICONS_LAYER,
       PATHWAYS_CLICKAREA_LAYER,
       AGENCIES_CLICK_LAYER,
