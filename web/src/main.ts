@@ -79,7 +79,7 @@ import {
   stopState,
   type PageState,
 } from './page-state';
-import { stationRing } from './station-lines';
+import { stationLook } from './station-lines';
 import { StationMap } from './station-map';
 import { searchGroups, stationEntries } from './search-groups';
 
@@ -335,7 +335,7 @@ function showKind(): void {
       focus.type === 'home' ? null : (graph?.station.stop_id ?? focus.station),
     kind,
     rows: graph && graph.rows,
-    ring: graph ? stationRing(graph.bundle) : [],
+    ...(graph && stationLook(graph.bundle)),
     // Two feeds can have the same stop_id.
     key: graph?.bundle.id,
     focus: inFocus ?? { type: 'station' },

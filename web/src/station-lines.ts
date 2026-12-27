@@ -145,8 +145,13 @@ function markersOf({ stops, routes = [], stopRoutes = {} }: StationBundle) {
 }
 
 /** The colours around the station's marker, whose row is the first. */
-export const stationRing = (bundle: StationBundle): string[] =>
-  ringColors(markersOf(bundle)[0]);
+export function stationLook(bundle: StationBundle): {
+  ring: string[];
+  badges: string | undefined;
+} {
+  const [marker] = markersOf(bundle);
+  return { ring: ringColors(marker), badges: marker.badges };
+}
 
 /** The stops of an open station that `resolve` finds a place for. */
 export function stopFeatures(

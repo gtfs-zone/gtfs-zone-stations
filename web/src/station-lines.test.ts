@@ -18,7 +18,7 @@ import {
   linesAtStop,
   linesOfStation,
   stationFeatures,
-  stationRing,
+  stationLook,
   stopFeatures,
 } from './station-lines';
 
@@ -52,9 +52,10 @@ test('a station looks the same from the index and from its bundle', () => {
 test('the station has a ring in every drawing, what is inside it none', () => {
   const [bundle] = bundles;
   const [station, ...inside] = stopFeatures(bundle, here).features;
-  expect(stationRing(bundle)).toEqual(
-    station.properties.ring!.split('-').map((color) => `#${color}`)
-  );
+  expect(stationLook(bundle)).toEqual({
+    ring: station.properties.ring!.split('-').map((color) => `#${color}`),
+    badges: station.properties.badges,
+  });
   for (const { properties } of inside) {
     expect(properties.kind).toBeGreaterThanOrEqual(STOP_KIND.platform);
     expect(properties).not.toHaveProperty('ring');
