@@ -41,6 +41,9 @@ uv run stations osm-shapes --osm massachusetts-latest.osm.pbf
 This also writes `osm-shapes/index.json`, the list of stations that have shapes.
 `uv run stations osm-shapes-list` writes only that list, from the files there.
 
+The explorer does not read those files. It draws the shapes in `osm-cells/` of the
+same folder, whose files know of no station (ADR 0008).
+
 The explorer shows the stations of that folder, and the fixtures while it is empty. To
 build with a data folder included, and look at the result:
 

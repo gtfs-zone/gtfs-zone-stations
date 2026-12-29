@@ -123,6 +123,7 @@ export const en = {
   'shapes.nodesWithin': 'GTFS nodes within it',
   'shapes.levelNote':
     'The feed and OpenStreetMap number levels on their own. Which one belongs to which is a guess, unless it is set by hand on the level.',
+  'shapes.levelByRef': 'The number is that of the stop that its ref names.',
   'shapes.levelUnmatched': 'The feed has no level to match.',
   'floors.guess': 'guess',
   'floors.byHand': 'by hand',

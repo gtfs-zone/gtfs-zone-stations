@@ -4,12 +4,9 @@
  */
 
 import { expect, test } from 'vitest';
-import shapesFile from '../../fixtures/published/osm-shapes/gtfs/f-0000000001/8cb6279a8e1b12a9677497cc5c71e903.json';
+import central from '../../fixtures/published/gtfs/f-0000000001/8cb6279a8e1b12a9677497cc5c71e903.json';
 import deep from '../../fixtures/published/gtfs/f-0000000001/74611c1d6455b534323a21f8133a6f43.json';
-import type {
-  OsmShapes,
-  StationBundle,
-} from 'gtfs-zone-web-common/gtfs/station/station-catalog';
+import type { StationBundle } from 'gtfs-zone-web-common/gtfs/station/station-catalog';
 import type { StationShapes } from 'gtfs-zone-web-common/gtfs/station/station-shapes';
 import {
   focusIn,
@@ -19,6 +16,7 @@ import {
   resolveState,
   type PageState,
 } from './page-state';
+import { centralOsm } from './osm-fixture';
 import { publishedGraph, publishedShapes } from './published-station';
 
 const station = deep.id;
@@ -81,7 +79,10 @@ test.each<PageState>([
 });
 
 test('a shape is taken at its word until the shapes are known', () => {
-  const read = publishedShapes(shapesFile as unknown as OsmShapes);
+  const read = publishedShapes(
+    publishedGraph(central as unknown as StationBundle),
+    centralOsm
+  );
   const at = (shape_id: string, shapes?: StationShapes | null) =>
     resolveState(
       { type: 'shape', station, shape_id },

@@ -1,6 +1,8 @@
 // Mounts the shell markup; must stay the first import.
 import './shell';
 import 'maplibre-gl/dist/maplibre-gl.css';
+import { OsmCells } from 'gtfs-zone-web-common/gtfs/station/osm-cells';
+import { shapePlaces } from 'gtfs-zone-web-common/gtfs/station/osm-shapes';
 import {
   StationCatalog,
   type StationEntry,
@@ -79,6 +81,7 @@ import {
   stopState,
   type PageState,
 } from './page-state';
+import { shapesFile } from './published-station';
 import { stationLook } from './station-lines';
 import { StationMap } from './station-map';
 import { searchGroups, stationEntries } from './search-groups';
@@ -116,14 +119,14 @@ initFieldTooltipPortal();
 const theme = new ThemeController();
 theme.initialize();
 
-const catalog = new StationCatalog(
-  new URL(__DATA_URL__, document.baseURI).href
-);
+const dataUrl = new URL(__DATA_URL__, document.baseURI).href;
+const catalog = new StationCatalog(dataUrl);
+const cells = new OsmCells(dataUrl);
 let stations: ReadonlyMap<string, StationEntry> = new Map();
 
 const loader: StationLoader = {
   bundle: (entry, signal) => catalog.loadBundle(entry, signal),
-  shapes: (entry, signal) => catalog.loadShapes(entry, signal),
+  shapes: (graph, signal) => cells.load(shapePlaces(graph), signal),
 };
 const app = new AppState(loader, {
   onShapes: () => showKind(),
@@ -273,7 +276,11 @@ const panel = new TreePageHost<PageState>(byId('panel-content'), {
     if (action === ACTIONS.retry) {
       app.retry();
     } else if (action === ACTIONS.download) {
-      void download(arg === SHAPES_FILE);
+      if (arg === SHAPES_FILE) {
+        downloadShapes();
+      } else {
+        void downloadBundle();
+      }
     } else if (action === ACTIONS.floorsAuto) {
       app.resetFloors();
       showKind();
@@ -376,7 +383,7 @@ function pageOf(state: PageState): TreePage {
           : [];
   return stationPage(entry, catalog.bundleUrl(entry), graph, href, {
     notice,
-    shapes: shapes && { ...shapes, url: catalog.shapesUrl(entry) },
+    shapes,
   });
 }
 
@@ -404,27 +411,40 @@ function show(state: PageState): void {
   }
 }
 
-async function download(ofShapes: boolean): Promise<void> {
+function save(file: Blob, name: string): void {
+  const url = URL.createObjectURL(file);
+  const saved = document.createElement('a');
+  saved.href = url;
+  saved.download = name;
+  saved.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+async function downloadBundle(): Promise<void> {
   const entry = app.entry(app.focus);
   if (!entry) {
     return;
   }
   // Browsers ignore `download` on a link to another host.
   try {
-    const response = await fetch(
-      ofShapes ? catalog.shapesUrl(entry) : catalog.bundleUrl(entry)
-    );
+    const response = await fetch(catalog.bundleUrl(entry));
     if (!response.ok) {
       throw new Error(`HTTP ${response.status}`);
     }
-    const url = URL.createObjectURL(await response.blob());
-    const saved = document.createElement('a');
-    saved.href = url;
-    saved.download = (ofShapes ? `${SHAPES_FILE}-` : '') + downloadName(entry);
-    saved.click();
-    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    save(await response.blob(), downloadName(entry));
   } catch (error) {
     notify.error(t('load.downloadFailed', { reason: reasonOf(error) }));
+  }
+}
+
+function downloadShapes(): void {
+  const entry = app.entry(app.focus);
+  const shapes = app.shapes(app.focus);
+  if (entry && shapes) {
+    const file = new Blob([JSON.stringify(shapesFile(shapes))], {
+      type: 'application/geo+json',
+    });
+    save(file, `${SHAPES_FILE}-${downloadName(entry)}`);
   }
 }
 

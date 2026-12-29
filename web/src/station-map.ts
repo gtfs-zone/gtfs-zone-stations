@@ -7,7 +7,6 @@ import {
   setWorkerUrl,
   type FilterSpecification,
   type GeoJSONSource,
-  type LngLat,
   type MapGeoJSONFeature,
   type MapMouseEvent,
 } from 'maplibre-gl';
@@ -18,7 +17,6 @@ import { AutoZoom } from 'gtfs-zone-web-common/map/auto-zoom';
 import {
   BasemapControl,
   initialMapStyle,
-  mapAccent,
   mapGround,
   onBasemapChanged,
   type MapAppearance,
@@ -26,6 +24,11 @@ import {
 import { MAP_MAX_ZOOM } from 'gtfs-zone-web-common/map/basemap-styles';
 import { onMapClick } from 'gtfs-zone-web-common/map/click-away';
 import { fitPadding } from 'gtfs-zone-web-common/map/fit-padding';
+import {
+  OsmShapeLayers,
+  SHAPE_HIT_LAYERS,
+  SHAPES_FILL_LAYER,
+} from 'gtfs-zone-web-common/map/osm-shape-layers';
 import {
   SearchPlaceMarker,
   type PlacePayload,
@@ -51,7 +54,6 @@ import {
 } from 'gtfs-zone-web-common/util/bbox';
 import { clearThemeColorCache } from 'gtfs-zone-web-common/util/theme-color';
 import { shapeTip } from 'gtfs-zone-web-common/gtfs/station/station-labels';
-import { pickShape } from 'gtfs-zone-web-common/gtfs/station/shape-relations';
 import {
   linesOf,
   type StationShape,
@@ -66,6 +68,7 @@ import type { StationTarget } from 'gtfs-zone-web-common/gtfs/station/station-vi
 import {
   addBuildings,
   BUILDINGS_LAYER,
+  buildingsBefore,
   buildingsOpacity,
   removeBuildings,
 } from './buildings';
@@ -79,15 +82,6 @@ import {
 } from './agency-layers';
 import { MapTip } from './map-tip';
 import type { MapView, Tilt } from './map-view';
-import {
-  addShapes,
-  setShapes,
-  setShapesAccent,
-  setShapesFocus,
-  SHAPE_HIT_LAYERS,
-  SHAPES_FILL_LAYER,
-  SHAPES_SOURCE,
-} from './shapes-map';
 import type { PublishedGraph } from './published-station';
 import { stationFeatures, stopFeatures } from './station-lines';
 
@@ -165,6 +159,7 @@ export class StationMap {
 
   private readonly map: MapLibreMap;
   private readonly internals: StationInternalsLayers;
+  private readonly osm: OsmShapeLayers;
   private readonly place: SearchPlaceMarker;
   private ready = false;
   private readonly stations: StopMarkerLayers;
@@ -185,7 +180,6 @@ export class StationMap {
   private graph: PublishedGraph | null = null;
   private spotlight = NO_SPOTLIGHT;
   private shapes: StationShapes | null = null;
-  private hovered: string | null = null;
   private pointer: MapMouseEvent | null = null;
   private hoverFrame = 0;
   /** What `onHover` was last told. */
@@ -246,6 +240,10 @@ export class StationMap {
       pathwaysBefore: () => this.stops.bottomLayer,
       clickable: true,
       onTouched: (stop_ids) => this.stops.setSpotlight(stop_ids),
+    });
+    this.osm = new OsmShapeLayers(this.map, {
+      before: () =>
+        buildingsBefore(this.map.getStyle(), this.stations.bottomLayer),
     });
     this.place = new SearchPlaceMarker(this.map);
 
@@ -320,8 +318,8 @@ export class StationMap {
   setShapes(shapes: StationShapes | null): void {
     if (shapes !== this.shapes) {
       this.shapes = shapes;
-      this.hoverShape(null);
-      setShapes(this.map, shapes);
+      this.osm.setShapes(shapes);
+      this.tip.hide();
     }
   }
 
@@ -426,7 +424,7 @@ export class StationMap {
   refreshTheme(): void {
     clearThemeColorCache();
     if (this.ready) {
-      setShapesAccent(this.map, mapAccent(this.map));
+      this.osm.refreshTheme();
       this.stations.refreshTheme();
       this.stops.refreshTheme();
     }
@@ -493,26 +491,13 @@ export class StationMap {
     if (nearest && nearest.away <= ON_MARKER_PX) {
       return nearest;
     }
-    const shape = this.shapeAt(features, lngLat);
+    const shape = this.osm.shapeAt(features, lngLat);
     if (shape) {
       return { type: 'shape', shape };
     }
     return inside.targets.length
       ? { type: 'inside', targets: inside.targets }
       : (nearest ?? null);
-  }
-
-  private shapeAt(
-    features: readonly MapGeoJSONFeature[],
-    { lng, lat }: LngLat
-  ): StationShape | null {
-    const ids = new Set(
-      features
-        .filter(({ source }) => source === SHAPES_SOURCE)
-        .map(({ properties }) => properties.id)
-    );
-    const near = this.shapes?.shapes.filter(({ id }) => ids.has(id)) ?? [];
-    return pickShape(near, { lon: lng, lat }, this.level);
   }
 
   private listenToHover(): void {
@@ -586,25 +571,11 @@ export class StationMap {
   }
 
   private hoverShape(shape: StationShape | null, at = { x: 0, y: 0 }): void {
-    const id = shape?.id ?? null;
-    if (id !== this.hovered) {
-      this.markShape(this.hovered, { hovered: false });
-      this.hovered = id;
-      this.markShape(id, { hovered: true });
-    }
+    this.osm.setHovered(shape?.id ?? null);
     if (shape) {
       this.tip.show(shapeTip(shape).join('\n'), at);
     } else {
       this.tip.hide();
-    }
-  }
-
-  private markShape(
-    id: string | null,
-    state: { hovered: boolean } | { focused: boolean }
-  ): void {
-    if (id !== null && this.map.getSource(SHAPES_SOURCE)) {
-      this.map.setFeatureState({ source: SHAPES_SOURCE, id }, state);
     }
   }
 
@@ -700,10 +671,7 @@ export class StationMap {
         buildingsOpacity(this.entry !== null)
       );
     }
-    map.removeFeatureState({ source: SHAPES_SOURCE });
-    this.markShape(shape, { focused: true });
-    this.markShape(this.hovered, { hovered: true });
-    setShapesFocus(map, this.level, shape);
+    this.osm.setFocus(this.level, shape);
     this.showStations();
   }
 
@@ -748,8 +716,7 @@ export class StationMap {
     this.stations.addMarkers();
     const agencies = agencyLayers(mapGround(map));
     agencies.markers.forEach((layer) => map.addLayer(layer));
-    addShapes(map, this.stations.bottomLayer, mapGround(map), mapAccent(map));
-    setShapes(map, this.shapes);
+    this.osm.addLayers();
     this.stops.addMarkers();
     this.stations.addLabels();
     agencies.labels.forEach((layer) => map.addLayer(layer));

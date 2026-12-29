@@ -127,6 +127,8 @@ export const de: Translation<typeof en> = {
   'shapes.nodesWithin': 'GTFS-Knoten darin',
   'shapes.levelNote':
     'Feed und OpenStreetMap nummerieren ihre Ebenen selbst. Welche zu welcher gehört, ist geschätzt, sofern es nicht an der Ebene von Hand gesetzt ist.',
+  'shapes.levelByRef':
+    'Die Nummer ist die der Haltestelle, die sein ref nennt.',
   'shapes.levelUnmatched': 'Der Feed hat keine passende Ebene.',
   'floors.guess': 'geschätzt',
   'floors.byHand': 'von Hand',

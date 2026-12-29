@@ -71,8 +71,8 @@ code. They describe the design, part of which is not built.
   OSM's floors and shapes to them is in web-common, `gtfs/station/`: its README
   has the rules (Station diagram), and a change to them goes there. The app has
   the bundle, the focus, the URL, the panel and the map. `published-station.ts`
-  adds to web-common's graph and shapes what only the dataset has: the bundle and
-  the license.
+  adds to web-common's graph and shapes what the page also shows: the bundle, and the
+  license of the shapes.
 - web-common names what is in focus as a `StationFocus`; `focusIn` and `stateOf`
   in `page-state.ts` turn a page state into one and back, and nothing else does.
 - `web/src/pages.ts` renders the panel per focus: relations first, values as
@@ -113,11 +113,14 @@ code. They describe the design, part of which is not built.
 - The data client is web-common's `gtfs/station/station-catalog.ts`, which other
   apps use too. It has the types of the published files and the `schemaVersion`
   it accepts, so a change to `schema/` may need a change there first.
+- OSM shapes come from `osm-cells/` in the data folder (ADR 0008), loaded by
+  web-common's `OsmCells` from the positions of the rows alone (OSM shapes in its
+  README); the files of ADR 0006 are not read any more.
 - `AppState` loads the OSM shapes after the bundle and a failure is only logged,
   unless the focus is a shape (`type=shape&shape=way%2F123`): that waits for them
   and falls back to the station. Their tags go to the panel and the tips, never
-  into the map's features. `shapes-map.ts` has the map layers, under the
-  station's. `shapes=off` in the URL hides them, but for a focused one; its
+  into the map's features. The map layers are web-common's `OsmShapeLayers`, under
+  the station's. `shapes=off` in the URL hides them, but for a focused one; its
   absence means shown.
 - `AppState.shapes` hands out the shapes already moved to the feed's levels
   (ADR 0006), with the map as `floors`, so compare `levels` with `level_index` and

@@ -5,8 +5,8 @@
  * in the hash.
  */
 
+import type { OsmFeatures } from 'gtfs-zone-web-common/gtfs/station/osm-cells';
 import type {
-  OsmShapes,
   StationBundle,
   StationEntry,
 } from 'gtfs-zone-web-common/gtfs/station/station-catalog';
@@ -62,11 +62,8 @@ export interface AppStateHooks extends FocusHooks<PageState> {
 
 export interface StationLoader {
   bundle: LoadBundle;
-  /** Null when there are none. */
-  shapes: (
-    entry: StationEntry,
-    signal: AbortSignal
-  ) => Promise<OsmShapes | null>;
+  /** Everything OpenStreetMap has around the station, and more. */
+  shapes: (graph: PublishedGraph, signal: AbortSignal) => Promise<OsmFeatures>;
 }
 
 type LoadBundle = (
@@ -381,7 +378,7 @@ export class AppState extends FocusController<
       (bundle) => {
         const graph = publishedGraph(bundle);
         finish({ status: 'loaded', graph });
-        void this.loadShapes(entry, graph, abort.signal);
+        void this.loadShapes(graph, abort.signal);
       },
       (error: unknown) => {
         if (!abort.signal.aborted) {
@@ -395,7 +392,6 @@ export class AppState extends FocusController<
 
   /** The station is complete without them, so a failure is only logged. */
   private async loadShapes(
-    entry: StationEntry,
     graph: PublishedGraph,
     signal: AbortSignal
   ): Promise<void> {
@@ -403,9 +399,8 @@ export class AppState extends FocusController<
     let guess: ReadonlyMap<number, number> = new Map();
     let failed = false;
     try {
-      const file = await this.loader.shapes(entry, signal);
-      shapes = file && publishedShapes(file);
-      guess = shapes ? guessFloors(graph, shapes.shapes) : guess;
+      shapes = publishedShapes(graph, await this.loader.shapes(graph, signal));
+      guess = guessFloors(graph, shapes.shapes);
     } catch (error) {
       if (!signal.aborted) {
         console.warn('[stations] OSM shapes failed:', error);

@@ -650,8 +650,7 @@ function shapesSection(
 
 interface StationExtras {
   notice?: TreeSection[];
-  /** With the address of their file. */
-  shapes?: (PublishedShapes & { url: string }) | null;
+  shapes?: PublishedShapes | null;
 }
 
 /** `graph` is null while the bundle is not here; `notice` then says why. */
@@ -664,7 +663,7 @@ export function stationPage(
 ): TreePage {
   const { counts } = entry;
   const shapesDownload = shapes
-    ? `<a class="btn btn-sm" data-action="${ACTIONS.download}" data-arg="${SHAPES_FILE}" href="${escapeHtml(shapes.url)}">${escapeHtml(t('shapes.download', { license: shapes.license.spdxIds.join(', ') }))}</a>`
+    ? `<button type="button" class="btn btn-sm" data-action="${ACTIONS.download}" data-arg="${SHAPES_FILE}">${escapeHtml(t('shapes.download', { license: shapes.license.spdxIds.join(', ') }))}</button>`
     : '';
   const download = `<a class="btn btn-sm" data-action="${ACTIONS.download}" href="${escapeHtml(bundleUrl)}">${escapeHtml(t('station.download'))}</a>`;
   const page: TreePage = {
@@ -841,6 +840,48 @@ function pathwayPage(
   };
 }
 
+/** The feed's levels that a shape is on, and why. */
+function shapeLevelsBody(
+  graph: PublishedGraph,
+  href: Href,
+  shape: StationShape,
+  floors: FloorMap
+): string {
+  const station = graph.bundle.id;
+  const rowOf = (level: LevelRow, sublabel = '') =>
+    renderRow(href, {
+      state: { type: 'level', station, level_id: level.level_id },
+      label: levelName(level),
+      sublabel,
+      title: level.level_id,
+    });
+  if (shape.stopLevels) {
+    const named = shape.stopLevels.flatMap((index) =>
+      levelsNumbered(graph, index).map((level) => rowOf(level))
+    );
+    return (
+      rowList(named) + muted(`${t('shapes.levelByRef')} ${shapeLevels(shape)}.`)
+    );
+  }
+  const levels = [...shape.osmLevels]
+    .sort((a, b) => b - a)
+    .flatMap((index) => {
+      const label = floorText(floors, [index]);
+      const { to = index } = floors.get(index) ?? {};
+      const same = to === null ? [] : levelsNumbered(graph, to);
+      return same.length
+        ? same.map((level) => rowOf(level, label))
+        : renderRow(href, {
+            state: null,
+            label,
+            sublabel: t('shapes.levelUnmatched'),
+          });
+    });
+  return levels.length
+    ? rowList(levels) + muted(t('shapes.levelNote'))
+    : muted(shapeLevels(shape));
+}
+
 function shapePage(
   graph: PublishedGraph,
   href: Href,
@@ -848,27 +889,6 @@ function shapePage(
   shapes: PublishedShapes
 ): TreePage {
   const station = graph.bundle.id;
-  const levels = [...shape.osmLevels]
-    .sort((a, b) => b - a)
-    .flatMap((index) => {
-      const label = floorText(shapes.floors, [index]);
-      const { to = index } = shapes.floors.get(index) ?? {};
-      const same = to === null ? [] : levelsNumbered(graph, to);
-      return same.length
-        ? same.map((level) =>
-            renderRow(href, {
-              state: { type: 'level', station, level_id: level.level_id },
-              label: levelName(level),
-              sublabel: label,
-              title: level.level_id,
-            })
-          )
-        : renderRow(href, {
-            state: null,
-            label,
-            sublabel: t('shapes.levelUnmatched'),
-          });
-    });
   const stops = stopsWithin(graph, shape);
   const touching = shapesTouching(shape, shapes.shapes);
   return {
@@ -878,9 +898,7 @@ function shapePage(
     sections: [
       {
         title: t('crumb.level'),
-        body: levels.length
-          ? rowList(levels) + muted(t('shapes.levelNote'))
-          : muted(shapeLevels(shape)),
+        body: shapeLevelsBody(graph, href, shape, shapes.floors),
       },
       listSection(
         t('shapes.nodesWithin'),
