@@ -14,11 +14,35 @@ from gtfs_zone_stations.osm_shapes import Place
 
 REGIONS_URL = "https://download.geofabrik.de/index-v1.json"
 
+# The extracts the OSM cells are cut from (ADR 0008), by their id in REGIONS_URL. They
+# are the smallest ones around the stations of the MBTA, VBB and Santiago feeds. Name
+# no region that has smaller ones, such as a continent: name those that are needed.
+CELL_REGIONS = (
+    "berlin",
+    "brandenburg",
+    "chile",
+    "lubuskie",
+    "sachsen",
+    "sachsen-anhalt",
+    "us/massachusetts",
+    "us/rhode-island",
+)
+
 
 @dataclass(frozen=True)
 class Region:
     id: str
     url: str
+
+
+def extracts(index: dict[str, Any]) -> dict[str, Region]:
+    """Every region that has an extract, by its id."""
+    listed = [feature["properties"] for feature in index["features"]]
+    return {
+        region["id"]: Region(region["id"], url)
+        for region in listed
+        if (url := region["urls"].get("pbf"))
+    }
 
 
 def places_by_region(

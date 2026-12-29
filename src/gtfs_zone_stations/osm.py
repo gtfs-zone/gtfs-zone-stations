@@ -8,7 +8,7 @@ a node.
 
 import logging
 import math
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -83,6 +83,9 @@ _PATHS = frozenset({"footway", "path", "pedestrian"})
 _ENTRANCES = frozenset({"subway_entrance", "train_station_entrance"})
 _INDOOR_AREAS = frozenset({"room", "area", "corridor", "level"})
 
+# West, south, east, north.
+type Box = tuple[float, float, float, float]
+
 
 @dataclass(frozen=True)
 class Shape:
@@ -145,36 +148,74 @@ def _is_area(tags: Mapping[str, str]) -> bool:
 
 def read_shapes(path: Path, places: Iterable[tuple[float, float]]) -> list[Shape]:
     """The shapes near the places, given as longitude and latitude."""
-    cells = _cells(places)
+    return read_near(
+        path, (place * 2 for place in places), READ_METRES, TAGS.__contains__
+    )
+
+
+def read_near(
+    path: Path,
+    boxes: Iterable[Box],
+    metres: int,
+    keep: Callable[[str], bool] = lambda _: True,
+) -> list[Shape]:
+    """The shapes with a node within the metres of a box, and some that are further
+    away, with the tags whose key is to be kept."""
+    cells = _cells(boxes, metres)
     with TemporaryDirectory(prefix="osm-shapes-") as folder:
         wanted, complete = (
             Path(folder) / "wanted.osm.pbf",
             Path(folder) / "near.osm.pbf",
         )
         _write_wanted(path, cells, wanted, Path(folder) / "nodes")
-        # Apart from the step above, because osmium's record of ids takes up to
-        # 1.6 GB for each step when the ids are spread out.
-        with osmium.BackReferenceWriter(complete, path) as writer:
-            for element in osmium.FileProcessor(wanted):
-                writer.add(element)
-        return list(_shapes(complete))
+        _add_references(path, wanted, complete)
+        return list(_shapes(complete, keep))
 
 
-def _cells(places: Iterable[tuple[float, float]]) -> Any:  # noqa: ANN401
-    """The sorted keys of the cells within READ_METRES of a place."""
+def read_tagged(path: Path, *tags: tuple[str, str]) -> list[Shape]:
+    """All shapes of the file that have one of the tags, given as key and value."""
+    with TemporaryDirectory(prefix="osm-shapes-") as folder:
+        tagged, complete = (
+            Path(folder) / "tagged.osm.pbf",
+            Path(folder) / "complete.osm.pbf",
+        )
+        with osmium.SimpleWriter(tagged) as writer:
+            for element in osmium.FileProcessor(path).with_filter(
+                osmium.filter.TagFilter(*tags)
+            ):
+                if (
+                    not element.is_relation()
+                    or element.tags.get("type") == "multipolygon"
+                ):
+                    writer.add(element)
+        _add_references(path, tagged, complete)
+        return list(_shapes(complete, lambda _: True))
+
+
+def _add_references(source: Path, elements: Path, target: Path) -> None:
+    """Copy the elements with the nodes and ways they need. Apart from the step that
+    finds the elements, because osmium's record of ids takes up to 1.6 GB for each
+    step when the ids are spread out."""
+    with osmium.BackReferenceWriter(target, source) as writer:
+        for element in osmium.FileProcessor(elements):
+            writer.add(element)
+
+
+def _cells(boxes: Iterable[Box], metres: int) -> Any:  # noqa: ANN401
+    """The sorted keys of the cells within the metres of a box."""
     cells = set()
-    for lon, lat in places:
-        south_north = READ_METRES / METRES_PER_DEGREE
-        west_east = south_north / max(math.cos(math.radians(lat)), 0.01)
-        for x in _span(lon, west_east):
-            cells.update(x * _CELL_ROWS + y for y in _span(lat, south_north))
+    for west, south, east, north in boxes:
+        south_north = metres / METRES_PER_DEGREE
+        west_east = south_north / max(math.cos(math.radians(max(-south, north))), 0.01)
+        for x in _span(west, east, west_east):
+            cells.update(x * _CELL_ROWS + y for y in _span(south, north, south_north))
     return np.array(sorted(cells), dtype=np.int64)
 
 
-def _span(centre: float, margin: float) -> range:
+def _span(low: float, high: float, margin: float) -> range:
     first, last = (
-        math.floor((centre + side) * _UNITS_PER_DEGREE / _CELL_UNITS)
-        for side in (-margin, margin)
+        math.floor(side * _UNITS_PER_DEGREE / _CELL_UNITS)
+        for side in (low - margin, high + margin)
     )
     return range(first, last + 1)
 
@@ -221,7 +262,7 @@ def _nodes_in(source: Path, cells: Any, stored: Path) -> osmium.IdTracker:  # no
     return near
 
 
-def _shapes(path: Path) -> Iterable[Shape]:
+def _shapes(path: Path, keep: Callable[[str], bool]) -> Iterable[Shape]:
     for element in osmium.FileProcessor(path).with_areas():
         if element.is_relation() or (element.is_area() and element.from_way()):
             continue
@@ -235,7 +276,7 @@ def _shapes(path: Path) -> Iterable[Shape]:
         if geometry is None:
             log.warning("%s: incomplete or broken geometry, left out", id_)
             continue
-        tags = {tag.k: tag.v for tag in element.tags if tag.k in TAGS}
+        tags = {tag.k: tag.v for tag in element.tags if keep(tag.k)}
         yield Shape(id_, tags, geometry)
 
 

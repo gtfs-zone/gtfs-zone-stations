@@ -1,5 +1,6 @@
 """Dagster entrypoint: the stations of every feed after each feed-catalog
-`published_artifacts` materialization, and the OSM shapes there once a month."""
+`published_artifacts` materialization, and once a month the OSM shapes there and the
+OSM shapes in cells, which need no feed."""
 
 import os
 from importlib.metadata import version
@@ -24,7 +25,11 @@ from dagster import (
 from gtfs_zone_stations.catalog import FEEDS_URL, parse_feeds
 from gtfs_zone_stations.pipeline.bucket import store_from_env
 from gtfs_zone_stations.pipeline.heartbeat import push_heartbeat
-from gtfs_zone_stations.pipeline.jobs import publish_shapes, publish_stations
+from gtfs_zone_stations.pipeline.jobs import (
+    publish_cells,
+    publish_shapes,
+    publish_stations,
+)
 from gtfs_zone_stations.zips import store_from_env as zips_from_env
 from gtfs_zone_stations.zips import stored_zips
 
@@ -70,6 +75,17 @@ def osm_shapes(context: AssetExecutionContext) -> MaterializeResult:
     return MaterializeResult(metadata=counts)
 
 
+@asset
+def osm_cells(context: AssetExecutionContext) -> MaterializeResult:
+    """Publish the OSM shapes near transit in cells, from Geofabrik extracts."""
+    with _client() as client:
+        counts = publish_cells(store_from_env(), client, _work())
+    context.log.info("cells: %s", counts)
+    if counts["failed"]:
+        raise RuntimeError(f"regions that failed: {', '.join(counts['failed'])}")
+    return MaterializeResult(metadata=counts)
+
+
 # The Dagster instance runs one `gtfs.zone/memory: heavy` run at a time, so these
 # never overlap a run of crimes or timetable-sites on the node.
 HEAVY = {"gtfs.zone/memory": "heavy"}
@@ -78,6 +94,7 @@ gtfs_stations_job = define_asset_job(
     "gtfs_stations_job", selection=[gtfs_stations], tags=HEAVY
 )
 osm_shapes_job = define_asset_job("osm_shapes_job", selection=[osm_shapes], tags=HEAVY)
+osm_cells_job = define_asset_job("osm_cells_job", selection=[osm_cells], tags=HEAVY)
 
 # Requests a harvest after each new published_artifacts materialization.
 after_catalog = AutomationConditionSensorDefinition(
@@ -95,9 +112,16 @@ monthly_osm_shapes = ScheduleDefinition(
     default_status=DefaultScheduleStatus.RUNNING,
 )
 
+monthly_osm_cells = ScheduleDefinition(
+    name="monthly_osm_cells",
+    job=osm_cells_job,
+    cron_schedule="0 22 9 * *",
+    default_status=DefaultScheduleStatus.RUNNING,
+)
+
 defs = Definitions(
-    assets=[gtfs_stations, osm_shapes],
-    jobs=[gtfs_stations_job, osm_shapes_job],
-    schedules=[monthly_osm_shapes],
+    assets=[gtfs_stations, osm_shapes, osm_cells],
+    jobs=[gtfs_stations_job, osm_shapes_job, osm_cells_job],
+    schedules=[monthly_osm_shapes, monthly_osm_cells],
     sensors=[after_catalog],
 )
