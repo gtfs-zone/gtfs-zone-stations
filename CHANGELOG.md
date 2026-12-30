@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.3.0](https://github.com/gtfs-zone/gtfs-zone-stations/compare/v0.2.0...v0.3.0) (2026-12-30)
+
+
+### New Features
+
+* show stations with the editor's views and OSM shapes from grid cells ([8bb91ec](https://github.com/gtfs-zone/gtfs-zone-stations/commit/8bb91ec2f2dad2bd6ab62ed7dc5ecbb9ba46e92b))
+
+
+### Bug Fixes
+
+* **deps:** update gtfs-zone-web-common to v15.0.0 ([b92fa3a](https://github.com/gtfs-zone/gtfs-zone-stations/commit/b92fa3a4c679a58cc34f2ec8fe8064830ca36383))
+
+
+### Chores
+
+* merge main into feat/shared-station-view ([cfcb11e](https://github.com/gtfs-zone/gtfs-zone-stations/commit/cfcb11ebf98c95d1531063f58106ee9e23f4b783))
+
 ## [0.2.0](https://github.com/gtfs-zone/gtfs-zone-stations/compare/v0.1.0...v0.2.0) (2026-12-30)
 
 
