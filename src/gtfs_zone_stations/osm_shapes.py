@@ -162,11 +162,11 @@ def _file(id_: str, shapes: list[Shape]) -> dict[str, Any]:
         "id": id_,
         "license": LICENSE,
         "attribution": ATTRIBUTION,
-        "features": [_feature(shape) for shape in sorted(shapes, key=_order)],
+        "features": [_feature(shape) for shape in sorted(shapes, key=element_order)],
     }
 
 
-def _order(shape: Shape) -> tuple[int, int]:
+def element_order(shape: Shape) -> tuple[int, int]:
     element, _, number = shape.id.partition("/")
     return _ELEMENT_ORDER.index(element), int(number)
 
