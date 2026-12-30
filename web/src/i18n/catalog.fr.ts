@@ -97,9 +97,6 @@ export const fr: Translation<typeof en> = {
   'pathway.openIn': 'Entrant',
   'pathway.from': 'De',
   'pathway.to': 'Vers',
-  'pathway.direction': 'Sens',
-  'pathway.oneWay': 'Sens unique',
-  'pathway.back': 'Le retour, publié sur sa propre ligne',
 
   'level.exits': 'Accès aux autres niveaux',
   'level.noExits': 'Aucun cheminement ne quitte ce niveau.',
@@ -107,8 +104,6 @@ export const fr: Translation<typeof en> = {
   'level.noNodes': "Aucun nœud n'est à ce niveau.",
   'level.exitEnds': '{here} vers {there}',
 
-  'view.label': 'Vue de la station',
-  'view.map': 'Carte',
   'buildings.toggle': 'Bâtiments en 3D (zoomer pour les voir)',
 
   'shapes.toggle': 'Formes OSM',
@@ -132,6 +127,7 @@ export const fr: Translation<typeof en> = {
   'shapes.nodesWithin': "Nœuds GTFS à l'intérieur",
   'shapes.levelNote':
     'Le flux et OpenStreetMap numérotent leurs niveaux chacun à sa façon. La correspondance est estimée, sauf si elle est choisie à la main sur le niveau.',
+  'shapes.levelByRef': "Le numéro est celui de l'arrêt que nomme son ref.",
   'shapes.levelUnmatched': "Le flux n'a pas de niveau correspondant.",
   'floors.guess': 'estimé',
   'floors.byHand': 'à la main',

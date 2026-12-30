@@ -1,9 +1,11 @@
 /** What the search box finds: the nodes of the focused station, then stations. */
 
-import {
-  stopMarker,
-  type SearchEntry,
-  type SearchGroup,
+import type { StationEntry } from 'gtfs-zone-web-common/gtfs/station/station-catalog';
+import { stopRowIcon } from 'gtfs-zone-web-common/gtfs/stop-mark';
+import { stopIcon } from 'gtfs-zone-web-common/marks/svg';
+import type {
+  SearchEntry,
+  SearchGroup,
 } from 'gtfs-zone-web-common/ui/search-controller';
 import {
   stopLevel,
@@ -13,7 +15,6 @@ import {
 import { t } from './i18n/messages';
 import { sourceName, stationName } from './labels';
 import { stopState, type PageState } from './page-state';
-import type { StationEntry } from './station-catalog';
 import type { PublishedGraph } from './published-station';
 
 /** Lower case without accents, so that "sud" finds "Süd". */
@@ -34,9 +35,10 @@ function haystack(...parts: Array<string | null | undefined>): string {
 export function stationEntries(
   stations: Iterable<StationEntry>
 ): SearchEntry<PageState>[] {
+  const icon = stopIcon(1);
   return Array.from(stations, (entry) => ({
     payload: { type: 'station', station: entry.id },
-    icon: stopMarker(1),
+    icon,
     primary: stationName(entry),
     secondary: sourceName(entry),
     // A bundle id ends with the station's stop_id.
@@ -49,7 +51,7 @@ function nodeEntries(graph: PublishedGraph): SearchEntry<PageState>[] {
     .filter((stop) => stop !== graph.station)
     .map((stop) => ({
       payload: stopState(graph, stop),
-      icon: stopMarker(stop.location_type),
+      icon: stopRowIcon(stop),
       primary: stopName(graph, stop),
       secondary: [stopType(stop), stopLevel(graph, stop)]
         .filter(Boolean)

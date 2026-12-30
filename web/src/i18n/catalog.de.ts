@@ -97,9 +97,6 @@ export const de: Translation<typeof en> = {
   'pathway.openIn': 'Herein',
   'pathway.from': 'Von',
   'pathway.to': 'Nach',
-  'pathway.direction': 'Richtung',
-  'pathway.oneWay': 'Eine Richtung',
-  'pathway.back': 'Der Rückweg, als eigene Zeile veröffentlicht',
 
   'level.exits': 'Wege zu anderen Ebenen',
   'level.noExits': 'Kein Weg verlässt diese Ebene.',
@@ -107,8 +104,6 @@ export const de: Translation<typeof en> = {
   'level.noNodes': 'Kein Knoten liegt auf dieser Ebene.',
   'level.exitEnds': '{here} nach {there}',
 
-  'view.label': 'Ansicht der Station',
-  'view.map': 'Karte',
   'buildings.toggle': 'Gebäude in 3D (zum Ansehen hineinzoomen)',
 
   'shapes.toggle': 'OSM-Formen',
@@ -132,6 +127,8 @@ export const de: Translation<typeof en> = {
   'shapes.nodesWithin': 'GTFS-Knoten darin',
   'shapes.levelNote':
     'Feed und OpenStreetMap nummerieren ihre Ebenen selbst. Welche zu welcher gehört, ist geschätzt, sofern es nicht an der Ebene von Hand gesetzt ist.',
+  'shapes.levelByRef':
+    'Die Nummer ist die der Haltestelle, die sein ref nennt.',
   'shapes.levelUnmatched': 'Der Feed hat keine passende Ebene.',
   'floors.guess': 'geschätzt',
   'floors.byHand': 'von Hand',

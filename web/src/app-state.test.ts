@@ -7,11 +7,15 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import deep from '../../fixtures/published/gtfs/f-0000000001/74611c1d6455b534323a21f8133a6f43.json';
 import index from '../../fixtures/published/index.json';
 import central from '../../fixtures/published/gtfs/f-0000000001/8cb6279a8e1b12a9677497cc5c71e903.json';
-import shapesFile from '../../fixtures/published/osm-shapes/gtfs/f-0000000001/8cb6279a8e1b12a9677497cc5c71e903.json';
 import { floorsOn } from 'gtfs-zone-web-common/gtfs/station/floor-match';
+import type { OsmFeatures } from 'gtfs-zone-web-common/gtfs/station/osm-cells';
+import type {
+  StationBundle,
+  StationEntry,
+} from 'gtfs-zone-web-common/gtfs/station/station-catalog';
 import { AppState } from './app-state';
+import { centralOsm } from './osm-fixture';
 import type { PageState } from './page-state';
-import type { OsmShapes, StationBundle, StationEntry } from './station-catalog';
 
 /** As much of a window as the page state manager uses. */
 class FakeWindow extends EventTarget {
@@ -60,13 +64,24 @@ beforeEach(() => {
 });
 
 const bundle = async () => deep as unknown as StationBundle;
-const noShapes = async (): Promise<OsmShapes | null> => null;
-const someShapes = async () => shapesFile as unknown as OsmShapes;
+/** The platforms of the two stations, central-1 and deep-red, are this far apart. */
+const moveToDeep = (_: string, value: unknown) =>
+  Array.isArray(value) && typeof value[0] === 'number'
+    ? [value[0] - 0.006, value[1] - 0.003]
+    : value;
+const deepOsm: OsmFeatures = JSON.parse(JSON.stringify(centralOsm), moveToDeep);
+const someShapes = async () => deepOsm;
+const noShapes = async (): Promise<OsmFeatures> => ({
+  ...deepOsm,
+  features: [],
+});
+/** Around another station, in the same cell. */
+const farShapes = async () => centralOsm;
 
 function open(
   hash: string,
   load: () => Promise<StationBundle> = bundle,
-  shapes: () => Promise<OsmShapes | null> = noShapes
+  shapes: () => Promise<OsmFeatures> = noShapes
 ) {
   page.open(hash);
   const app = new AppState(
@@ -259,12 +274,13 @@ test('shapes are asked for after the station is shown, and once', async () => {
 
 test('a station without shapes, or whose shapes fail, is as it was', async () => {
   const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-  const broken = async () => ({}) as OsmShapes;
+  const broken = async () => ({}) as OsmFeatures;
   const failing = async () => {
     throw new Error('HTTP 503');
   };
   for (const [shapes, warnings] of [
     [noShapes, 0],
+    [farShapes, 0],
     [failing, 1],
     [broken, 2],
   ] as const) {
@@ -278,7 +294,7 @@ test('a station without shapes, or whose shapes fail, is as it was', async () =>
 });
 
 test('a link to a shape waits for the shapes, then shows it', async () => {
-  let arrive = (_: OsmShapes) => {};
+  let arrive = (_: OsmFeatures) => {};
   const hash = linkTo({ type: 'shape', station, shape: 'relation/201' });
   expect(hash).toContain('shape=relation%2F201');
   const app = open(
@@ -290,7 +306,7 @@ test('a link to a shape waits for the shapes, then shows it', async () => {
   expect(app.focus).toEqual(platform);
   expect(app.shapes(app.focus)).toBeUndefined();
   const before = shown.length;
-  arrive(shapesFile as unknown as OsmShapes);
+  arrive(deepOsm);
   await settled();
   expect(app.focus).toEqual(platform);
   expect(shown).toHaveLength(before + 1);

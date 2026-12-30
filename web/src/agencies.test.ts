@@ -10,6 +10,10 @@ import {
   type LayerSpecification,
   type StyleSpecification,
 } from '@maplibre/maplibre-gl-style-spec';
+import type {
+  StationEntry,
+  StationLine,
+} from 'gtfs-zone-web-common/gtfs/station/station-catalog';
 import { STOP_KIND } from 'gtfs-zone-web-common/gtfs/stop-markers';
 import { expect, test } from 'vitest';
 import index from '../../fixtures/published/index.json';
@@ -21,7 +25,6 @@ import {
   agencyLayers,
   STATIONS_FROM_ZOOM,
 } from './agency-layers';
-import type { StationEntry, StationLine } from './station-catalog';
 
 const published = index.stations as StationEntry[];
 

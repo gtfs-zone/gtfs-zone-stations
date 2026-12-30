@@ -5,6 +5,11 @@
  * in the hash.
  */
 
+import type { OsmFeatures } from 'gtfs-zone-web-common/gtfs/station/osm-cells';
+import type {
+  StationBundle,
+  StationEntry,
+} from 'gtfs-zone-web-common/gtfs/station/station-catalog';
 import type { BreadcrumbItem } from 'gtfs-zone-web-common/ui/breadcrumb-trail';
 import {
   FocusController,
@@ -23,17 +28,18 @@ import {
 } from 'gtfs-zone-web-common/gtfs/station/floor-match';
 import { levelIndex } from 'gtfs-zone-web-common/gtfs/station/station-graph';
 import {
+  viewInParams,
+  type ViewKind,
+} from 'gtfs-zone-web-common/gtfs/station/station-views';
+import {
   floorsParam,
   readFloors,
-  readKind,
   readShapesShown,
   readView,
   viewParams,
   type MapView,
-  type ViewKind,
 } from './map-view';
 import { pageStateCodec, resolveState, type PageState } from './page-state';
-import type { OsmShapes, StationBundle, StationEntry } from './station-catalog';
 import {
   publishedGraph,
   publishedShapes,
@@ -56,11 +62,8 @@ export interface AppStateHooks extends FocusHooks<PageState> {
 
 export interface StationLoader {
   bundle: LoadBundle;
-  /** Null when there are none. */
-  shapes: (
-    entry: StationEntry,
-    signal: AbortSignal
-  ) => Promise<OsmShapes | null>;
+  /** Everything OpenStreetMap has around the station, and more. */
+  shapes: (graph: PublishedGraph, signal: AbortSignal) => Promise<OsmFeatures>;
 }
 
 type LoadBundle = (
@@ -80,7 +83,7 @@ const linkedParams = () => {
   const params = hashParams();
   return viewParams(
     readView(params),
-    readKind(params),
+    viewInParams(params),
     readShapesShown(params),
     readFloors(params)
   );
@@ -213,7 +216,9 @@ export class AppState extends FocusController<
 
   /** The drawing that shows the focus; home has the map only. */
   get kind(): ViewKind {
-    return this.focus.type === 'home' ? 'map' : readKind(this.shownParams());
+    return this.focus.type === 'home'
+      ? 'map'
+      : viewInParams(this.shownParams());
   }
 
   /** Changes the drawing and nothing else, as its own history entry. */
@@ -373,7 +378,7 @@ export class AppState extends FocusController<
       (bundle) => {
         const graph = publishedGraph(bundle);
         finish({ status: 'loaded', graph });
-        void this.loadShapes(entry, graph, abort.signal);
+        void this.loadShapes(graph, abort.signal);
       },
       (error: unknown) => {
         if (!abort.signal.aborted) {
@@ -387,7 +392,6 @@ export class AppState extends FocusController<
 
   /** The station is complete without them, so a failure is only logged. */
   private async loadShapes(
-    entry: StationEntry,
     graph: PublishedGraph,
     signal: AbortSignal
   ): Promise<void> {
@@ -395,9 +399,8 @@ export class AppState extends FocusController<
     let guess: ReadonlyMap<number, number> = new Map();
     let failed = false;
     try {
-      const file = await this.loader.shapes(entry, signal);
-      shapes = file && publishedShapes(file);
-      guess = shapes ? guessFloors(graph, shapes.shapes) : guess;
+      shapes = publishedShapes(graph, await this.loader.shapes(graph, signal));
+      guess = guessFloors(graph, shapes.shapes);
     } catch (error) {
       if (!signal.aborted) {
         console.warn('[stations] OSM shapes failed:', error);

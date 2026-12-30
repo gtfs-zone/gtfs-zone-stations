@@ -7,12 +7,19 @@ import { expect, test } from 'vitest';
 import centralFile from '../../fixtures/published/gtfs/f-0000000001/8cb6279a8e1b12a9677497cc5c71e903.json';
 import deep from '../../fixtures/published/gtfs/f-0000000001/74611c1d6455b534323a21f8133a6f43.json';
 import index from '../../fixtures/published/index.json';
-import shapesFile from '../../fixtures/published/osm-shapes/gtfs/f-0000000001/8cb6279a8e1b12a9677497cc5c71e903.json';
 import { moveShapes } from 'gtfs-zone-web-common/gtfs/station/floor-match';
-import { ACTIONS, stationPage, thingPage } from './pages';
+import type {
+  StationBundle,
+  StationEntry,
+} from 'gtfs-zone-web-common/gtfs/station/station-catalog';
+import { centralOsm } from './osm-fixture';
+import { ACTIONS, SHAPES_FILE, stationPage, thingPage } from './pages';
 import type { PageState } from './page-state';
-import type { OsmShapes, StationBundle, StationEntry } from './station-catalog';
-import { publishedGraph, publishedShapes } from './published-station';
+import {
+  publishedGraph,
+  publishedShapes,
+  shapesFile,
+} from './published-station';
 
 const entry = index.stations.find(({ id }) => id === deep.id) as StationEntry;
 const bundle = deep as unknown as StationBundle;
@@ -113,6 +120,35 @@ test('a node row focuses its neighbour, and its buttons both rows of a pair', ()
   expect(html).not.toContain(' m ·');
 });
 
+test('a way with a row per direction switches between them, a single one not', () => {
+  const [one] = bundle.pathways;
+  const row = { ...one, pathway_mode: '1', is_bidirectional: '0' };
+  const there = { ...row, pathway_id: 'there' };
+  const back = {
+    ...row,
+    pathway_id: 'back',
+    from_stop_id: row.to_stop_id,
+    to_stop_id: row.from_stop_id,
+  };
+  const html = (pathways: (typeof one)[]) =>
+    markup(
+      thingPage(publishedGraph({ ...bundle, pathways }), href, {
+        type: 'pathway',
+        station,
+        pathway_id: 'there',
+      })
+    );
+  const opens = (pathway_id: string) =>
+    focusOf({ type: 'pathway', station, pathway_id });
+  const both = html([there, back]);
+  expect(both).toContain('Two-way, one row for each direction');
+  expect(both).toContain(opens('back'));
+  expect(both).not.toContain(opens('there'));
+  expect(html([there])).toContain('One-way');
+  expect(html([there])).not.toContain('aria-pressed');
+  expect(html([{ ...there, is_bidirectional: '1' }])).toContain('Two-way');
+});
+
 test('steps are up or down on the way the pathway is walked', () => {
   const row = {
     pathway_id: 'p',
@@ -148,11 +184,10 @@ test('a pathway shows its published values and leaves empty ones out', () => {
 });
 
 test('shapes come with their license, their credit and a download', () => {
-  const read = publishedShapes(shapesFile as unknown as OsmShapes);
-  const shapes = { ...read, url: 'osm-shapes/x.json' };
+  const shapes = publishedShapes(central, mapped);
   const graph = publishedGraph(bundle);
   const html = markup(stationPage(entry, 'x.json', graph, href, { shapes }));
-  expect(html).toContain('href="osm-shapes/x.json"');
+  expect(html).toContain(`data-arg="${SHAPES_FILE}"`);
   expect(html).toContain(
     'href="https://opendatacommons.org/licenses/odbl/1-0/"'
   );
@@ -160,6 +195,16 @@ test('shapes come with their license, their credit and a download', () => {
   expect(html).toContain('https://www.openstreetmap.org/copyright');
   const without = markup(stationPage(entry, 'x.json', graph, href));
   expect(without).not.toMatch(/ODbL|openstreetmap/i);
+  const file = shapesFile(shapes);
+  expect(file.license.spdxIds).toEqual(['ODbL-1.0']);
+  expect(file.attribution).toContain('OpenStreetMap');
+  const ids = file.features.map(({ id }) => id);
+  expect(ids.sort()).toEqual(shapes.shapes.map(({ id }) => id).sort());
+  for (const { id, properties } of file.features) {
+    expect(properties).toEqual(
+      mapped.features.find((each) => each.id === id)?.properties
+    );
+  }
 });
 
 test('a station and its platforms list their lines, neutral without a color', () => {
@@ -183,14 +228,14 @@ test('a station and its platforms list their lines, neutral without a color', ()
 });
 
 const central = publishedGraph(centralFile as unknown as StationBundle);
-const mapped = shapesFile as unknown as OsmShapes;
+const mapped = centralOsm;
 
 test('a shape links the levels with its number and the nodes within it', () => {
   const page = thingPage(
     central,
     href,
     { type: 'shape', station: central.bundle.id, shape_id: 'relation/201' },
-    publishedShapes(mapped)
+    publishedShapes(central, mapped)
   );
   const html = markup(page);
   expect(page?.title).toBe('Platform 1');
@@ -207,7 +252,7 @@ test('a shape links the levels with its number and the nodes within it', () => {
 
 test('a station lists all its shapes, a level those with its number', () => {
   const station = central.bundle.id;
-  const shapes = { ...publishedShapes(mapped), url: 'x.json' };
+  const shapes = publishedShapes(central, mapped);
   const count = (html: string) => html.match(/title="(way|node|rel)/g)?.length;
   expect(
     count(markup(stationPage(entry, 'x.json', central, href, { shapes })))
@@ -223,7 +268,7 @@ test('a station lists all its shapes, a level those with its number', () => {
 
 test('a moved floor links its level, while OSM keeps its own number', () => {
   const station = central.bundle.id;
-  const published = publishedShapes(mapped);
+  const published = publishedShapes(central, mapped);
   const shape: PageState = { type: 'shape', station, shape_id: 'relation/201' };
   const { osmLevels } = published.shapes.find(
     ({ id }) => id === shape.shape_id
@@ -255,8 +300,35 @@ test('a moved floor links its level, while OSM keeps its own number', () => {
   }
 });
 
+test('a platform that names a stop links the level of that stop, and says why', () => {
+  const station = central.bundle.id;
+  const id = 'relation/201';
+  const page = (tags: Record<string, string>) => {
+    const features = mapped.features
+      .filter((each) => each.id === id)
+      .map((each) => ({ ...each, properties: tags }));
+    const shapes = publishedShapes(central, { ...mapped, features });
+    const moved = moveShapes(shapes, new Map([[0, { to: 0, chosen: false }]]));
+    return markup(
+      thingPage(central, href, { type: 'shape', station, shape_id: id }, moved)
+    );
+  };
+  const platform = { railway: 'platform', ref: 'central-1' };
+  const unnumbered = page(platform);
+  expect(unnumbered).toContain('central-platforms');
+  expect(unnumbered).toContain(
+    'The number is that of the stop that its ref names.'
+  );
+  expect(unnumbered).toContain('No level in OpenStreetMap');
+  expect(unnumbered).toContain('title="central-1"');
+  const numbered = page({ ...platform, level: '0' });
+  expect(numbered).toContain('central-platforms');
+  expect(numbered).not.toContain('central-street');
+  expect(numbered).toContain('OSM level 0');
+});
+
 test('each level says which OSM floor is on it, and how that came', () => {
-  const published = publishedShapes(mapped);
+  const published = publishedShapes(central, mapped);
   const [first, second] = central.bundle.levels.map(({ level_index }) =>
     Number(level_index)
   );
@@ -264,7 +336,7 @@ test('each level says which OSM floor is on it, and how that came', () => {
     const floors = new Map(
       landings.map(([floor, to, chosen]) => [floor, { to, chosen }])
     );
-    const shapes = { ...moveShapes(published, floors), url: 'x' };
+    const shapes = moveShapes(published, floors);
     return markup(stationPage(entry, 'x', central, href, { shapes }));
   };
   const selected = (html: string) =>
@@ -293,13 +365,13 @@ test('each level says which OSM floor is on it, and how that came', () => {
 
 test('the tags of a shape stay text', () => {
   const [feature] = mapped.features;
-  const shapes = publishedShapes({
+  const shapes = publishedShapes(central, {
     ...mapped,
     features: [
       {
         ...feature,
         id: `way/1${hostile}`,
-        properties: { levels: [], tags: { name: hostile, ref: hostile } },
+        properties: { ...feature.properties, name: hostile, ref: hostile },
       },
     ],
   });

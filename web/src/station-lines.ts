@@ -7,10 +7,17 @@ import {
   isGtfsColor,
   routeTextColor,
 } from 'gtfs-zone-web-common/gtfs/route-colors';
+import type {
+  RouteRow,
+  StationBundle,
+  StationEntry,
+  StationLine,
+} from 'gtfs-zone-web-common/gtfs/station/station-catalog';
+import type { StopRow } from 'gtfs-zone-web-common/gtfs/station/station-rows';
 import { hasValidCoords } from 'gtfs-zone-web-common/gtfs/stop-coords';
 import {
   compareStopLines,
-  STOP_KIND,
+  ringColors,
   stopLine,
   StopMarkerKeys,
   stopMarkers,
@@ -18,12 +25,6 @@ import {
   type StopFeatureProperties,
   type StopLine,
 } from 'gtfs-zone-web-common/gtfs/stop-markers';
-import type {
-  RouteRow,
-  StationBundle,
-  StationEntry,
-  StationLine,
-} from './station-catalog';
 
 type Position = [lon: number, lat: number];
 
@@ -126,49 +127,58 @@ export function stationFeatures(
   };
 }
 
-/** The stops of an open station that `resolve` finds a place for. */
-export function stopFeatures(
-  { stops, routes = [], stopRoutes = {} }: StationBundle,
-  resolve: (stopId: string) => Position | null | undefined
-): StopFeatures {
-  const lines = routes.map(
-    (route) => [route.route_id, lineOfRoute(route)] as const
-  );
-  const calls = new Map(Object.entries(stopRoutes));
-  const columns = {
+function columnsOf(stops: readonly StopRow[]) {
+  return {
     ids: stops.map(({ stop_id }) => stop_id),
     types: stops.map(({ location_type }) => Number(location_type || 0)),
     parents: stops.map(({ parent_station }) => parent_station ?? ''),
   };
-  const names = stopNames(
-    columns,
-    stops.map(({ stop_name }) => stop_name)
+}
+
+function markersOf({ stops, routes = [], stopRoutes = {} }: StationBundle) {
+  const calls = new Map(Object.entries(stopRoutes));
+  return stopMarkers(
+    columnsOf(stops),
+    routes.map((route) => [route.route_id, lineOfRoute(route)] as const),
+    (id) => calls.get(id)
   );
-  const markers = stopMarkers(columns, lines, (id) => calls.get(id));
-  const keys = new StopMarkerKeys(lines);
+}
+
+/** The colours around the station's marker, whose row is the first. */
+export function stationLook(bundle: StationBundle): {
+  ring: string[];
+  badges: string | undefined;
+} {
+  const [marker] = markersOf(bundle);
+  return { ring: ringColors(marker), badges: marker.badges };
+}
+
+/** The stops of an open station that `resolve` finds a place for. */
+export function stopFeatures(
+  bundle: StationBundle,
+  resolve: (stopId: string) => Position | null | undefined
+): StopFeatures {
+  const { stops } = bundle;
+  const names = stopNames(
+    columnsOf(stops),
+    stops.map(({ stop_name }) => stop_name),
+    stops.map(({ platform_code }) => platform_code)
+  );
+  const markers = markersOf(bundle);
   return {
     type: 'FeatureCollection',
     features: stops.flatMap((stop, i) => {
       const at = resolve(stop.stop_id);
-      if (!at) {
-        return [];
-      }
-      const { kind } = markers[i];
-      const own = calls.get(stop.stop_id);
-      // web-common leaves the insides of a station neutral, since on its maps
-      // they stand beside the station that has their lines.
-      const marker =
-        own && kind >= STOP_KIND.platform
-          ? { ...keys.marker(0, false, own), kind }
-          : markers[i];
-      return [
-        pointFeature(at, {
-          stop_id: stop.stop_id,
-          ...(names[i] ? { name: names[i] } : {}),
-          ...marker,
-          ...(hasValidCoords(stop) ? {} : { unlocated: true as const }),
-        }),
-      ];
+      return at
+        ? [
+            pointFeature(at, {
+              stop_id: stop.stop_id,
+              ...(names[i] ? { name: names[i] } : {}),
+              ...markers[i],
+              ...(hasValidCoords(stop) ? {} : { unlocated: true as const }),
+            }),
+          ]
+        : [];
     }),
   };
 }

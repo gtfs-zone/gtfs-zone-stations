@@ -10,6 +10,10 @@ import {
 } from '@maplibre/maplibre-gl-style-spec';
 import { expect, test } from 'vitest';
 import {
+  shapeLayers,
+  SHAPES_FILL_LAYER,
+} from 'gtfs-zone-web-common/map/osm-shape-layers';
+import {
   buildingsBefore,
   buildingSource,
   buildingsLayer,
@@ -78,6 +82,15 @@ test('names and the station stay above the buildings', () => {
     buildingsBefore({ layers }, own.id);
   expect(before([...vector, own])).toBe('street-names');
   expect(before([...raster, own])).toBe(own.id);
+});
+
+test('buildings that are turned on later go under the shapes', () => {
+  const shapes = shapeLayers('light', null, '#3b82f6') as LayerSpecification[];
+  const names = vector.slice(-1);
+  const layers = [...vector.slice(0, -1), ...shapes, ...names, own];
+  expect(buildingsBefore({ layers }, SHAPES_FILL_LAYER)).toBe(
+    SHAPES_FILL_LAYER
+  );
 });
 
 test('buildings are see-through, more so behind a focused station', () => {

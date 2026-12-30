@@ -77,22 +77,29 @@ code. They describe the design, part of which is not built.
   OSM's floors and shapes to them is in web-common, `gtfs/station/`: its README
   has the rules (Station diagram), and a change to them goes there. The app has
   the bundle, the focus, the URL, the panel and the map. `published-station.ts`
-  adds to web-common's graph and shapes what only the dataset has: the bundle and
-  the license.
+  adds to web-common's graph and shapes what the page also shows: the bundle, and the
+  license of the shapes.
 - web-common names what is in focus as a `StationFocus`; `focusIn` and `stateOf`
   in `page-state.ts` turn a page state into one and back, and nothing else does.
 - `web/src/pages.ts` renders the panel per focus: relations first, values as
   published, no scores, and nothing to edit but which OSM floor is on a level.
   Lists are web-common list boxes, which draw long ones lazily.
-- web-common's `spotlight.ts` picks what stays lit for a focus; `station-map.ts`
-  passes it to the layers as feature state and dims the rest. Over 500
-  pathways are drawn thin and see-through: the largest station has 11,925.
+- An open station looks and behaves as in the editor (Station views in
+  web-common's README): the pathways are `StationInternalsLayers`, a click is
+  `stationClickAt` and `chooseTarget`, Map, Layers and Graph are `StationPane`.
+  What differs is what only the dataset has: agencies, OSM shapes, floors, level
+  pages, buildings. Every pathway is drawn at full strength, however many there
+  are: the largest station has 11,925.
+- web-common's `spotlight.ts` picks what stays lit for a focus; `paint` in
+  `station-map.ts` passes the open stop, pathway or level on and sets no paint
+  value of a station itself.
 - Stations and stops are drawn by web-common's `StopMarkerLayers` (Stop markers
   in its README), one set for all stations and one for the open station: set no
   size, colour, zoom or paint value for them here. Stations are not clustered.
   `station-lines.ts` turns `lines` of the index and `routes` with `stopRoutes` of
   a bundle into the markers' properties and the panel's lists; both give a
-  station the same marker. A line without a colour stays neutral, so do not use
+  station the same marker. Only the station has a ring and badges, not what is
+  inside it, as in the drawings. A line without a colour stays neutral, so do not use
   `routeColor`, which makes one up. The markers of both sets are added before the
   labels of either, or markers cover names.
 - Below zoom 7 one dot stands for all stations of an agency, which is their
@@ -102,20 +109,24 @@ code. They describe the design, part of which is not built.
   tile's; the open station and those without a feed or position stay. A click
   only moves the map: an agency is no focus and has no page.
 - A marker's click area is far larger than the marker: `pick` in
-  `station-map.ts` lets a pathway or a shape go first where the pointer is off
-  the marker itself.
+  `station-map.ts` lets a shape go first where the pointer is off the marker
+  itself, as `stationClickAt` does a pathway.
 - `web/src/buildings.ts` draws OpenStreetMap's buildings in 3D, off by default,
   from the vector basemap's own OpenFreeMap tiles; an image basemap gets that
   source added. A tile merges all buildings of one height into one feature, so
   a single building cannot be styled. 5 m is the tiles' default for an unknown
   height. 3D is on exactly while `map` has `/bearing/pitch` after zoom/lat/lon.
-- `web/src/station-catalog.ts` is the data client. It stays free of DOM and
-  imports only types of web-common, because it moves there.
+- The data client is web-common's `gtfs/station/station-catalog.ts`, which other
+  apps use too. It has the types of the published files and the `schemaVersion`
+  it accepts, so a change to `schema/` may need a change there first.
+- OSM shapes come from `osm-cells/` in the data folder (ADR 0008), loaded by
+  web-common's `OsmCells` from the positions of the rows alone (OSM shapes in its
+  README); the files of ADR 0006 are not read any more.
 - `AppState` loads the OSM shapes after the bundle and a failure is only logged,
   unless the focus is a shape (`type=shape&shape=way%2F123`): that waits for them
   and falls back to the station. Their tags go to the panel and the tips, never
-  into the map's features. `shapes-map.ts` has the map layers, under the
-  station's. `shapes=off` in the URL hides them, but for a focused one; its
+  into the map's features. The map layers are web-common's `OsmShapeLayers`, under
+  the station's. `shapes=off` in the URL hides them, but for a focused one; its
   absence means shown.
 - `AppState.shapes` hands out the shapes already moved to the feed's levels
   (ADR 0006), with the map as `floors`, so compare `levels` with `level_index` and
@@ -123,8 +134,8 @@ code. They describe the design, part of which is not built.
   the URL has only the reader's choices, made in the selects of `pages.ts` and
   dropped with the station; its absence means that the rule decides. Another map
   of floors keeps the look of the layers.
-- `DiagramView` takes the map's place while the `view` parameter (`map-view.ts`,
-  `AppState.kind`) says so; the selection stays the page state. Its `key` is the
+- `StationPane` covers the map while the `view` parameter (`AppState.kind`) says
+  so; the selection stays the page state. Its `key` is the
   bundle id, since two feeds can have the same `stop_id`.
 - A click on empty space goes one step up in all three views (`stateAbove` in
   `page-state.ts`): from a thing to its station, from the station home.

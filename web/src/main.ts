@@ -1,6 +1,12 @@
 // Mounts the shell markup; must stay the first import.
 import './shell';
 import 'maplibre-gl/dist/maplibre-gl.css';
+import { OsmCells } from 'gtfs-zone-web-common/gtfs/station/osm-cells';
+import { shapePlaces } from 'gtfs-zone-web-common/gtfs/station/osm-shapes';
+import {
+  StationCatalog,
+  type StationEntry,
+} from 'gtfs-zone-web-common/gtfs/station/station-catalog';
 import {
   renderAutoZoomControl,
   syncAutoZoomControl,
@@ -35,17 +41,24 @@ import { SearchController } from 'gtfs-zone-web-common/ui/search-controller';
 import { ThemeController } from 'gtfs-zone-web-common/ui/theme-controller';
 import { escapeHtml } from 'gtfs-zone-web-common/util/escape-html';
 import { initFieldTooltipPortal } from 'gtfs-zone-web-common/util/tooltip-position';
-import { DiagramView } from 'gtfs-zone-web-common/gtfs/station/diagram-view';
+import {
+  followRowHover,
+  markRows,
+} from 'gtfs-zone-web-common/gtfs/station/hover-rows';
+import { chooseTarget } from 'gtfs-zone-web-common/gtfs/station/station-choice';
+import { StationPane } from 'gtfs-zone-web-common/gtfs/station/station-pane';
+import type { StationTarget } from 'gtfs-zone-web-common/gtfs/station/station-views';
 import {
   spotlightOf,
   type StationFocus,
 } from 'gtfs-zone-web-common/gtfs/station/spotlight';
+import { pathwayRow } from 'gtfs-zone-web-common/gtfs/station/station-graph';
 import { drawnShapes } from 'gtfs-zone-web-common/gtfs/station/station-shapes';
 import { AppState, type StationLoader } from './app-state';
 import { mountBuildingsControl } from './buildings-control';
 import { t } from './i18n/messages';
 import { breadcrumbsOf } from './labels';
-import { readView, VIEW_KINDS } from './map-view';
+import { readView } from './map-view';
 import {
   ACTIONS,
   downloadName,
@@ -55,6 +68,7 @@ import {
   readFloorChoice,
   SHAPES_FILE,
   retryButton,
+  STATION_ROWS,
   stationPage,
   thingPage,
 } from './pages';
@@ -67,7 +81,8 @@ import {
   stopState,
   type PageState,
 } from './page-state';
-import { StationCatalog, type StationEntry } from './station-catalog';
+import { shapesFile } from './published-station';
+import { stationLook } from './station-lines';
 import { StationMap } from './station-map';
 import { searchGroups, stationEntries } from './search-groups';
 
@@ -104,14 +119,14 @@ initFieldTooltipPortal();
 const theme = new ThemeController();
 theme.initialize();
 
-const catalog = new StationCatalog(
-  new URL(__DATA_URL__, document.baseURI).href
-);
+const dataUrl = new URL(__DATA_URL__, document.baseURI).href;
+const catalog = new StationCatalog(dataUrl);
+const cells = new OsmCells(dataUrl);
 let stations: ReadonlyMap<string, StationEntry> = new Map();
 
 const loader: StationLoader = {
   bundle: (entry, signal) => catalog.loadBundle(entry, signal),
-  shapes: (entry, signal) => catalog.loadShapes(entry, signal),
+  shapes: (graph, signal) => cells.load(shapePlaces(graph), signal),
 };
 const app = new AppState(loader, {
   onShapes: () => showKind(),
@@ -152,6 +167,33 @@ const openThing = (chosen: StationFocus) => {
   }
 };
 
+/** What a click in any view of the station means; the reader picks of several. */
+async function openTargets(targets: StationTarget[]): Promise<void> {
+  const graph = app.graph(app.focus);
+  if (!graph) {
+    return;
+  }
+  const { stops, levels } = graph;
+  const target = await chooseTarget(targets, {
+    row: ({ table, key }) =>
+      (table === 'stops' ? stops.get(key) : pathwayRow(graph, key)) ?? null,
+    stop: (stop_id) => stops.get(stop_id) ?? null,
+    levelName: (level_id) => levels.get(level_id)?.level_name || level_id,
+  });
+  if (target?.table === 'stops') {
+    openStop(target.key);
+  } else if (target) {
+    openThing({ type: 'pathway', id: target.key });
+  }
+}
+
+const markHovered = (targets: readonly StationTarget[]) =>
+  markRows(
+    byId('panel-content'),
+    STATION_ROWS,
+    targets.map(({ key }) => key)
+  );
+
 const goUp = () => app.setFocus(stateAbove(app.focus));
 
 const linkedView = readView(new URLSearchParams(location.hash.slice(1)));
@@ -162,8 +204,8 @@ try {
   map = new StationMap('map', {
     view: linkedView,
     onStation: (station) => app.setFocus({ type: 'station', station }),
-    onStop: openStop,
-    onPathway: (id) => openThing({ type: 'pathway', id }),
+    onInside: (targets) => void openTargets(targets),
+    onHover: markHovered,
     onShape: (id) => openThing({ type: 'shape', id }),
     onEmpty: goUp,
     onView: (view) => {
@@ -177,22 +219,27 @@ try {
     `<div class="flex h-full items-center justify-center p-6 text-center text-sm opacity-70">${escapeHtml(t('app.noWebgl'))}</div>`;
 }
 
-const diagram = new DiagramView(byId('diagram'), {
-  // The search box and the switches below it.
-  top: 104,
-  onSelect: (chosen) => (chosen ? openThing(chosen) : goUp()),
-});
-const viewSwitch = byId('view-switch');
-viewSwitch.addEventListener('click', (event) => {
-  const { kind } =
-    (event.target as Element).closest<HTMLElement>('[data-kind]')?.dataset ??
-    {};
-  const chosen = VIEW_KINDS.find((each) => each === kind);
-  if (chosen) {
-    app.setKind(chosen);
+const pane = new StationPane(byId('map'), {
+  mapOnly: ['auto-zoom-mount', 'buildings-mount'],
+  onPick: (kind) => {
+    app.setKind(kind);
     showKind();
-  }
+    // A drawing needs more room than the half sheet leaves; a click in it opens
+    // the sheet again.
+    if (kind !== 'map') {
+      sheet.close();
+    }
+  },
+  onOpen: (targets) => void openTargets(targets),
+  onEmpty: goUp,
+  onHover: markHovered,
+  onLevel: (id) => openThing({ type: 'level', id }),
+  onShape: (id) => openThing({ type: 'shape', id }),
 });
+pane.bar.insertAdjacentHTML(
+  'beforeend',
+  `<button type="button" id="shapes-switch" class="btn btn-sm hidden shadow-lg" title="${escapeHtml(t('shapes.toggleTitle'))}">${escapeHtml(t('shapes.toggle'))}</button>`
+);
 
 const shapesSwitch = byId('shapes-switch');
 shapesSwitch.addEventListener('click', () => {
@@ -218,7 +265,7 @@ const sheet = new BottomSheetController(byId('right-panel'), [
 ]);
 sheet.onSnapChange((covered) => {
   map?.setBottomPadding(covered);
-  diagram.setBottomPadding(covered);
+  pane.setBottomPadding(covered);
 });
 
 const panel = new TreePageHost<PageState>(byId('panel-content'), {
@@ -229,7 +276,11 @@ const panel = new TreePageHost<PageState>(byId('panel-content'), {
     if (action === ACTIONS.retry) {
       app.retry();
     } else if (action === ACTIONS.download) {
-      void download(arg === SHAPES_FILE);
+      if (arg === SHAPES_FILE) {
+        downloadShapes();
+      } else {
+        void downloadBundle();
+      }
     } else if (action === ACTIONS.floorsAuto) {
       app.resetFloors();
       showKind();
@@ -237,6 +288,10 @@ const panel = new TreePageHost<PageState>(byId('panel-content'), {
   },
 });
 panel.initialize();
+followRowHover(byId('panel-content'), STATION_ROWS, (object) => {
+  map?.setHovered(object);
+  pane.setHovered(object);
+});
 byId('panel-content').addEventListener('change', ({ target }) => {
   const choice = readFloorChoice(target as HTMLElement);
   if (choice) {
@@ -262,7 +317,6 @@ function href(state: PageState): string {
 function showKind(): void {
   const { focus, kind } = app;
   const inFocus = focusIn(focus);
-  const isMap = kind === 'map';
   const graph = app.graph(focus);
   const shapes = app.shapes(focus) ?? null;
   // What lies within a shape depends on where its floors land.
@@ -274,18 +328,6 @@ function showKind(): void {
       spotlightOf(graph, inFocus, focusedShape(focus, shapes)),
     graph && focusedLevel(graph, focus)
   );
-  // Keeps its size while it is covered, so that it can follow the focus.
-  byId('map').classList.toggle('invisible', !isMap);
-  byId('auto-zoom-mount').classList.toggle('hidden', !isMap);
-  byId('buildings-mount').classList.toggle('hidden', !isMap);
-  viewSwitch.classList.toggle('hidden', focus.type === 'home');
-  for (const button of viewSwitch.querySelectorAll<HTMLElement>(
-    '[data-kind]'
-  )) {
-    const active = button.dataset.kind === kind;
-    button.classList.toggle('btn-primary', active);
-    button.setAttribute('aria-pressed', String(active));
-  }
   const { shapesShown } = app;
   // The graph has no places to draw a shape at.
   shapesSwitch.classList.toggle('hidden', !shapes || kind === 'graph');
@@ -294,9 +336,13 @@ function showKind(): void {
   const drawn = drawnShapes(shapes, shapesShown, focusedShape(focus, shapes));
   map?.setShapes(drawn);
   const data = app.data(focus);
-  diagram.show({
-    kind: kind === 'map' ? null : kind,
+  pane.show({
+    // Until its rows are here nothing in it can be clicked.
+    station_id:
+      focus.type === 'home' ? null : (graph?.station.stop_id ?? focus.station),
+    kind,
     rows: graph && graph.rows,
+    ...(graph && stationLook(graph.bundle)),
     // Two feeds can have the same stop_id.
     key: graph?.bundle.id,
     focus: inFocus ?? { type: 'station' },
@@ -337,13 +383,17 @@ function pageOf(state: PageState): TreePage {
           : [];
   return stationPage(entry, catalog.bundleUrl(entry), graph, href, {
     notice,
-    shapes: shapes && { ...shapes, url: catalog.shapesUrl(entry) },
+    shapes,
   });
 }
 
 /** Everything on the page that depends on the focus. */
 function show(state: PageState): void {
   const { breadcrumbs } = app;
+  // The row that was pointed at goes with its page.
+  map?.setHovered(null);
+  pane.setHovered(null);
+  pane.cancelEmptyClick();
   document.title =
     state.type === 'home'
       ? t('app.title')
@@ -361,27 +411,40 @@ function show(state: PageState): void {
   }
 }
 
-async function download(ofShapes: boolean): Promise<void> {
+function save(file: Blob, name: string): void {
+  const url = URL.createObjectURL(file);
+  const saved = document.createElement('a');
+  saved.href = url;
+  saved.download = name;
+  saved.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+async function downloadBundle(): Promise<void> {
   const entry = app.entry(app.focus);
   if (!entry) {
     return;
   }
   // Browsers ignore `download` on a link to another host.
   try {
-    const response = await fetch(
-      ofShapes ? catalog.shapesUrl(entry) : catalog.bundleUrl(entry)
-    );
+    const response = await fetch(catalog.bundleUrl(entry));
     if (!response.ok) {
       throw new Error(`HTTP ${response.status}`);
     }
-    const url = URL.createObjectURL(await response.blob());
-    const saved = document.createElement('a');
-    saved.href = url;
-    saved.download = (ofShapes ? `${SHAPES_FILE}-` : '') + downloadName(entry);
-    saved.click();
-    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    save(await response.blob(), downloadName(entry));
   } catch (error) {
     notify.error(t('load.downloadFailed', { reason: reasonOf(error) }));
+  }
+}
+
+function downloadShapes(): void {
+  const entry = app.entry(app.focus);
+  const shapes = app.shapes(app.focus);
+  if (entry && shapes) {
+    const file = new Blob([JSON.stringify(shapesFile(shapes))], {
+      type: 'application/geo+json',
+    });
+    save(file, `${SHAPES_FILE}-${downloadName(entry)}`);
   }
 }
 
