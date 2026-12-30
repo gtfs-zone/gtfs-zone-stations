@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: superseded by 0008
 date: 2026-12-23
 ---
 
