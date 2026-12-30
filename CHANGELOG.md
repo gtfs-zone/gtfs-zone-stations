@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.2.0](https://github.com/gtfs-zone/gtfs-zone-stations/compare/v0.1.0...v0.2.0) (2026-12-30)
+
+
+### New Features
+
+* cut cells for every region that has a published station ([ca2eea1](https://github.com/gtfs-zone/gtfs-zone-stations/commit/ca2eea1ac9625209c4dab8bf91f5fedac896c1e3))
+* publish how a feed wants to be credited ([8cd4187](https://github.com/gtfs-zone/gtfs-zone-stations/commit/8cd41877ad2c10b00a934a2a0ee9de4fb0c57807))
+* publish how a feed wants to be credited ([d54e6b1](https://github.com/gtfs-zone/gtfs-zone-stations/commit/d54e6b1bc93644234fbb6449ffa6590ba677b76c))
+* publish OSM shapes near transit in grid cells ([3da8c19](https://github.com/gtfs-zone/gtfs-zone-stations/commit/3da8c19285d8d9f2de5b4afb10cfecee44c8bbe8))
+* publish OSM shapes near transit in grid cells ([5ee9157](https://github.com/gtfs-zone/gtfs-zone-stations/commit/5ee91573d470a6e984344abb6a2e87b4465083de))
+
+
+### Bug Fixes
+
+* **deps:** update gtfs-zone-web-common digest to 3afd040 ([1cbe6f4](https://github.com/gtfs-zone/gtfs-zone-stations/commit/1cbe6f46e4066dcb9b805b36982fe151d0d294ce))
+* **deps:** update gtfs-zone-web-common digest to 3afd040 ([2b8ed9f](https://github.com/gtfs-zone/gtfs-zone-stations/commit/2b8ed9f68896d34172af09a7e3592b6ac9e5d2a6))
+* read licenses as the feed catalog writes them ([ea7dc58](https://github.com/gtfs-zone/gtfs-zone-stations/commit/ea7dc58ffc116265a0fb8424396e8ce5b04e0e91))
+* read licenses as the feed catalog writes them ([79673d6](https://github.com/gtfs-zone/gtfs-zone-stations/commit/79673d6c3d857275675e7e5bde9e74e5136813e0))
+
+
+### Chores
+
+* **deps:** update gtfs-zone/.github digest to e0d258c ([35c07c9](https://github.com/gtfs-zone/gtfs-zone-stations/commit/35c07c9a4032aaf4d42201d4fe25dbc75376fffb))
+* **deps:** update gtfs-zone/.github digest to e0d258c ([7499639](https://github.com/gtfs-zone/gtfs-zone-stations/commit/74996396ae21c005518a360e4fbfdbbff3893fab))
+
 ## 0.1.0 (2026-12-24)
 
 
