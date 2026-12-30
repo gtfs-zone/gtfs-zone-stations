@@ -191,5 +191,5 @@ def test_only_the_harvest_follows_the_catalog():
 def test_every_run_waits_for_the_other_heavy_ones():
     heavy = {"gtfs.zone/memory": "heavy"}
     assert definitions.after_catalog.run_tags == heavy
-    for name in ("gtfs_stations_job", "osm_shapes_job"):
+    for name in ("gtfs_stations_job", "osm_shapes_job", "osm_cells_job"):
         assert definitions.defs.resolve_job_def(name).tags.items() >= heavy.items()

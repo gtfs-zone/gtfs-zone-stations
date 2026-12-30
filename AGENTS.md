@@ -27,7 +27,7 @@ The decisions are in [docs/adr/](docs/adr/README.md); read them before adding
 code. They describe the design, part of which is not built.
 
 - `schema/` is the contract for every published file: bundle, index, coverage,
-  osm-shapes and their list. `src/gtfs_zone_stations/schema` is a link to it, for the installed
+  osm-shapes and their list, osm-cell and the list of cells. `src/gtfs_zone_stations/schema` is a link to it, for the installed
   package. `contract.py` validates and serializes, `ids.py` maps a bundle id to
   its object key, `bundle.py` counts rows and decides what is empty.
 - `harvest.py` runs one worker process per zip, with a memory cap, and writes
@@ -36,7 +36,7 @@ code. They describe the design, part of which is not built.
   a file, `extract.py` turns it into stations. Rows stay as csv lists until
   their station is published: a feed can have 670,000 stops.
 - `pipeline/` is a code location in feed-catalog's Dagster: `gtfs_stations` after
-  each catalog, `osm_shapes` monthly. `jobs.py` has the work and no Dagster,
+  each catalog, `osm_shapes` and `osm_cells` monthly. `jobs.py` has the work and no Dagster,
   `bucket.py` sends only what changed, `regions.py` picks the Geofabrik extracts.
   A `v*` tag builds its image (`build.yml`) and deploys the explorer
   (`deploy.yml`).
@@ -57,6 +57,12 @@ code. They describe the design, part of which is not built.
   `level`. It needs up to about 1.6 GB of memory, which follows the OSM id range,
   and 16 bytes of `TMPDIR` for each node in the file. `fixtures/osm/central.osm`
   is its input for the fixture station.
+- `osm_cells.py` cuts the OSM shapes near OSM's own transit objects into
+  `osm-cells/<region>/<x>_<y>.json` (ADR 0008), with the same reader. It knows of no
+  feed; keep it so. It takes the place of `osm_shapes.py` once the explorer reads
+  the cells. The regions are the list `CELL_REGIONS` in `regions.py`, the rule for
+  buildings is `is_published_building`. Raise `CELLS_CONTENT` in `jobs.py` when a
+  change to the code changes the cells.
 - `fixtures/published/` is a small dataset laid out as the published one,
   written by hand; `fixtures/empty-station.json` is a station that is left out.
   The Python and web tests both read it.

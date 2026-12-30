@@ -16,10 +16,11 @@ Org ADR 0014 (feed licenses) applies: every feed is published unless the catalog
 marks it `redistribution_allowed: no`.
 
 - License data comes from `feeds.json` only. This repo keeps no license list.
-- Every bundle carries its feed's license URL, SPDX id, flags and attribution
-  text, or says the license is unknown.
+- Every bundle carries its feed's license URL, SPDX id, flags, attribution
+  text and attribution instructions, or says the license is unknown.
 - The index has the license too, so a tool can filter before loading a bundle.
-- A tool that imports a bundle shows its license and attribution first.
+- A tool that imports a bundle shows its license, attribution and
+  attribution instructions first.
 - A feed that becomes blocked, or leaves the catalog, has its bundles deleted on the next run.
 
 ### Consequences

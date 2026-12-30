@@ -28,7 +28,7 @@ jobs:
     needs: check
     # Runs on a pull request, where check is skipped.
     if: ${{ !failure() && !cancelled() }}
-    uses: gtfs-zone/.github/.github/workflows/deploy.yml@b65ca78d33a2584dd97386193265ea241087a4dc # main
+    uses: gtfs-zone/.github/.github/workflows/deploy.yml@e0d258c48aac419ff73a7d2d1014e84e9bd3237e # main
     permissions:
       contents: read
       statuses: write

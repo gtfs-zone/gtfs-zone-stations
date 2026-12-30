@@ -10,7 +10,9 @@ Each station is one JSON file, described by
 [schema/bundle.schema.json](schema/bundle.schema.json), with examples in
 [fixtures/published](fixtures/published). The OpenStreetMap shapes at a station
 are a file of their own, under ODbL 1.0, described by
-[schema/osm-shapes.schema.json](schema/osm-shapes.schema.json).
+[schema/osm-shapes.schema.json](schema/osm-shapes.schema.json). They will be replaced
+by the same shapes in the cells of a grid, for any feed, described by
+[schema/osm-cell.schema.json](schema/osm-cell.schema.json).
 
 The explorer is at [stations.gtfs.zone](https://stations.gtfs.zone) and reads its
 data from `https://stations-data.gtfs.zone/`, starting at `index.json`. This is
