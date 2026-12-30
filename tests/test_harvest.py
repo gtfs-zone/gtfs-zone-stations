@@ -9,7 +9,7 @@ import obstore
 import pytest
 from gtfs_zone_feed_fetch.store import INDEX_KEY
 from obstore.store import LocalStore
-from test_catalog import SFMTA
+from test_catalog import AKASHI, MWASALAT, SFMTA
 
 from gtfs_zone_stations.catalog import parse_feeds
 from gtfs_zone_stations.cli import main
@@ -146,6 +146,19 @@ def test_a_real_license_reaches_the_bundle_and_the_index(world):
     withheld = world.coverage()["f-02"]
     assert withheld["reason"] == "redistribution_not_allowed"
     assert withheld["stations"]["withheld"] == 3
+
+
+@pytest.mark.parametrize("real", [SFMTA, MWASALAT, AKASHI])
+def test_attribution_instructions_are_published_when_given(world, real):
+    world.add("f-01", world.zip(), license=real["license"])
+    world.run()
+    bundle = json.loads((world.out / object_key("gtfs:f-01:a")).read_text())
+    validate("bundle", bundle)
+    given = real["license"].get("attributionInstructions")
+    if given:
+        assert [bundle["attributionInstructions"]] == given
+    else:
+        assert "attributionInstructions" not in bundle
 
 
 def test_rerun_writes_nothing(world):

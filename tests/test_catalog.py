@@ -52,6 +52,21 @@ AKASHI = {
         "useWithoutAttribution": "no",
     },
 }
+MWASALAT = {
+    "feedId": "f-1b56535528",
+    "name": "Mwasalat",
+    "country_code": "OM",
+    "urls": {"scheduled": ["https://avl.mwasalat.om/data/gtfs/gtfs.zip"]},
+    "licenses": ["https://opendata.om/2021/odo-open-data-principles/"],
+    "license": {
+        "attributionInstructions": [
+            "Credit the Source and provide a Link to the License"
+        ],
+        "commercialUseAllowed": "yes",
+        "spdxIds": ["CC-BY-4.0"],
+        "useWithoutAttribution": "no",
+    },
+}
 
 
 def parse(entry, **license_):
@@ -76,10 +91,23 @@ def test_flags_and_attribution():
     assert not feed.blocked
 
 
+def test_attribution_instructions_do_not_need_an_attribution():
+    feed = parse(MWASALAT)
+    assert feed.attribution is None
+    given = MWASALAT["license"]["attributionInstructions"]
+    assert [feed.attribution_instructions] == given
+    assert parse(AKASHI).attribution_instructions is None
+
+
 def test_several_values_are_all_kept():
-    feed = parse(AKASHI, attributionTexts=["One", "Two"])
+    feed = parse(
+        AKASHI,
+        attributionTexts=["One", "Two"],
+        attributionInstructions=["Three", "Four"],
+    )
     assert feed.license["spdxIds"] == ["CC-BY-2.0", "CC-BY-4.0"]
     assert feed.attribution == "One\nTwo"
+    assert feed.attribution_instructions == "Three\nFour"
 
 
 def test_no_blocks_the_schedule_license_only():
