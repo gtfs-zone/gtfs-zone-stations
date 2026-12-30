@@ -4,13 +4,17 @@ from dataclasses import dataclass
 from typing import Any
 
 FEEDS_URL = "https://data.gtfs.zone/feeds.json"
-FLAGS = (
-    "redistribution_allowed",
-    "create_derived_product",
-    "commercial_use_allowed",
-    "use_without_attribution",
-    "share_alike_optional",
-)
+# A flag's name in `license` -> its name in a bundle.
+FLAGS = {
+    "redistributionAllowed": "redistribution_allowed",
+    "createDerivedProduct": "create_derived_product",
+    "commercialUseAllowed": "commercial_use_allowed",
+    "useWithoutAttribution": "use_without_attribution",
+    "shareAlikeOptional": "share_alike_optional",
+}
+# Every key feed-catalog's licenses.py can write. attributionInstructions is
+# known but not published.
+LICENSE_KEYS = {*FLAGS, "spdxIds", "attributionTexts", "attributionInstructions"}
 
 
 @dataclass(frozen=True)
@@ -40,14 +44,15 @@ def parse_feeds(doc: dict[str, Any]) -> list[CatalogFeed]:
 
 
 def _parse_feed(entry: dict[str, Any]) -> CatalogFeed:
-    # The catalog has only `licenses`, a list of URLs, so far. The rest is
-    # read under its Transitland Atlas name, beside it or in a `license` object.
-    fields = {**entry, **(entry.get("license") or {})}
-    flags = {name: fields[name] for name in FLAGS if fields.get(name) is not None}
+    license_ = entry.get("license", {})
+    # A renamed redistributionAllowed must stop the run: read as absent, it would
+    # publish a feed that is not allowed.
+    if unknown := license_.keys() - LICENSE_KEYS:
+        raise ValueError(f"{entry['feedId']}: unknown in license: {sorted(unknown)}")
+    flags = {ours: license_[key] for key, ours in FLAGS.items() if key in license_}
     for name, value in flags.items():
         if value not in ("yes", "no", "unknown"):
             raise ValueError(f"{entry['feedId']}: {name} is {value!r}")
-    spdx_id = fields.get("spdx_identifier")
     return CatalogFeed(
         id=entry["feedId"],
         name=entry["name"],
@@ -55,8 +60,9 @@ def _parse_feed(entry: dict[str, Any]) -> CatalogFeed:
         urls=tuple(entry["urls"].get("scheduled") or ()),
         license={
             "urls": entry.get("licenses") or [],
-            "spdxIds": [spdx_id] if spdx_id else [],
+            "spdxIds": license_.get("spdxIds", []),
             "flags": flags,
         },
-        attribution=fields.get("attribution_text") or None,
+        # One per line: a bundle has one text, and a feed can list several.
+        attribution="\n".join(license_.get("attributionTexts", [])) or None,
     )
