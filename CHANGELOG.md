@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.5.0](https://github.com/gtfs-zone/gtfs-zone-stations/compare/v0.4.0...v0.5.0) (2026-12-31)
+
+
+### New Features
+
+* let search engines index the explorer and say what it does ([c47769c](https://github.com/gtfs-zone/gtfs-zone-stations/commit/c47769c15237bf5ec2fdbe5d6e63888e8b533b82))
+* let search engines index the explorer and say what it does ([4340706](https://github.com/gtfs-zone/gtfs-zone-stations/commit/4340706ff76ec77eca38e161a234aaf3226e4f59))
+
+
+### Chores
+
+* **deps:** update gtfs-zone/.github digest to caba4f4 ([1919432](https://github.com/gtfs-zone/gtfs-zone-stations/commit/1919432c18ab3b865bb6546ff0854daced125697))
+* **deps:** update gtfs-zone/.github digest to caba4f4 ([e8a198e](https://github.com/gtfs-zone/gtfs-zone-stations/commit/e8a198ea579bd04d2b27ffa72fe14437bd4cef3d))
+
 ## [0.4.0](https://github.com/gtfs-zone/gtfs-zone-stations/compare/v0.3.0...v0.4.0) (2026-12-31)
 
 
