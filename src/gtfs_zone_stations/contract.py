@@ -13,8 +13,6 @@ type FileKind = Literal[
     "bundle",
     "index",
     "coverage",
-    "osm-shapes",
-    "osm-shapes-list",
     "osm-cell",
     "osm-cells-list",
 ]

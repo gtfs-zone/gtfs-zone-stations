@@ -8,10 +8,9 @@ explorer to browse it at stations.gtfs.zone.
 
 Each station is one JSON file, described by
 [schema/bundle.schema.json](schema/bundle.schema.json), with examples in
-[fixtures/published](fixtures/published). The OpenStreetMap shapes at a station
-are a file of their own, under ODbL 1.0, described by
-[schema/osm-shapes.schema.json](schema/osm-shapes.schema.json). They will be replaced
-by the same shapes in the cells of a grid, for any feed, described by
+[fixtures/published](fixtures/published). The OpenStreetMap shapes near
+public transport are in files of their own, under ODbL 1.0: the cells of a grid, for
+any feed, described by
 [schema/osm-cell.schema.json](schema/osm-cell.schema.json).
 
 The explorer is at [stations.gtfs.zone](https://stations.gtfs.zone) and reads its
@@ -33,18 +32,8 @@ To make the data of one feed from a GTFS zip you have, into `web/dev-data/`:
 uv run stations harvest --feed f-1bc83beada --zip MBTA_GTFS.zip
 ```
 
-To add what OpenStreetMap has at those stations, from an `.osm.pbf` or `.osm`
-file you have:
-
-```bash
-uv run stations osm-shapes --osm massachusetts-latest.osm.pbf
-```
-
-This also writes `osm-shapes/index.json`, the list of stations that have shapes.
-`uv run stations osm-shapes-list` writes only that list, from the files there.
-
-The explorer does not read those files. It draws the shapes in `osm-cells/` of the
-same folder, whose files know of no station (ADR 0008).
+The explorer draws the OpenStreetMap shapes in `osm-cells/` of the same folder, whose
+files know of no station (ADR 0008).
 
 The explorer shows the stations of that folder, and the fixtures while it is empty. To
 build with a data folder included, and look at the result:

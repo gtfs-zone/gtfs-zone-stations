@@ -8,7 +8,7 @@ a node.
 
 import logging
 import math
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -23,9 +23,6 @@ from shapely.geometry.base import BaseGeometry
 
 log = logging.getLogger(__name__)
 
-# How far from a place an element is still read. A way is found by its nodes, so
-# a building around a place needs one within this distance.
-READ_METRES = 500
 METRES_PER_DEGREE = 111_320
 # Cells of 0.005 degrees, in the units osmium stores positions in.
 _UNITS_PER_DEGREE = 10_000_000
@@ -35,50 +32,19 @@ _CELL_ROWS = 100_000
 _STORED_NODE = np.dtype([("id", "<u8"), ("lon", "<i4"), ("lat", "<i4")])
 _CHUNK = 5_000_000
 
-# The tags that say what a shape is, which floor it is on, how high it is and how
-# it is used. Others are left out.
-TAGS = frozenset(
-    {
-        "access",
-        "area",
-        "building",
-        "building:levels",
-        "building:levels:underground",
-        "building:min_level",
-        "building:part",
-        "conveying",
-        "covered",
-        "door",
-        "entrance",
-        "height",
-        "highway",
-        "incline",
-        "indoor",
-        "layer",
-        "level",
-        "level:ref",
-        "local_ref",
-        "location",
-        "max_level",
-        "min_height",
-        "min_level",
-        "name",
-        "public_transport",
-        "railway",
-        "ramp",
-        "ref",
-        "repeat_on",
-        "roof:height",
-        "roof:levels",
-        "roof:shape",
-        "room",
-        "stairs",
-        "step_count",
-        "tunnel",
-        "wheelchair",
-        "width",
-    }
-)
+LICENSE = {
+    "urls": ["https://opendatacommons.org/licenses/odbl/1-0/"],
+    "spdxIds": ["ODbL-1.0"],
+    "flags": {
+        "redistribution_allowed": "yes",
+        "create_derived_product": "yes",
+        "commercial_use_allowed": "yes",
+        "use_without_attribution": "no",
+        "share_alike_optional": "no",
+    },
+}
+ATTRIBUTION = "\u00a9 OpenStreetMap contributors"
+_ELEMENT_ORDER = ("node", "way", "relation")
 _PATHS = frozenset({"footway", "path", "pedestrian"})
 _ENTRANCES = frozenset({"subway_entrance", "train_station_entrance"})
 _INDOOR_AREAS = frozenset({"room", "area", "corridor", "level"})
@@ -93,6 +59,11 @@ class Shape:
     id: str
     tags: dict[str, str]
     geometry: BaseGeometry
+
+
+def element_order(shape: Shape) -> tuple[int, int]:
+    element, _, number = shape.id.partition("/")
+    return _ELEMENT_ORDER.index(element), int(number)
 
 
 def is_building(tags: Mapping[str, str]) -> bool:
@@ -146,21 +117,9 @@ def _is_area(tags: Mapping[str, str]) -> bool:
     )
 
 
-def read_shapes(path: Path, places: Iterable[tuple[float, float]]) -> list[Shape]:
-    """The shapes near the places, given as longitude and latitude."""
-    return read_near(
-        path, (place * 2 for place in places), READ_METRES, TAGS.__contains__
-    )
-
-
-def read_near(
-    path: Path,
-    boxes: Iterable[Box],
-    metres: int,
-    keep: Callable[[str], bool] = lambda _: True,
-) -> list[Shape]:
+def read_near(path: Path, boxes: Iterable[Box], metres: int) -> list[Shape]:
     """The shapes with a node within the metres of a box, and some that are further
-    away, with the tags whose key is to be kept."""
+    away."""
     cells = _cells(boxes, metres)
     with TemporaryDirectory(prefix="osm-shapes-") as folder:
         wanted, complete = (
@@ -169,7 +128,7 @@ def read_near(
         )
         _write_wanted(path, cells, wanted, Path(folder) / "nodes")
         _add_references(path, wanted, complete)
-        return list(_shapes(complete, keep))
+        return list(_shapes(complete))
 
 
 def read_tagged(path: Path, *tags: tuple[str, str]) -> list[Shape]:
@@ -189,7 +148,7 @@ def read_tagged(path: Path, *tags: tuple[str, str]) -> list[Shape]:
                 ):
                     writer.add(element)
         _add_references(path, tagged, complete)
-        return list(_shapes(complete, lambda _: True))
+        return list(_shapes(complete))
 
 
 def _add_references(source: Path, elements: Path, target: Path) -> None:
@@ -262,7 +221,7 @@ def _nodes_in(source: Path, cells: Any, stored: Path) -> osmium.IdTracker:  # no
     return near
 
 
-def _shapes(path: Path, keep: Callable[[str], bool]) -> Iterable[Shape]:
+def _shapes(path: Path) -> Iterable[Shape]:
     for element in osmium.FileProcessor(path).with_areas():
         if element.is_relation() or (element.is_area() and element.from_way()):
             continue
@@ -276,7 +235,7 @@ def _shapes(path: Path, keep: Callable[[str], bool]) -> Iterable[Shape]:
         if geometry is None:
             log.warning("%s: incomplete or broken geometry, left out", id_)
             continue
-        tags = {tag.k: tag.v for tag in element.tags if keep(tag.k)}
+        tags = {tag.k: tag.v for tag in element.tags}
         yield Shape(id_, tags, geometry)
 
 
