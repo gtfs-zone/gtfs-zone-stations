@@ -3,16 +3,57 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>stations.gtfs.zone - Station entrances, levels and pathways</title>
-    <meta name="robots" content="noindex" />
+    <title>Explore GTFS stations and pathways on a map | gtfs.zone</title>
+    <meta
+      name="description"
+      content="See inside transit stations: entrances, platforms, levels and the pathways between them, from GTFS feeds and OpenStreetMap. Free and open source."
+    />
+    <link rel="canonical" href="https://stations.gtfs.zone/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="gtfs.zone" />
+    <meta property="og:url" content="https://stations.gtfs.zone/" />
+    <meta
+      property="og:title"
+      content="Explore GTFS stations and pathways on a map | gtfs.zone"
+    />
+    <meta
+      property="og:description"
+      content="See inside transit stations: entrances, platforms, levels and the pathways between them, from GTFS feeds and OpenStreetMap. Free and open source."
+    />
+    <meta name="twitter:card" content="summary" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "GTFS station and pathway explorer",
+        "alternateName": "stations.gtfs.zone",
+        "url": "https://stations.gtfs.zone/",
+        "description": "See inside transit stations: entrances, platforms, levels and the pathways between them, from GTFS feeds and OpenStreetMap. Free and open source.",
+        "applicationCategory": "DeveloperApplication",
+        "operatingSystem": "Any",
+        "browserRequirements": "Requires JavaScript and WebGL",
+        "isAccessibleForFree": true,
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "publisher": {
+          "@type": "Organization",
+          "name": "gtfs.zone",
+          "url": "https://gtfs.zone/"
+        }
+      }
+    </script>
     <link rel="icon" type="image/svg+xml" href="logo.svg" />
     <link rel="stylesheet" href="./src/styles/main.css" />
   </head>
 
   <body class="font-sans h-screen overflow-hidden">
-    <noscript>
-      <main class="p-4">stations.gtfs.zone needs JavaScript.</main>
-    </noscript>
+    <!-- The page's copy without JS; src/shell.ts moves it into the panel. -->
+    <main id="app-intro" class="p-4">
+      <section class="space-y-3 text-sm">
+        <h1 class="text-lg font-semibold">Explore GTFS stations and pathways on a map</h1>
+        <p>Entrances, platforms, levels and the pathways between them, as transit agencies and OpenStreetMap publish them.</p>
+      </section>
+      <noscript><p class="pt-3 text-sm">stations.gtfs.zone needs JavaScript.</p></noscript>
+    </main>
     <!-- The shell markup is mounted by src/shell.ts -->
     <script type="module" src="./src/main.ts"></script>
   </body>

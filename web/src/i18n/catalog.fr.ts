@@ -2,8 +2,7 @@ import type { Translation } from 'gtfs-zone-web-common/i18n/index';
 import type { en } from './catalog.en';
 
 export const fr: Translation<typeof en> = {
-  'app.title':
-    'stations.gtfs.zone - Entrées, niveaux et cheminements des stations',
+  'app.title': 'Explorer les stations et cheminements GTFS | gtfs.zone',
   'app.noWebgl':
     'La carte a besoin de WebGL, que ce navigateur a désactivé ou ne prend pas en charge.',
 
@@ -32,7 +31,7 @@ export const fr: Translation<typeof en> = {
   'crumb.level': 'Niveau',
   'crumb.shape': 'Objet OpenStreetMap',
 
-  'home.title': "L'intérieur des stations",
+  'home.title': 'Explorer les stations et cheminements GTFS sur une carte',
   'home.intro':
     'Entrées, quais, niveaux et cheminements qui les relient, tels que les publient les réseaux de transport et OpenStreetMap.',
   'home.search': 'Cherchez une station par nom ou stop_id.',

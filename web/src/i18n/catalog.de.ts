@@ -2,7 +2,7 @@ import type { Translation } from 'gtfs-zone-web-common/i18n/index';
 import type { en } from './catalog.en';
 
 export const de: Translation<typeof en> = {
-  'app.title': 'stations.gtfs.zone - Eingänge, Ebenen und Wege von Stationen',
+  'app.title': 'GTFS-Stationen und Wege auf der Karte erkunden | gtfs.zone',
   'app.noWebgl':
     'Die Karte braucht WebGL, das in diesem Browser ausgeschaltet ist oder nicht unterstützt wird.',
 
@@ -32,7 +32,7 @@ export const de: Translation<typeof en> = {
   'crumb.level': 'Ebene',
   'crumb.shape': 'OpenStreetMap-Objekt',
 
-  'home.title': 'Stationen von innen',
+  'home.title': 'GTFS-Stationen und Wege auf der Karte erkunden',
   'home.intro':
     'Eingänge, Bahnsteige, Ebenen und die Wege dazwischen, wie Verkehrsbetriebe und OpenStreetMap sie veröffentlichen.',
   'home.search': 'Eine Station nach Name oder stop_id suchen.',

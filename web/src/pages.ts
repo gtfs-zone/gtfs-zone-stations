@@ -543,18 +543,13 @@ function licenseSection(license: StationLicense): TreeSection {
 
 // Pages
 
+/** Home under its intro (`introHtml`). */
 export function homePage(stations: Iterable<StationEntry>): TreePage {
   const totals = totalsOf(stations);
-  const steps = [t('home.search'), t('home.click'), t('home.inside')];
   return {
-    title: t('home.title'),
+    title: t('home.counts'),
     sections: [
       {
-        body: `<p class="text-sm">${escapeHtml(t('home.intro'))}</p>
-          <ul class="list-disc space-y-1 pl-5 text-sm">${steps.map((step) => `<li>${escapeHtml(step)}</li>`).join('')}</ul>`,
-      },
-      {
-        title: t('home.counts'),
         body: countGrid([
           [t('search.stations'), totals.stations],
           [t('home.feeds'), totals.feeds],
