@@ -5,6 +5,7 @@
 
 import { mountAppShell } from 'gtfs-zone-web-common/ui/app-shell';
 import { t } from './i18n/messages';
+import { introHtml } from './intro';
 
 mountAppShell({
   brandPrefix: 'stations',
@@ -18,3 +19,10 @@ mountAppShell({
     { id: 'dock-map', label: t('shell.map') },
   ],
 });
+
+const intro = document.getElementById('app-intro');
+if (intro) {
+  intro.innerHTML = introHtml();
+  intro.classList.remove('p-4');
+  document.getElementById('panel-content')?.prepend(intro);
+}

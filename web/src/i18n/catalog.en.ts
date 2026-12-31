@@ -1,6 +1,6 @@
 /** stations.gtfs.zone's UI strings, in English: the source of the keys. */
 export const en = {
-  'app.title': 'stations.gtfs.zone - Station entrances, levels and pathways',
+  'app.title': 'Explore GTFS stations and pathways on a map | gtfs.zone',
   'app.noWebgl':
     'The map needs WebGL, which this browser has turned off or does not support.',
 
@@ -29,7 +29,7 @@ export const en = {
   'crumb.level': 'Level',
   'crumb.shape': 'OpenStreetMap object',
 
-  'home.title': 'Inside stations',
+  'home.title': 'Explore GTFS stations and pathways on a map',
   'home.intro':
     'Entrances, platforms, levels and the pathways between them, as transit agencies and OpenStreetMap publish them.',
   'home.search': 'Search for a station by name or stop_id.',

@@ -18,7 +18,7 @@ import {
 } from 'gtfs-zone-web-common/map/place-search';
 import { BottomSheetController } from 'gtfs-zone-web-common/ui/bottom-sheet';
 import {
-  TreePageHost,
+  TreePageMounter,
   type TreePage,
 } from 'gtfs-zone-web-common/gtfs/tree-page';
 import { pageTitle } from 'gtfs-zone-web-common/ui/breadcrumb-trail';
@@ -33,6 +33,7 @@ import {
   renderNavbarActions,
 } from 'gtfs-zone-web-common/ui/navbar-actions';
 import { notify } from 'gtfs-zone-web-common/ui/notification-system';
+import { PanelHost } from 'gtfs-zone-web-common/ui/panel-host';
 import {
   PanelResizer,
   restorePanelWidth,
@@ -82,6 +83,7 @@ import {
   type PageState,
 } from './page-state';
 import { shapesFile } from './published-station';
+import { introHtml } from './intro';
 import { stationLook } from './station-lines';
 import { StationMap } from './station-map';
 import { searchGroups, stationEntries } from './search-groups';
@@ -268,10 +270,18 @@ sheet.onSnapChange((covered) => {
   pane.setBottomPadding(covered);
 });
 
-const panel = new TreePageHost<PageState>(byId('panel-content'), {
+const mounter = new TreePageMounter();
+const panel = new PanelHost<PageState>(byId('panel-content'), {
   navigate: (state) => app.setFocus(state),
   href,
-  page: pageOf,
+  beforeRender: (_host, reset) => mounter.capture(reset),
+  renderPage: (state) => {
+    const page = mounter.render(pageOf(state));
+    return app.entry(state)
+      ? page
+      : `<div class="space-y-6">${introHtml()}${page}</div>`;
+  },
+  afterRender: (host) => mounter.mount(host),
   action: (action, arg) => {
     if (action === ACTIONS.retry) {
       app.retry();
@@ -466,7 +476,7 @@ async function start(): Promise<void> {
     console.error('[stations] index failed:', error);
     const reason = t('load.indexFailed', { reason: reasonOf(error) });
     byId('panel-content').innerHTML =
-      `<p class="text-sm opacity-70">${escapeHtml(reason)}</p>`;
+      `<div class="space-y-6">${introHtml()}<p class="text-sm opacity-70">${escapeHtml(reason)}</p></div>`;
     return;
   }
   map?.setStations([...stations.values()]);
