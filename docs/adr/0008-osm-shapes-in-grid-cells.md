@@ -90,7 +90,7 @@ size is accepted, because a new run replaces the files and does not add to them.
 - A region that fails keeps its files and its place in the list. Losing over 20%
   of its shapes counts as a failure; raising `CELLS_CONTENT` lets a real loss
   through.
-- The files of 0006 and their job stay until the explorer no longer reads them.
+- The files of 0006 and their job are gone: the explorer reads the cells.
 
 ### Consequences
 

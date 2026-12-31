@@ -14,15 +14,17 @@ from shapely.geometry.base import BaseGeometry
 
 from gtfs_zone_stations.contract import to_json, validate
 from gtfs_zone_stations.osm import (
+    ATTRIBUTION,
+    LICENSE,
     METRES_PER_DEGREE,
     Shape,
+    element_order,
     is_building,
     is_building_part,
     is_station_shape,
     read_near,
     read_tagged,
 )
-from gtfs_zone_stations.osm_shapes import ATTRIBUTION, LICENSE, element_order
 
 OSM_CELLS_LIST_KEY = "osm-cells/index.json"
 # Cells of 0.02 degrees. Whole cells to a degree, so that a browser that multiplies

@@ -12,8 +12,6 @@ stations from OSM and links between nearby stations are not built.
 ```bash
 uv run stations --help   # the CLI (src/gtfs_zone_stations/cli.py)
 uv run stations harvest --feed <id> --zip <file>   # one feed into web/dev-data/
-uv run stations osm-shapes --osm <file>  # OSM shapes at the stations in web/dev-data/
-uv run stations osm-shapes-list  # only osm-shapes/index.json, from the shapes there
 uv run stations index    # only web/dev-data/index.json, from the bundles there
 pnpm dev                 # the explorer on :8082, reading web/dev-data/
 STATIONS_DATA=fixtures/published pnpm dev   # the same on another folder
@@ -27,7 +25,7 @@ The decisions are in [docs/adr/](docs/adr/README.md); read them before adding
 code. They describe the design, part of which is not built.
 
 - `schema/` is the contract for every published file: bundle, index, coverage,
-  osm-shapes and their list, osm-cell and the list of cells. `src/gtfs_zone_stations/schema` is a link to it, for the installed
+  osm-cell and the list of cells. `src/gtfs_zone_stations/schema` is a link to it, for the installed
   package. `contract.py` validates and serializes, `ids.py` maps a bundle id to
   its object key, `bundle.py` counts rows and decides what is empty.
 - `harvest.py` runs one worker process per zip, with a memory cap, and writes
@@ -36,8 +34,8 @@ code. They describe the design, part of which is not built.
   a file, `extract.py` turns it into stations. Rows stay as csv lists until
   their station is published: a feed can have 670,000 stops.
 - `pipeline/` is a code location in feed-catalog's Dagster: `gtfs_stations` after
-  each catalog, `osm_shapes` and `osm_cells` monthly. `jobs.py` has the work and no Dagster,
-  `bucket.py` sends only what changed, `regions.py` picks the Geofabrik extracts.
+  each catalog, `osm_cells` monthly. `jobs.py` has the work and no Dagster,
+  `bucket.py` sends only what changed, `regions.py` lists the Geofabrik extracts.
   A `v*` tag builds its image (`build.yml`) and deploys the explorer
   (`deploy.yml`).
 - `harvest.json` in the output folder is the cache: a feed is skipped while its
@@ -50,17 +48,13 @@ code. They describe the design, part of which is not built.
   streams the smaller files.
 - `index.py` makes the index from the bundles in the folder and nothing else, so
   what the index needs goes in the bundle. `near` is always empty so far.
-- `osm_shapes.py` decides which shapes are at which station and writes
-  `osm-shapes/<bundle key>` (ADR 0006); `osm_shapes_list.py` lists the files in
-  `osm-shapes/index.json`. `osm.py` reads them from a `.osm.pbf` or
-  `.osm` sorted by type and id, and downloads nothing; `levels.py` parses
-  `level`. It needs up to about 1.6 GB of memory, which follows the OSM id range,
+- `osm.py` reads the OSM shapes near some places from a `.osm.pbf` or `.osm` sorted
+  by type and id, and downloads nothing. It needs up to about 1.6 GB of memory, which follows the OSM id range,
   and 16 bytes of `TMPDIR` for each node in the file. `fixtures/osm/central.osm`
-  is its input for the fixture station.
+  is its input in the tests.
 - `osm_cells.py` cuts the OSM shapes near OSM's own transit objects into
-  `osm-cells/<region>/<x>_<y>.json` (ADR 0008), with the same reader. It knows of no
-  feed; keep it so. It takes the place of `osm_shapes.py` once the explorer reads
-  the cells. The regions are the list `CELL_REGIONS` in `regions.py`, the rule for
+  `osm-cells/<region>/<x>_<y>.json` (ADR 0008). It knows of no
+  feed; keep it so. The regions are the list `CELL_REGIONS` in `regions.py`, the rule for
   buildings is `is_published_building`. Raise `CELLS_CONTENT` in `jobs.py` when a
   change to the code changes the cells.
 - `fixtures/published/` is a small dataset laid out as the published one,

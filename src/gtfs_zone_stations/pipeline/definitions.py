@@ -1,6 +1,6 @@
 """Dagster entrypoint: the stations of every feed after each feed-catalog
-`published_artifacts` materialization, and once a month the OSM shapes there and the
-OSM shapes in cells, which need no feed."""
+`published_artifacts` materialization, and once a month the OSM shapes in cells, which
+need no feed."""
 
 import os
 from importlib.metadata import version
@@ -27,7 +27,6 @@ from gtfs_zone_stations.pipeline.bucket import store_from_env
 from gtfs_zone_stations.pipeline.heartbeat import push_heartbeat
 from gtfs_zone_stations.pipeline.jobs import (
     publish_cells,
-    publish_shapes,
     publish_stations,
 )
 from gtfs_zone_stations.zips import store_from_env as zips_from_env
@@ -64,17 +63,6 @@ def gtfs_stations(context: AssetExecutionContext) -> MaterializeResult:
     return MaterializeResult(metadata=counts)
 
 
-@asset(deps=[gtfs_stations])
-def osm_shapes(context: AssetExecutionContext) -> MaterializeResult:
-    """Publish what OpenStreetMap has at the stations, from Geofabrik extracts."""
-    with _client() as client:
-        counts = publish_shapes(store_from_env(), client, _work())
-    context.log.info("shapes: %s", counts)
-    if counts["failed"]:
-        raise RuntimeError(f"regions that failed: {', '.join(counts['failed'])}")
-    return MaterializeResult(metadata=counts)
-
-
 @asset
 def osm_cells(context: AssetExecutionContext) -> MaterializeResult:
     """Publish the OSM shapes near transit in cells, from Geofabrik extracts."""
@@ -93,7 +81,6 @@ HEAVY = {"gtfs.zone/memory": "heavy"}
 gtfs_stations_job = define_asset_job(
     "gtfs_stations_job", selection=[gtfs_stations], tags=HEAVY
 )
-osm_shapes_job = define_asset_job("osm_shapes_job", selection=[osm_shapes], tags=HEAVY)
 osm_cells_job = define_asset_job("osm_cells_job", selection=[osm_cells], tags=HEAVY)
 
 # Requests a harvest after each new published_artifacts materialization.
@@ -104,14 +91,6 @@ after_catalog = AutomationConditionSensorDefinition(
     default_status=DefaultSensorStatus.RUNNING,
 )
 
-# After the daily runs of the 2nd, which can take until the evening.
-monthly_osm_shapes = ScheduleDefinition(
-    name="monthly_osm_shapes",
-    job=osm_shapes_job,
-    cron_schedule="0 22 2 * *",
-    default_status=DefaultScheduleStatus.RUNNING,
-)
-
 monthly_osm_cells = ScheduleDefinition(
     name="monthly_osm_cells",
     job=osm_cells_job,
@@ -120,8 +99,8 @@ monthly_osm_cells = ScheduleDefinition(
 )
 
 defs = Definitions(
-    assets=[gtfs_stations, osm_shapes, osm_cells],
-    jobs=[gtfs_stations_job, osm_shapes_job, osm_cells_job],
-    schedules=[monthly_osm_shapes, monthly_osm_cells],
+    assets=[gtfs_stations, osm_cells],
+    jobs=[gtfs_stations_job, osm_cells_job],
+    schedules=[monthly_osm_cells],
     sensors=[after_catalog],
 )

@@ -14,11 +14,6 @@ from gtfs_zone_stations.catalog import FEEDS_URL, parse_feeds
 from gtfs_zone_stations.contract import to_json, write_changed
 from gtfs_zone_stations.harvest import harvest
 from gtfs_zone_stations.index import build_index
-from gtfs_zone_stations.osm_shapes import publish_osm_shapes
-from gtfs_zone_stations.osm_shapes_list import (
-    OSM_SHAPES_LIST_KEY,
-    build_osm_shapes_list,
-)
 from gtfs_zone_stations.zips import local_zip, store_from_env, stored_zips
 
 
@@ -51,21 +46,6 @@ def main(argv: list[str] | None = None) -> int:
         "index", help="write index.json from the bundles in a folder"
     )
     indexer.add_argument("--out", type=Path, default=Path("web/dev-data"))
-    shaper = commands.add_parser(
-        "osm-shapes",
-        help="write what OpenStreetMap has at the GTFS stations of a folder",
-        description="Reads a file you have, .osm.pbf or .osm; downloads nothing.",
-    )
-    shaper.add_argument("--osm", type=Path, required=True, help="the OSM file")
-    shaper.add_argument("--bundles", type=Path, default=Path("web/dev-data"))
-    shaper.add_argument(
-        "--out", type=Path, help="the folder to write to; that of the bundles if unset"
-    )
-    lister = commands.add_parser(
-        "osm-shapes-list",
-        help="write osm-shapes/index.json from the OSM shapes in a folder",
-    )
-    lister.add_argument("--out", type=Path, default=Path("web/dev-data"))
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)
@@ -74,17 +54,6 @@ def main(argv: list[str] | None = None) -> int:
         index = build_index(args.out)
         written = write_changed(args.out / "index.json", to_json(index))
         print(json.dumps({"stations": len(index["stations"]), "written": written}))
-        return 0
-
-    if args.command == "osm-shapes":
-        out = args.out or args.bundles
-        counts = publish_osm_shapes(args.osm, args.bundles, out)
-        _write_osm_shapes_list(out)
-        print(json.dumps(counts))
-        return 0
-
-    if args.command == "osm-shapes-list":
-        print(json.dumps(_write_osm_shapes_list(args.out)))
         return 0
 
     if args.zip and len(args.feed) != 1:
@@ -101,12 +70,6 @@ def main(argv: list[str] | None = None) -> int:
     counts = harvest(feeds, zips, args.out, args.feed)
     print(json.dumps(counts))
     return 1 if counts["failed"] else 0
-
-
-def _write_osm_shapes_list(out: Path) -> dict[str, Any]:
-    listed = build_osm_shapes_list(out)
-    written = write_changed(out / OSM_SHAPES_LIST_KEY, to_json(listed))
-    return {"stations": len(listed["stations"]), "written": written}
 
 
 def _catalog(path: Path | None) -> dict[str, Any]:
