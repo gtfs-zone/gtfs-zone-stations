@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.4.0](https://github.com/gtfs-zone/gtfs-zone-stations/compare/v0.3.0...v0.4.0) (2026-12-31)
+
+
+### ⚠ BREAKING CHANGES
+
+* osm-shapes/ is no longer published; read osm-cells/ instead.
+
+### New Features
+
+* stop publishing OSM shapes per station ([29a54a4](https://github.com/gtfs-zone/gtfs-zone-stations/commit/29a54a4c73a4c1b4ec21106e7a87a6ac801ee66b))
+
 ## [0.3.0](https://github.com/gtfs-zone/gtfs-zone-stations/compare/v0.2.0...v0.3.0) (2026-12-30)
 
 
