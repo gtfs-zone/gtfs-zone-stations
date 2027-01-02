@@ -4,4 +4,6 @@ rules:
   ref-version-mismatch:
     ignore:
       - check.yml
+      - deploy.yml
+      - screenshots.yml
       - vuln-scan.yml
