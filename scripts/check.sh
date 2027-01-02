@@ -12,5 +12,5 @@ if [ -n "${CI:-}" ]; then
   pnpm install --frozen-lockfile
 fi
 pnpm check
-pnpm exec prettier --check web/src/ vite.config.ts vitest.config.ts
+pnpm exec prettier --check web/src/ e2e/ vite.config.ts vitest.config.ts playwright.config.ts
 pnpm build

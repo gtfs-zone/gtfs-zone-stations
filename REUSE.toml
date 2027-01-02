@@ -5,3 +5,21 @@ path = "**"
 precedence = "aggregate"
 SPDX-FileCopyrightText = "Max Katz-Christy and gtfs.zone contributors"
 SPDX-License-Identifier = "AGPL-3.0-or-later"
+
+# Screenshot fixture: a station published from the MBTA's GTFS feed, under the
+# MassDOT Developers License Agreement (e2e/README.md)
+[[annotations]]
+path = ["e2e/data/index.json", "e2e/data/gtfs/**"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = [
+  "Max Katz-Christy and gtfs.zone contributors",
+  "Massachusetts Department of Transportation",
+]
+SPDX-License-Identifier = "AGPL-3.0-or-later"
+
+# Screenshot fixture: the OpenStreetMap shapes around that station
+[[annotations]]
+path = "e2e/data/osm-cells/**"
+precedence = "override"
+SPDX-FileCopyrightText = "OpenStreetMap contributors"
+SPDX-License-Identifier = "ODbL-1.0"
