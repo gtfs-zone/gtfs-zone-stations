@@ -16,3 +16,6 @@ node_modules/
 
 # Written by `stations harvest` for the dev server
 web/dev-data/
+
+# Playwright
+test-results/

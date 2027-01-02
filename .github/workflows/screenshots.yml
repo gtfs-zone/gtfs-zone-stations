@@ -1,0 +1,25 @@
+name: Screenshots
+
+# v* tag: comparison shots to Argos, plus WebP + AVIF to data.gtfs.zone/screenshots/stations/.
+# Manual run: Argos only, on the chosen branch.
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  screenshots:
+    uses: gtfs-zone/.github/.github/workflows/screenshots.yml@caba4f4bdca87d8c27a4231322045a55f3403695 # main
+    with:
+      app: stations
+    secrets:
+      # Unset: Argos falls back to its GitHub App.
+      argos-token: ${{ secrets.ARGOS_TOKEN }}
+      cloudflare-account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      r2-access-key-id: ${{ secrets.R2_SCREENSHOTS_ACCESS_KEY_ID }}
+      r2-secret-access-key: ${{ secrets.R2_SCREENSHOTS_SECRET_ACCESS_KEY }}

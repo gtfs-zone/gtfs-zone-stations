@@ -16,6 +16,7 @@ uv run stations index    # only web/dev-data/index.json, from the bundles there
 pnpm dev                 # the explorer on :8082, reading web/dev-data/
 STATIONS_DATA=fixtures/published pnpm dev   # the same on another folder
 pnpm check               # typecheck + lint + knip + test, the web half only
+pnpm e2e                 # the screenshots, on the station in e2e/data (e2e/README.md)
 scripts/check.sh         # both halves and the web build; what CI and the pre-commit hook run
 ```
 
@@ -57,6 +58,9 @@ code. They describe the design, part of which is not built.
   feed; keep it so. The regions are the list `CELL_REGIONS` in `regions.py`, the rule for
   buildings is `is_published_building`. Raise `CELLS_CONTENT` in `jobs.py` when a
   change to the code changes the cells.
+- `e2e/` takes the stills that the gtfs.zone homepage shows; a `v*` tag publishes
+  them (`screenshots.yml`). `@playwright/test` is pinned to the version of the image
+  that the shared workflow runs in; move both together.
 - `fixtures/published/` is a small dataset laid out as the published one,
   written by hand; `fixtures/empty-station.json` is a station that is left out.
   The Python and web tests both read it.
